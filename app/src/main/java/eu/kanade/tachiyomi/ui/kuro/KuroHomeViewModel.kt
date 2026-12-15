@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -54,45 +56,30 @@ class KuroHomeViewModel(
     private val filterCriteria = MutableStateFlow(FilterCriteria())
     private val selectedCategoryId = MutableStateFlow<Long?>(null)
 
+    private val _layoutState = MutableStateFlow(readLayoutState())
+    val layoutState: StateFlow<KuroHomeLayoutState> = _layoutState.asStateFlow()
+
     private val dataFlow = combine(
-        getLibraryManga.subscribe(),
-        getHistory.subscribe(""),
-        getCategories.subscribe(),
-        sourceManager.sources,
-    ) { library, history, categories, sources ->
-        val sourceMap = sources.associateBy { it.id }
-        val allSourceIds = library.map { it.manga.source }.toSet()
-        val resolvedSources = buildMap {
-            sources.forEach { put(it.id, it) }
-            allSourceIds.forEach { id ->
-                if (id !in this) {
-                    put(id, sourceManager.getOrStub(id))
-                }
-            }
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        getHistory.subscribe("").catch { emit(emptyList()) },
+        getCategories.subscribe().catch { emit(emptyList()) },
+    ) { library, history, categories ->
+        val sourceIds = library.map { it.manga.source }.distinct()
+        val resolvedSources = sourceIds.associateWith { id ->
+            runCatching { sourceManager.getOrStub(id) }.getOrNull()
         }
-        val sourceNames = resolvedSources.mapValues { (_, src) -> src.name }
-        val sourceLanguages = resolvedSources.mapValues { (_, src) -> src.language }
+        val sourceNames = resolvedSources
+            .mapNotNull { (id, src) -> src?.let { id to it.name } }
+            .toMap()
+        val sourceLanguages = resolvedSources
+            .mapNotNull { (id, src) -> src?.let { id to it.language } }
+            .toMap()
         LibrarySnapshot(
             library = library,
             history = history,
             categories = categories.filterNot { it.isSystemCategory }.sortedBy { it.order },
             sourceNames = sourceNames,
             sourceLanguages = sourceLanguages,
-            defaultSourceMapSize = sourceMap.size,
-        )
-    }
-
-    private val layoutFlow = combine(
-        kuroHomePreferences.sectionOrder.changes(),
-        kuroHomePreferences.hiddenSections.changes(),
-        kuroHomePreferences.displayMode.changes(),
-        kuroHomePreferences.coverSize.changes(),
-    ) { sectionOrder, hiddenSections, displayMode, coverSize ->
-        LayoutConfig(
-            sectionOrder = sectionOrder,
-            hiddenSections = hiddenSections,
-            displayMode = displayMode,
-            coverSize = coverSize,
         )
     }
 
@@ -110,7 +97,7 @@ class KuroHomeViewModel(
 
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
-        layoutFlow,
+        _layoutState,
         queryFlow,
     ) { snapshot, layout, queryCfg ->
         buildState(snapshot, layout, queryCfg)
@@ -118,9 +105,18 @@ class KuroHomeViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
 
+    private fun readLayoutState(): KuroHomeLayoutState {
+        return KuroHomeLayoutState(
+            sectionOrder = kuroHomePreferences.sectionOrder.get(),
+            hiddenSections = kuroHomePreferences.hiddenSections.get(),
+            displayMode = kuroHomePreferences.displayMode.get(),
+            coverSize = kuroHomePreferences.coverSize.get(),
+        )
+    }
+
     private fun buildState(
         snapshot: LibrarySnapshot,
-        layout: LayoutConfig,
+        layout: KuroHomeLayoutState,
         queryCfg: QueryConfig,
     ): KuroHomeState {
         val library = snapshot.library
@@ -281,40 +277,46 @@ class KuroHomeViewModel(
 
     fun setDisplayMode(mode: KuroHomeDisplayMode) {
         kuroHomePreferences.displayMode.set(mode)
+        _layoutState.update { it.copy(displayMode = mode) }
     }
 
     fun setCoverSize(size: KuroCoverSize) {
         kuroHomePreferences.coverSize.set(size)
+        _layoutState.update { it.copy(coverSize = size) }
     }
 
     fun toggleSectionVisibility(section: KuroHomeSection) {
-        val current = kuroHomePreferences.hiddenSections.get()
+        val current = _layoutState.value.hiddenSections
         val updated = if (section in current) current - section else current + section
         kuroHomePreferences.hiddenSections.set(updated)
+        _layoutState.update { it.copy(hiddenSections = updated) }
     }
 
     fun moveSectionUp(section: KuroHomeSection) {
-        val current = kuroHomePreferences.sectionOrder.get().toMutableList()
+        val current = _layoutState.value.sectionOrder.toMutableList()
         val index = current.indexOf(section)
         if (index > 0) {
             current.removeAt(index)
             current.add(index - 1, section)
             kuroHomePreferences.sectionOrder.set(current)
+            _layoutState.update { it.copy(sectionOrder = current) }
         }
     }
 
     fun moveSectionDown(section: KuroHomeSection) {
-        val current = kuroHomePreferences.sectionOrder.get().toMutableList()
+        val current = _layoutState.value.sectionOrder.toMutableList()
         val index = current.indexOf(section)
         if (index in 0 until current.lastIndex) {
             current.removeAt(index)
             current.add(index + 1, section)
             kuroHomePreferences.sectionOrder.set(current)
+            _layoutState.update { it.copy(sectionOrder = current) }
         }
     }
 
     fun resetLayout() {
         kuroHomePreferences.resetLayout()
+        _layoutState.value = KuroHomeLayoutState()
     }
 
     fun openNextChapter(mangaId: Long, chapterId: Long? = null) {
@@ -335,14 +337,6 @@ class KuroHomeViewModel(
         val categories: List<Category>,
         val sourceNames: Map<Long, String>,
         val sourceLanguages: Map<Long, String>,
-        val defaultSourceMapSize: Int,
-    )
-
-    private data class LayoutConfig(
-        val sectionOrder: List<KuroHomeSection>,
-        val hiddenSections: Set<KuroHomeSection>,
-        val displayMode: KuroHomeDisplayMode,
-        val coverSize: KuroCoverSize,
     )
 
     private data class FilterCriteria(
@@ -365,6 +359,14 @@ class KuroHomeViewModel(
         data class OpenChapter(val chapter: Chapter?) : Event
     }
 }
+
+@Immutable
+data class KuroHomeLayoutState(
+    val sectionOrder: List<KuroHomeSection> = KuroHomeSection.entries,
+    val hiddenSections: Set<KuroHomeSection> = emptySet(),
+    val displayMode: KuroHomeDisplayMode = KuroHomeDisplayMode.GRID,
+    val coverSize: KuroCoverSize = KuroCoverSize.MEDIUM,
+)
 
 @Immutable
 data class KuroContinueItem(

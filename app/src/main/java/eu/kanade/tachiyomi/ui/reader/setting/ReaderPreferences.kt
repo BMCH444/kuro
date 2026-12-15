@@ -204,7 +204,7 @@ class ReaderPreferences(
         false,
     )
 
-    val autoScroll: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_auto_scroll", false)
+    val autoScroll: Preference<Boolean> = preferenceStore.getBoolean("pref_reader_auto_scroll", true)
 
     val autoScrollInterval: Preference<Int> = preferenceStore.getInt("pref_reader_auto_scroll_interval", 8)
 
@@ -266,6 +266,23 @@ class ReaderPreferences(
         WebGpuShaders::serialize,
         WebGpuShaders::deserialize,
     )
+
+    // endregion
+
+    // region Kuro
+
+    val kuroScreenWarmth: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_screen_warmth", false)
+
+    val kuroScreenWarmthLevel: Preference<Int> = preferenceStore.getInt("pref_kuro_screen_warmth_level", 35)
+
+    val kuroEdgeSwipeGestures: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_kuro_edge_swipe_gestures",
+        true,
+    )
+
+    val kuroPageBookmarks: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_page_bookmarks", true)
+
+    val kuroSkipBlankPages: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_skip_blank_pages", false)
 
     // endregion
 

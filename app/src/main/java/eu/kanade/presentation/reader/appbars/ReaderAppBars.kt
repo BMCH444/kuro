@@ -86,6 +86,10 @@ fun ReaderAppBars(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    showPageBookmarks: Boolean = false,
+    currentPageBookmarked: Boolean = false,
+    pageBookmarksCount: Int = 0,
+    onClickPageBookmarks: () -> Unit = {},
 ) {
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
@@ -221,6 +225,10 @@ fun ReaderAppBars(
                     cropEnabled = cropEnabled,
                     onClickCropBorder = onClickCropBorder,
                     onClickSettings = onClickSettings,
+                    showPageBookmarks = showPageBookmarks,
+                    currentPageBookmarked = currentPageBookmarked,
+                    pageBookmarksCount = pageBookmarksCount,
+                    onClickPageBookmarks = onClickPageBookmarks,
                 )
             }
         }

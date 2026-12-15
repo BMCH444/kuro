@@ -915,4 +915,27 @@
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
     <string name="kuro_home_all_categories">الكل</string>
     <string name="kuro_home_results_count">%1$d نتيجة</string>
+
+    <!-- Kuro Phase 2: Reader -->
+    <string name="kuro_pref_category_reader">قارئ كورو</string>
+    <string name="kuro_reader_screen_warmth">دفء الشاشة (راحة العين)</string>
+    <string name="kuro_reader_screen_warmth_summary">إضافة فلتر دافئ لتقليل إجهاد العين أثناء القراءة</string>
+    <string name="kuro_reader_warmth_level">شدة دفء الشاشة</string>
+    <string name="kuro_reader_edge_swipe_gestures">السحب على الحواف للسطوع والصوت</string>
+    <string name="kuro_reader_edge_swipe_gestures_summary">اسحب عمودياً على الحافة اليسرى للسطوع واليمنى للصوت</string>
+    <string name="kuro_reader_page_bookmarks">إشارات الصفحات</string>
+    <string name="kuro_reader_page_bookmarks_summary">حفظ صفحات محددة داخل الفصول والرجوع إليها في أي وقت</string>
+    <string name="kuro_reader_skip_blank_pages">تجاوز الصفحات الفارغة تلقائياً</string>
+    <string name="kuro_reader_skip_blank_pages_summary">تخطي الصفحات البيضاء أو السوداء الفارغة تلقائياً عند التقدم للأمام</string>
+    <string name="kuro_reader_bookmark_page">حفظ الصفحة %1$d</string>
+    <string name="kuro_reader_remove_page_bookmark">إزالة حفظ الصفحة (%1$d)</string>
+    <string name="kuro_reader_page_bookmarked_toast">تم حفظ الصفحة %1$d</string>
+    <string name="kuro_reader_page_bookmark_removed_toast">تمت إزالة إشارة الصفحة</string>
+    <string name="kuro_reader_bookmarks_current_chapter">الفصل الحالي</string>
+    <string name="kuro_reader_bookmarks_other_chapters">فصول أخرى</string>
+    <string name="kuro_reader_bookmarks_empty">لا توجد صفحات محفوظة بعد</string>
+    <string name="kuro_reader_page_label">صفحة %1$d</string>
+    <string name="kuro_reader_gesture_brightness">السطوع</string>
+    <string name="kuro_reader_gesture_volume">الصوت</string>
+    <string name="kuro_reader_skipped_blank_page">تم تجاوز صفحة فارغة</string>
 </resources>

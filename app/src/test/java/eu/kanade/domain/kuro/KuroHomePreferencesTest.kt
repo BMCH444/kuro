@@ -34,4 +34,15 @@ class KuroHomePreferencesTest {
     fun `deserialize empty string falls back to default order`() {
         KuroHomePreferences.deserializeSectionOrder("") shouldBe KuroHomeSection.entries
     }
+
+    @Test
+    fun `serialize and deserialize hidden sections handles valid and invalid tokens`() {
+        val hidden = setOf(KuroHomeSection.STATS_WIDGET, KuroHomeSection.FAVORITES)
+        val raw = KuroHomePreferences.serializeHiddenSections(hidden)
+        KuroHomePreferences.deserializeHiddenSections(raw) shouldBe hidden
+        KuroHomePreferences.deserializeHiddenSections("FAVORITES,UNKNOWN,") shouldBe setOf(
+            KuroHomeSection.FAVORITES,
+        )
+        KuroHomePreferences.deserializeHiddenSections("") shouldBe emptySet()
+    }
 }

@@ -123,6 +123,21 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
     )
 
     CheckboxItem(
+        label = stringResource(MR.strings.kuro_reader_edge_swipe_gestures),
+        pref = viewModel.preferences.kuroEdgeSwipeGestures,
+    )
+
+    CheckboxItem(
+        label = stringResource(MR.strings.kuro_reader_page_bookmarks),
+        pref = viewModel.preferences.kuroPageBookmarks,
+    )
+
+    CheckboxItem(
+        label = stringResource(MR.strings.kuro_reader_skip_blank_pages),
+        pref = viewModel.preferences.kuroSkipBlankPages,
+    )
+
+    CheckboxItem(
         label = stringResource(MR.strings.pref_always_show_chapter_transition),
         pref = viewModel.preferences.alwaysShowChapterTransition,
     )

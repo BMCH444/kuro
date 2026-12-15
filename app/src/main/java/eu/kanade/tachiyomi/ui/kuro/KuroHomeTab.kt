@@ -42,6 +42,7 @@ fun KuroHomeTab() {
 
     val viewModel = metroViewModel<KuroHomeViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val layoutState by viewModel.layoutState.collectAsStateWithLifecycle()
 
     var showCustomizeSheet by remember { mutableStateOf(false) }
 
@@ -74,10 +75,10 @@ fun KuroHomeTab() {
 
     if (showCustomizeSheet) {
         KuroHomeCustomizeSheet(
-            sectionOrder = state.sectionOrder,
-            hiddenSections = state.hiddenSections,
-            displayMode = state.displayMode,
-            coverSize = state.coverSize,
+            sectionOrder = layoutState.sectionOrder,
+            hiddenSections = layoutState.hiddenSections,
+            displayMode = layoutState.displayMode,
+            coverSize = layoutState.coverSize,
             onSelectDisplayMode = viewModel::setDisplayMode,
             onSelectCoverSize = viewModel::setCoverSize,
             onToggleSection = viewModel::toggleSectionVisibility,
@@ -114,8 +115,6 @@ fun KuroHomeTab() {
     ResultEffect<Unit>(resultKey = TopLevelRoute.Home.reselectEventKey) {
         if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
             scope.launch { listState.animateScrollToItem(0) }
-        } else {
-            showCustomizeSheet = true
         }
     }
 }

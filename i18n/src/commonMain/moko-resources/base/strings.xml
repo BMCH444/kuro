@@ -1161,4 +1161,27 @@
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
     <string name="kuro_home_results_count">%1$d results</string>
+
+    <!-- Kuro Phase 2: Reader -->
+    <string name="kuro_pref_category_reader">Kuro Reader</string>
+    <string name="kuro_reader_screen_warmth">Screen warmth (eye comfort)</string>
+    <string name="kuro_reader_screen_warmth_summary">Add a warm amber filter to reduce eye strain</string>
+    <string name="kuro_reader_warmth_level">Warmth intensity</string>
+    <string name="kuro_reader_edge_swipe_gestures">Edge swipe for brightness &amp; volume</string>
+    <string name="kuro_reader_edge_swipe_gestures_summary">Drag vertically on the left edge for brightness and right edge for volume</string>
+    <string name="kuro_reader_page_bookmarks">Page bookmarks</string>
+    <string name="kuro_reader_page_bookmarks_summary">Bookmark specific pages inside chapters and jump back anytime</string>
+    <string name="kuro_reader_skip_blank_pages">Auto-skip blank pages</string>
+    <string name="kuro_reader_skip_blank_pages_summary">Automatically advance past solid blank spacer pages when reading forward</string>
+    <string name="kuro_reader_bookmark_page">Bookmark page %1$d</string>
+    <string name="kuro_reader_remove_page_bookmark">Remove bookmark (Page %1$d)</string>
+    <string name="kuro_reader_page_bookmarked_toast">Page %1$d bookmarked</string>
+    <string name="kuro_reader_page_bookmark_removed_toast">Page bookmark removed</string>
+    <string name="kuro_reader_bookmarks_current_chapter">Current chapter</string>
+    <string name="kuro_reader_bookmarks_other_chapters">Other chapters</string>
+    <string name="kuro_reader_bookmarks_empty">No bookmarked pages yet</string>
+    <string name="kuro_reader_page_label">Page %1$d</string>
+    <string name="kuro_reader_gesture_brightness">Brightness</string>
+    <string name="kuro_reader_gesture_volume">Volume</string>
+    <string name="kuro_reader_skipped_blank_page">Skipped blank page</string>
 </resources>

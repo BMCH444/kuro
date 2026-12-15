@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -71,6 +73,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.kuro.KuroPageBookmark
+import eu.kanade.domain.kuro.KuroPageBookmarkStore
+import eu.kanade.presentation.kuro.KuroGestureHudState
+import eu.kanade.presentation.kuro.KuroGestureHudType
+import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
+import eu.kanade.presentation.kuro.KuroReaderGestureHud
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
@@ -87,6 +95,7 @@ import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -114,15 +123,19 @@ import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
@@ -133,6 +146,8 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
@@ -153,6 +168,8 @@ class ReaderActivity : BaseActivity() {
 
     @Inject private lateinit var preferences: BasePreferences
 
+    @Inject private lateinit var kuroPageBookmarkStore: KuroPageBookmarkStore
+
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
     val settingsViewModel by viewModels<ReaderSettingsViewModel> {
         viewModelFactory { initializer { ReaderSettingsViewModel(viewModel, readerPreferences, preferences) } }
@@ -161,6 +178,11 @@ class ReaderActivity : BaseActivity() {
 
     private var menuToggleToast: Toast? = null
     private var readingModeToast: Toast? = null
+    private var blankSkipToast: Toast? = null
+    private var bookmarkToast: Toast? = null
+    private var lastSelectedChapterId: Long? = null
+    private var lastSelectedPageIndex: Int = -1
+    private var blankPageCheckJob: Job? = null
     private val displayRefreshHost by lazy { DisplayRefreshHost(readerPreferences) }
     private val navigationOverlayState = ReaderNavigationOverlayState()
 
@@ -217,6 +239,41 @@ class ReaderActivity : BaseActivity() {
             val colorOverlay by readerPreferences.colorFilterValue.collectAsState()
             val colorOverlayMode by readerPreferences.colorFilterMode.collectAsState()
             val brightness by settingsViewModel.brightness.collectAsState()
+            val kuroScreenWarmth by readerPreferences.kuroScreenWarmth.collectAsState()
+            val kuroScreenWarmthLevel by readerPreferences.kuroScreenWarmthLevel.collectAsState()
+            val kuroEdgeSwipeGestures by readerPreferences.kuroEdgeSwipeGestures.collectAsState()
+            val kuroPageBookmarks by readerPreferences.kuroPageBookmarks.collectAsState()
+            val allPageBookmarks by kuroPageBookmarkStore.bookmarks.collectAsState()
+            var showPageBookmarksSheet by remember { mutableStateOf(false) }
+            var gestureHudState by remember { mutableStateOf<KuroGestureHudState?>(null) }
+            val gestureScope = rememberCoroutineScope()
+            var hudHideJob by remember { mutableStateOf<Job?>(null) }
+            val currentMangaId = state.manga?.id
+            val currentChapterId = state.currentChapter?.chapter?.id
+            val currentChapterName = state.currentChapter?.chapter?.name.orEmpty()
+            val currentPageIndex = (state.currentPage - 1).coerceAtLeast(0)
+            val mangaBookmarks = remember(allPageBookmarks, currentMangaId) {
+                if (currentMangaId == null) {
+                    emptyList()
+                } else {
+                    allPageBookmarks
+                        .filter { it.mangaId == currentMangaId }
+                        .sortedWith(
+                            compareByDescending<KuroPageBookmark> { it.createdAt }
+                                .thenBy { it.pageIndex },
+                        )
+                }
+            }
+            val currentPageBookmarked = remember(
+                mangaBookmarks,
+                currentChapterId,
+                currentPageIndex,
+                state.currentPage,
+            ) {
+                currentChapterId != null &&
+                    state.currentPage > 0 &&
+                    mangaBookmarks.any { it.chapterId == currentChapterId && it.pageIndex == currentPageIndex }
+            }
             var pageToSave by remember { mutableStateOf<ReaderPage?>(null) }
             val requestStoragePermission =
                 rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -273,6 +330,91 @@ class ReaderActivity : BaseActivity() {
                             } while (event.changes.any { it.pressed })
                         }
                     }
+                    .pointerInput(kuroEdgeSwipeGestures, state.menuVisible, isAutoScrolling) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val widthPx = size.width.toFloat()
+                            val heightPx = size.height.toFloat().coerceAtLeast(1f)
+                            if (!kuroEdgeSwipeGestures || state.menuVisible || isAutoScrolling || widthPx <= 0f) {
+                                return@awaitEachGesture
+                            }
+                            val isLeftEdge = down.position.x <= widthPx * 0.12f
+                            val isRightEdge = down.position.x >= widthPx * 0.88f
+                            if (!isLeftEdge && !isRightEdge) return@awaitEachGesture
+
+                            val touchSlop = viewConfiguration.touchSlop
+                            var isDraggingEdge = false
+                            var dragAnchorY = down.position.y
+                            var startBrightnessFrac = (readerPreferences.customBrightnessValue.get() + 75) / 175f
+                            val audioManager = getSystemService<AudioManager>()
+                            val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                ?.coerceAtLeast(1) ?: 15
+                            val startVolFloat = (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
+                                .toFloat()
+                            var lastAppliedVol = startVolFloat.roundToInt()
+
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed || change.changedToUpIgnoreConsumed()) break
+
+                                if (!isDraggingEdge) {
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (abs(dx) > touchSlop && abs(dx) > abs(dy)) {
+                                        break
+                                    }
+                                    if (abs(dy) > touchSlop && abs(dy) > abs(dx) * 1.5f) {
+                                        isDraggingEdge = true
+                                        dragAnchorY = change.position.y
+                                        startBrightnessFrac =
+                                            (readerPreferences.customBrightnessValue.get() + 75) / 175f
+                                        if (isLeftEdge && !readerPreferences.customBrightness.get()) {
+                                            readerPreferences.customBrightness.set(true)
+                                        }
+                                        hudHideJob?.cancel()
+                                    }
+                                }
+
+                                if (isDraggingEdge) {
+                                    change.consume()
+                                    val dragFraction = (dragAnchorY - change.position.y) / (heightPx * 0.65f)
+                                    if (isLeftEdge) {
+                                        val nextFrac = (startBrightnessFrac + dragFraction).coerceIn(0f, 1f)
+                                        val nextVal = (-75 + (nextFrac * 175f).roundToInt()).coerceIn(-75, 100)
+                                        readerPreferences.customBrightnessValue.set(nextVal)
+                                        gestureHudState = KuroGestureHudState(
+                                            type = KuroGestureHudType.BRIGHTNESS,
+                                            percent = (nextFrac * 100f).roundToInt(),
+                                        )
+                                    } else {
+                                        val nextVolFloat = (startVolFloat + dragFraction * maxVol)
+                                            .coerceIn(0f, maxVol.toFloat())
+                                        val targetVol = nextVolFloat.roundToInt().coerceIn(0, maxVol)
+                                        if (audioManager != null && targetVol != lastAppliedVol) {
+                                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
+                                            lastAppliedVol = targetVol
+                                        }
+                                        val pct = ((nextVolFloat / maxVol.toFloat()) * 100f)
+                                            .roundToInt()
+                                            .coerceIn(0, 100)
+                                        gestureHudState = KuroGestureHudState(
+                                            type = KuroGestureHudType.VOLUME,
+                                            percent = pct,
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (isDraggingEdge) {
+                                hudHideJob?.cancel()
+                                hudHideJob = gestureScope.launch {
+                                    delay(700)
+                                    gestureHudState = null
+                                }
+                            }
+                        }
+                    }
                     .then(if (general.keepScreenOn || isAutoScrolling) Modifier.keepScreenOn() else Modifier),
             ) {
                 ReaderViewer()
@@ -290,6 +432,12 @@ class ReaderActivity : BaseActivity() {
                     brightness = brightness,
                     color = colorOverlay.takeIf { colorOverlayEnabled },
                     colorBlendMode = colorOverlayBlendMode,
+                    warmthLevel = if (kuroScreenWarmth) kuroScreenWarmthLevel else 0,
+                )
+
+                KuroReaderGestureHud(
+                    state = gestureHudState,
+                    modifier = Modifier.align(Alignment.TopCenter),
                 )
 
                 if (!state.menuVisible && showPageNumber) {
@@ -308,7 +456,49 @@ class ReaderActivity : BaseActivity() {
 
                 ReaderNavigationOverlay(state = navigationOverlayState)
 
-                AppBars(state = state)
+                AppBars(
+                    state = state,
+                    showPageBookmarks = kuroPageBookmarks,
+                    currentPageBookmarked = currentPageBookmarked,
+                    pageBookmarksCount = mangaBookmarks.size,
+                    onClickPageBookmarks = { showPageBookmarksSheet = true },
+                )
+            }
+
+            if (showPageBookmarksSheet && currentMangaId != null) {
+                KuroPageBookmarksSheet(
+                    currentChapterId = currentChapterId,
+                    currentPageNumber = state.currentPage,
+                    currentPageBookmarked = currentPageBookmarked,
+                    bookmarks = mangaBookmarks,
+                    onToggleCurrentPage = {
+                        if (currentChapterId != null && state.currentPage > 0) {
+                            togglePageBookmark(
+                                mangaId = currentMangaId,
+                                chapterId = currentChapterId,
+                                chapterName = currentChapterName,
+                                pageIndex = currentPageIndex,
+                            )
+                        }
+                    },
+                    onJumpToBookmark = { bookmark ->
+                        showPageBookmarksSheet = false
+                        if (bookmark.chapterId == currentChapterId) {
+                            moveToPageIndex(bookmark.pageIndex)
+                        } else {
+                            startActivity(newIntent(this@ReaderActivity, bookmark.mangaId, bookmark.chapterId))
+                            finish()
+                        }
+                    },
+                    onRemoveBookmark = { bookmark ->
+                        kuroPageBookmarkStore.removeBookmark(
+                            mangaId = bookmark.mangaId,
+                            chapterId = bookmark.chapterId,
+                            pageIndex = bookmark.pageIndex,
+                        )
+                    },
+                    onDismissRequest = { showPageBookmarksSheet = false },
+                )
             }
 
             if (state.isLoadingAdjacentChapter) {
@@ -360,6 +550,12 @@ class ReaderActivity : BaseActivity() {
                     )
                 }
                 is ReaderViewModel.Dialog.PageActions -> {
+                    val dialogChapterId = dialog.page.chapter.chapter.id
+                    val dialogChapterName = dialog.page.chapter.chapter.name
+                    val dialogPageBookmarked = currentMangaId != null &&
+                        mangaBookmarks.any {
+                            it.chapterId == dialogChapterId && it.pageIndex == dialog.page.index
+                        }
                     ReaderPageActionsDialog(
                         onDismissRequest = onDismissRequest,
                         onSetAsCover = viewModel::setAsCover,
@@ -371,6 +567,20 @@ class ReaderActivity : BaseActivity() {
                                 pageToSave = dialog.page
                                 requestStoragePermission.launch(LEGACY_STORAGE_PERMISSION)
                             }
+                        },
+                        pageNumber = dialog.page.number,
+                        isPageBookmarked = dialogPageBookmarked,
+                        onTogglePageBookmark = if (kuroPageBookmarks && currentMangaId != null) {
+                            {
+                                togglePageBookmark(
+                                    mangaId = currentMangaId,
+                                    chapterId = dialogChapterId,
+                                    chapterName = dialogChapterName,
+                                    pageIndex = dialog.page.index,
+                                )
+                            }
+                        } else {
+                            null
                         },
                     )
                 }
@@ -674,7 +884,13 @@ class ReaderActivity : BaseActivity() {
     }
 
     @Composable
-    fun AppBars(state: ReaderViewModel.State) {
+    fun AppBars(
+        state: ReaderViewModel.State,
+        showPageBookmarks: Boolean = false,
+        currentPageBookmarked: Boolean = false,
+        pageBookmarksCount: Int = 0,
+        onClickPageBookmarks: () -> Unit = {},
+    ) {
         val isHttpSource = state.source is HttpSource
         val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
 
@@ -750,6 +966,10 @@ class ReaderActivity : BaseActivity() {
                 menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
             },
             onClickSettings = viewModel::openSettingsDialog,
+            showPageBookmarks = showPageBookmarks,
+            currentPageBookmarked = currentPageBookmarked,
+            pageBookmarksCount = pageBookmarksCount,
+            onClickPageBookmarks = onClickPageBookmarks,
         )
     }
 
@@ -904,7 +1124,67 @@ class ReaderActivity : BaseActivity() {
      * bottom menu and delegates the change to the presenter.
      */
     fun onPageSelected(page: ReaderPage) {
+        val prevChapterId = lastSelectedChapterId
+        val prevPageIndex = lastSelectedPageIndex
+        val pageChapterId = page.chapter.chapter.id
+        lastSelectedChapterId = pageChapterId
+        lastSelectedPageIndex = page.index
+        blankPageCheckJob?.cancel()
+
         viewModel.onPageSelected(page)
+
+        val totalPages = page.chapter.pages?.size ?: 0
+        if (readerPreferences.kuroSkipBlankPages.get() &&
+            prevChapterId == pageChapterId &&
+            page.index > prevPageIndex &&
+            page.index < totalPages - 1 &&
+            !isScrollingThroughPages &&
+            !viewModel.state.value.menuVisible
+        ) {
+            blankPageCheckJob = lifecycleScope.launch(Dispatchers.Default) {
+                val readyState = withTimeoutOrNull(1_500L) {
+                    page.statusFlow.first { it is Page.State.Ready || it is Page.State.Error }
+                }
+                if (readyState !is Page.State.Ready) return@launch
+                val isBlank = runCatching {
+                    page.stream?.invoke()?.use { KuroBlankPageDetector.isBlankImage(it) } ?: false
+                }.getOrDefault(false)
+                if (!isBlank) return@launch
+                withContext(Dispatchers.Main) {
+                    val stillOnPage = viewModel.state.value.currentChapter?.chapter?.id == pageChapterId &&
+                        viewModel.state.value.currentPage == page.number &&
+                        !viewModel.state.value.menuVisible &&
+                        !isScrollingThroughPages
+                    if (stillOnPage) {
+                        viewer?.moveForward()
+                        blankSkipToast?.cancel()
+                        blankSkipToast = toast(MR.strings.kuro_reader_skipped_blank_page)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun togglePageBookmark(
+        mangaId: Long,
+        chapterId: Long,
+        chapterName: String,
+        pageIndex: Int,
+    ) {
+        val added = kuroPageBookmarkStore.toggleBookmark(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            chapterName = chapterName,
+            pageIndex = pageIndex,
+        )
+        bookmarkToast?.cancel()
+        bookmarkToast = toast(
+            if (added) {
+                stringResource(MR.strings.kuro_reader_page_bookmarked_toast, pageIndex + 1)
+            } else {
+                stringResource(MR.strings.kuro_reader_page_bookmark_removed_toast)
+            },
+        )
     }
 
     /**

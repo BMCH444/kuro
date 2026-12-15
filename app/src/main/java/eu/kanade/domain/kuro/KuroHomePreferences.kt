@@ -7,7 +7,6 @@ import dev.zacsweers.metro.SingleIn
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
-import tachiyomi.core.common.preference.getEnumSet
 import tachiyomi.i18n.MR
 
 enum class KuroHomeSection(val titleRes: StringResource) {
@@ -42,9 +41,11 @@ class KuroHomePreferences(
         deserializer = ::deserializeSectionOrder,
     )
 
-    val hiddenSections: Preference<Set<KuroHomeSection>> = preferenceStore.getEnumSet(
-        key = "kuro_home_hidden_sections",
+    val hiddenSections: Preference<Set<KuroHomeSection>> = preferenceStore.getObjectFromString(
+        key = "kuro_home_hidden_sections_v2",
         defaultValue = emptySet(),
+        serializer = ::serializeHiddenSections,
+        deserializer = ::deserializeHiddenSections,
     )
 
     val displayMode: Preference<KuroHomeDisplayMode> = preferenceStore.getEnum(
@@ -82,6 +83,23 @@ class KuroHomePreferences(
                 .distinct()
             val missing = KuroHomeSection.entries.filterNot { it in parsed }
             return parsed + missing
+        }
+
+        fun serializeHiddenSections(sections: Set<KuroHomeSection>): String {
+            return sections.joinToString(",") { it.name }
+        }
+
+        fun deserializeHiddenSections(raw: String): Set<KuroHomeSection> {
+            return raw.split(",")
+                .mapNotNull { token ->
+                    val trimmed = token.trim()
+                    if (trimmed.isEmpty()) {
+                        null
+                    } else {
+                        KuroHomeSection.entries.firstOrNull { it.name == trimmed }
+                    }
+                }
+                .toSet()
         }
     }
 }

@@ -46,6 +46,24 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         )
     }
 
+    val screenWarmth by viewModel.preferences.kuroScreenWarmth.collectAsState()
+    CheckboxItem(
+        label = stringResource(MR.strings.kuro_reader_screen_warmth),
+        pref = viewModel.preferences.kuroScreenWarmth,
+    )
+    if (screenWarmth) {
+        val warmthLevel by viewModel.preferences.kuroScreenWarmthLevel.collectAsState()
+        SliderItem(
+            value = warmthLevel,
+            valueRange = 0..100,
+            steps = 0,
+            label = stringResource(MR.strings.kuro_reader_warmth_level),
+            valueString = "$warmthLevel%",
+            onChange = { viewModel.preferences.kuroScreenWarmthLevel.set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+    }
+
     val colorFilter by viewModel.preferences.colorFilter.collectAsState()
     CheckboxItem(
         label = stringResource(MR.strings.pref_custom_color_filter),

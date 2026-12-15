@@ -74,6 +74,7 @@ data object SettingsReaderScreen : SearchableSettings {
             getWebtoonGroup(readerPreferences = readerPref),
             getNavigationGroup(readerPreferences = readerPref),
             getActionsGroup(readerPreferences = readerPref),
+            getKuroReaderGroup(readerPreferences = readerPref),
         )
     }
 
@@ -446,6 +447,44 @@ data object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.folderPerManga,
                     title = stringResource(MR.strings.pref_create_folder_per_manga),
                     subtitle = stringResource(MR.strings.pref_create_folder_per_manga_summary),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroReaderGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        val screenWarmth by readerPreferences.kuroScreenWarmth.collectAsState()
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_pref_category_reader),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroScreenWarmth,
+                    title = stringResource(MR.strings.kuro_reader_screen_warmth),
+                    subtitle = stringResource(MR.strings.kuro_reader_screen_warmth_summary),
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    preference = readerPreferences.kuroScreenWarmthLevel,
+                    valueRange = 0..100,
+                    steps = 0,
+                    title = stringResource(MR.strings.kuro_reader_warmth_level),
+                    valueText = { "$it%" },
+                    visible = screenWarmth,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroEdgeSwipeGestures,
+                    title = stringResource(MR.strings.kuro_reader_edge_swipe_gestures),
+                    subtitle = stringResource(MR.strings.kuro_reader_edge_swipe_gestures_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroPageBookmarks,
+                    title = stringResource(MR.strings.kuro_reader_page_bookmarks),
+                    subtitle = stringResource(MR.strings.kuro_reader_page_bookmarks_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroSkipBlankPages,
+                    title = stringResource(MR.strings.kuro_reader_skip_blank_pages),
+                    subtitle = stringResource(MR.strings.kuro_reader_skip_blank_pages_summary),
                 ),
             ),
         )
