@@ -72,7 +72,7 @@ class StatsViewModel(
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers() }
 
-    private val _goalsState = MutableStateFlow(readGoals())
+    private val goalsState = MutableStateFlow(readGoals())
 
     init {
         viewModelScope.launch {
@@ -86,7 +86,7 @@ class StatsViewModel(
                     weeklyChapters = weekly,
                     dailyMinutes = minutes,
                 )
-            }.collect { _goalsState.value = it }
+            }.collect { goalsState.value = it }
         }
     }
 
@@ -95,7 +95,7 @@ class StatsViewModel(
         getHistory.subscribe("").catch { emit(emptyList()) },
         kuroReadingSessionStore.sessions,
         kuroStatsPreferences.statsEnabled.changes(),
-        _goalsState,
+        goalsState,
     ) { libraryManga, history, sessions, kuroStatsEnabled, goals ->
         val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
 
@@ -175,7 +175,7 @@ class StatsViewModel(
         kuroStatsPreferences.dailyChapterGoal.set(goals.dailyChapters)
         kuroStatsPreferences.weeklyChapterGoal.set(goals.weeklyChapters)
         kuroStatsPreferences.dailyMinutesGoal.set(goals.dailyMinutes)
-        _goalsState.value = goals
+        goalsState.value = goals
     }
 
     fun exportStats(context: Context, format: KuroStatsExportFormat) {
