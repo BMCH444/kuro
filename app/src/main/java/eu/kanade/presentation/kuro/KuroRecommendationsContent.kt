@@ -448,7 +448,7 @@ private fun <T> RecDropdownFilterChip(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text(stringResource(MR.strings.label_all)) },
+                text = { Text(stringResource(MR.strings.all)) },
                 onClick = {
                     expanded = false
                     onSelect(null)

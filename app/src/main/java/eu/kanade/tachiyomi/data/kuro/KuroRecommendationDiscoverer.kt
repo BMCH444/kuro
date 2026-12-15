@@ -69,7 +69,7 @@ class KuroRecommendationDiscoverer(
                                         chapters = emptyList(),
                                         fetchDetails = true,
                                         fetchChapters = false,
-                                    ).manga
+                                    ).manga()
                                 }.getOrNull()
                             } ?: sManga
                         } else {
