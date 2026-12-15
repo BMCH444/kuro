@@ -361,7 +361,7 @@ object KuroTranslationResponseParser {
 
     private fun normalizeValues(left: Float, top: Float, right: Float, bottom: Float): List<Float> {
         val maxVal = max(max(left, top), max(right, bottom))
-        val divisor = if (maxVal > 1.05f) 1000f else 1f
+        val divisor = if (maxVal > 2.0f) 1000f else 1f
         val nl = (left / divisor).coerceIn(0f, 1f)
         val nt = (top / divisor).coerceIn(0f, 1f)
         val nr = (right / divisor).coerceIn(0f, 1f)
