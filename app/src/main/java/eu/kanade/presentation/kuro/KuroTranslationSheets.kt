@@ -513,7 +513,7 @@ fun KuroTranslationSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "${stringResource(MR.strings.kuro_ai_bubble_font)} • ${localFontScale}%",
+                            text = "${stringResource(MR.strings.kuro_ai_bubble_font)} • $localFontScale%",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                         )
