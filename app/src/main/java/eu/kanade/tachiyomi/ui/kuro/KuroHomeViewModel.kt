@@ -170,9 +170,9 @@ class KuroHomeViewModel(
 
         val languages = library
             .mapNotNull { item ->
-                (item.manga.language?.takeIf { it.isNotBlank() }
-                    ?: snapshot.sourceLanguages[item.manga.source]?.takeIf { it.isNotBlank() })
-                    ?.lowercase()
+                val lang = item.manga.language?.takeIf { it.isNotBlank() }
+                    ?: snapshot.sourceLanguages[item.manga.source]?.takeIf { it.isNotBlank() }
+                lang?.lowercase()
             }
             .distinct()
             .sorted()
