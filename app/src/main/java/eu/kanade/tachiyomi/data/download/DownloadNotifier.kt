@@ -182,7 +182,7 @@ class DownloadNotifier(
             ) {
                 setContentTitle(context.stringResource(MR.strings.kuro_dl_complete_title))
                 setContentText(context.stringResource(MR.strings.kuro_dl_complete_body, completedCount))
-                setSmallIcon(MaterialSymbolsR.drawable.rounded_download)
+                setSmallIcon(android.R.drawable.stat_sys_download_done)
                 setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
                 setAutoCancel(true)
                 setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))

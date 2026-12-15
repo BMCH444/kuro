@@ -278,13 +278,13 @@ class MangaViewModel(
         .onStart { emit(0 to false) }
 
     private val kuroMangaStatsFlow = combine(
-        getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
+        mangaAndChapters.map { pair -> pair.chapters.map { it.chapter } }.distinctUntilChanged(),
         kuroStatsPreferences.statsEnabled.changes(),
         kuroStatsPreferences.mangaStatsCardEnabled.changes(),
         kuroReadingSessionStore.sessions
             .map { list -> list.filter { it.mangaId == mangaId } }
             .distinctUntilChanged(),
-    ) { (_, chapters), statsEnabled, cardEnabled, sessions ->
+    ) { chapters, statsEnabled, cardEnabled, sessions ->
         if (!statsEnabled || !cardEnabled || chapters.isEmpty()) {
             null
         } else {
