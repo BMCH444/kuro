@@ -28,7 +28,9 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.i18n.MR
 
 @Composable
-fun HistoryTab() {
+fun HistoryTab(
+    onNavigateUp: (() -> Unit)? = null,
+) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -44,6 +46,7 @@ fun HistoryTab() {
         onClickResume = viewModel::getNextChapterForManga,
         onDialogChange = viewModel::setDialog,
         onClickFavorite = viewModel::addFavorite,
+        onNavigateUp = onNavigateUp,
     )
 
     val onDismissRequest = { viewModel.setDialog(null) }

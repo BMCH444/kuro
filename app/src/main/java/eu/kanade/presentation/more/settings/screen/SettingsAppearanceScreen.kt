@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -8,9 +9,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.AppFont
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.TimeFormat
+import eu.kanade.presentation.kuro.KuroAccentColorPreferenceWidget
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
@@ -59,6 +63,9 @@ data object SettingsAppearanceScreen : SearchableSettings {
         val amoledPref = uiPreferences.themeDarkAmoled
         val amoled by amoledPref.collectAsState()
 
+        val customColorPref = uiPreferences.customThemeColor
+        val customColor by customColorPref.collectAsState()
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_theme),
             preferenceItems = listOf(
@@ -76,12 +83,24 @@ data object SettingsAppearanceScreen : SearchableSettings {
                             amoled = amoled,
                             onItemClick = { appThemePref.set(it) },
                         )
+
+                        AnimatedVisibility(visible = appTheme == AppTheme.CUSTOM) {
+                            KuroAccentColorPreferenceWidget(
+                                selectedColor = customColor,
+                                onColorSelected = { customColorPref.set(it) },
+                            )
+                        }
                     }
                 },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = amoledPref,
                     title = stringResource(MR.strings.pref_dark_theme_pure_black),
                     visible = themeMode != ThemeMode.LIGHT,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.appFont,
+                    entries = AppFont.entries.associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.kuro_app_font),
                 ),
             ),
         )
@@ -106,6 +125,11 @@ data object SettingsAppearanceScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.kuroHomeEnabled,
+                    title = stringResource(MR.strings.kuro_pref_home_enabled),
+                    subtitle = stringResource(MR.strings.kuro_pref_home_enabled_summary),
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
                     onClick = { navigator.push(AppLanguageRoute) },

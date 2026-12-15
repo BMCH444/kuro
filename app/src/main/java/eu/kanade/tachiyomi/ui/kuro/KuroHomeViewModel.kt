@@ -1,0 +1,418 @@
+package eu.kanade.tachiyomi.ui.kuro
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.kuro.KuroCoverSize
+import eu.kanade.domain.kuro.KuroHomeDisplayMode
+import eu.kanade.domain.kuro.KuroHomePreferences
+import eu.kanade.domain.kuro.KuroHomeSection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import tachiyomi.domain.category.interactor.GetCategories
+import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.history.interactor.GetHistory
+import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.model.MangaStatus
+import tachiyomi.domain.source.service.SourceManager
+
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
+class KuroHomeViewModel(
+    getLibraryManga: GetLibraryManga,
+    getHistory: GetHistory,
+    getCategories: GetCategories,
+    private val getNextChapters: GetNextChapters,
+    private val sourceManager: SourceManager,
+    private val kuroHomePreferences: KuroHomePreferences,
+) : ViewModel() {
+
+    private val _events = Channel<Event>(Channel.UNLIMITED)
+    val events: Flow<Event> = _events.receiveAsFlow()
+
+    private val searchQuery = MutableStateFlow<String?>(null)
+    private val filterCriteria = MutableStateFlow(FilterCriteria())
+    private val selectedCategoryId = MutableStateFlow<Long?>(null)
+
+    private val dataFlow = combine(
+        getLibraryManga.subscribe(),
+        getHistory.subscribe(""),
+        getCategories.subscribe(),
+        sourceManager.sources,
+    ) { library, history, categories, sources ->
+        val sourceMap = sources.associateBy { it.id }
+        val allSourceIds = library.map { it.manga.source }.toSet()
+        val resolvedSources = buildMap {
+            sources.forEach { put(it.id, it) }
+            allSourceIds.forEach { id ->
+                if (id !in this) {
+                    put(id, sourceManager.getOrStub(id))
+                }
+            }
+        }
+        val sourceNames = resolvedSources.mapValues { (_, src) -> src.name }
+        val sourceLanguages = resolvedSources.mapValues { (_, src) -> src.language }
+        LibrarySnapshot(
+            library = library,
+            history = history,
+            categories = categories.filterNot { it.isSystemCategory }.sortedBy { it.order },
+            sourceNames = sourceNames,
+            sourceLanguages = sourceLanguages,
+            defaultSourceMapSize = sourceMap.size,
+        )
+    }
+
+    private val layoutFlow = combine(
+        kuroHomePreferences.sectionOrder.changes(),
+        kuroHomePreferences.hiddenSections.changes(),
+        kuroHomePreferences.displayMode.changes(),
+        kuroHomePreferences.coverSize.changes(),
+    ) { sectionOrder, hiddenSections, displayMode, coverSize ->
+        LayoutConfig(
+            sectionOrder = sectionOrder,
+            hiddenSections = hiddenSections,
+            displayMode = displayMode,
+            coverSize = coverSize,
+        )
+    }
+
+    private val queryFlow = combine(
+        searchQuery,
+        filterCriteria,
+        selectedCategoryId,
+    ) { query, filters, categoryId ->
+        QueryConfig(
+            searchQuery = query,
+            filters = filters,
+            selectedCategoryId = categoryId,
+        )
+    }
+
+    val state: StateFlow<KuroHomeState> = combine(
+        dataFlow,
+        layoutFlow,
+        queryFlow,
+    ) { snapshot, layout, queryCfg ->
+        buildState(snapshot, layout, queryCfg)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
+
+    private fun buildState(
+        snapshot: LibrarySnapshot,
+        layout: LayoutConfig,
+        queryCfg: QueryConfig,
+    ): KuroHomeState {
+        val library = snapshot.library
+        val libraryById = library.associateBy { it.id }
+
+        val continueItems = snapshot.history
+            .distinctBy { it.mangaId }
+            .take(15)
+            .map { h ->
+                val libManga = libraryById[h.mangaId]
+                val srcName = libManga?.let { snapshot.sourceNames[it.manga.source] } ?: ""
+                KuroContinueItem(
+                    history = h,
+                    libraryManga = libManga,
+                    sourceName = srcName,
+                )
+            }
+
+        val recentlyAdded = library
+            .sortedByDescending { it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
+            .take(15)
+
+        val validCategoryId = queryCfg.selectedCategoryId?.takeIf { id ->
+            snapshot.categories.any { it.id == id }
+        }
+        val favorites = library
+            .let { list ->
+                if (validCategoryId != null) {
+                    list.filter { validCategoryId in it.categories }
+                } else {
+                    list
+                }
+            }
+            .sortedBy { it.manga.title.lowercase() }
+
+        val genres = library
+            .flatMap { it.manga.genre.orEmpty() }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+
+        val statuses = library
+            .map { it.manga.status }
+            .distinct()
+            .sortedBy { it.code }
+
+        val languages = library
+            .mapNotNull { item ->
+                (item.manga.language?.takeIf { it.isNotBlank() }
+                    ?: snapshot.sourceLanguages[item.manga.source]?.takeIf { it.isNotBlank() })
+                    ?.lowercase()
+            }
+            .distinct()
+            .sorted()
+
+        val sourceOptions = library
+            .map { it.manga.source }
+            .distinct()
+            .map { id ->
+                KuroSourceOption(
+                    id = id,
+                    name = snapshot.sourceNames[id] ?: id.toString(),
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+
+        val q = queryCfg.searchQuery?.trim().orEmpty()
+        val f = queryCfg.filters
+        val isSearchActive = q.isNotEmpty() || f.hasAny
+        val searchResults = if (isSearchActive) {
+            library
+                .filter { item ->
+                    val manga = item.manga
+                    val matchesQuery = if (q.isEmpty()) {
+                        true
+                    } else {
+                        manga.title.contains(q, ignoreCase = true) ||
+                            manga.author.orEmpty().contains(q, ignoreCase = true) ||
+                            manga.artist.orEmpty().contains(q, ignoreCase = true) ||
+                            manga.genre.orEmpty().any { it.contains(q, ignoreCase = true) } ||
+                            snapshot.sourceNames[manga.source].orEmpty().contains(q, ignoreCase = true)
+                    }
+                    val matchesGenre = f.genre == null ||
+                        manga.genre.orEmpty().any { it.equals(f.genre, ignoreCase = true) }
+                    val matchesStatus = f.status == null || manga.status == f.status
+                    val itemLang = manga.language?.takeIf { it.isNotBlank() }
+                        ?: snapshot.sourceLanguages[manga.source]
+                    val matchesLanguage = f.language == null ||
+                        itemLang?.equals(f.language, ignoreCase = true) == true
+                    val matchesSource = f.sourceId == null || manga.source == f.sourceId
+                    matchesQuery && matchesGenre && matchesStatus && matchesLanguage && matchesSource
+                }
+                .sortedBy { it.manga.title.lowercase() }
+        } else {
+            emptyList()
+        }
+
+        val totalUnread = library.sumOf { it.unreadCount.coerceAtLeast(0L) }
+        val totalCompleted = library.count { it.manga.status == MangaStatus.Completed }
+
+        return KuroHomeState(
+            isLoading = false,
+            displayMode = layout.displayMode,
+            coverSize = layout.coverSize,
+            sectionOrder = layout.sectionOrder,
+            hiddenSections = layout.hiddenSections,
+            searchQuery = queryCfg.searchQuery,
+            selectedGenre = f.genre,
+            selectedStatus = f.status,
+            selectedLanguage = f.language,
+            selectedSourceId = f.sourceId,
+            selectedCategoryId = validCategoryId,
+            availableGenres = genres,
+            availableStatuses = statuses,
+            availableLanguages = languages,
+            availableSources = sourceOptions,
+            categories = snapshot.categories,
+            heroItem = continueItems.firstOrNull(),
+            continueReading = continueItems,
+            recentlyAdded = recentlyAdded,
+            favorites = favorites,
+            searchResults = searchResults,
+            totalInLibrary = library.size,
+            totalUnreadChapters = totalUnread,
+            totalCompleted = totalCompleted,
+            sourceNames = snapshot.sourceNames,
+        )
+    }
+
+    fun updateSearchQuery(query: String?) {
+        searchQuery.value = query
+    }
+
+    fun setGenreFilter(genre: String?) {
+        filterCriteria.update { it.copy(genre = genre) }
+    }
+
+    fun setStatusFilter(status: MangaStatus?) {
+        filterCriteria.update { it.copy(status = status) }
+    }
+
+    fun setLanguageFilter(language: String?) {
+        filterCriteria.update { it.copy(language = language) }
+    }
+
+    fun setSourceFilter(sourceId: Long?) {
+        filterCriteria.update { it.copy(sourceId = sourceId) }
+    }
+
+    fun clearFilters() {
+        filterCriteria.value = FilterCriteria()
+    }
+
+    fun selectCategory(categoryId: Long?) {
+        selectedCategoryId.value = categoryId
+    }
+
+    fun setDisplayMode(mode: KuroHomeDisplayMode) {
+        kuroHomePreferences.displayMode.set(mode)
+    }
+
+    fun setCoverSize(size: KuroCoverSize) {
+        kuroHomePreferences.coverSize.set(size)
+    }
+
+    fun toggleSectionVisibility(section: KuroHomeSection) {
+        val current = kuroHomePreferences.hiddenSections.get()
+        val updated = if (section in current) current - section else current + section
+        kuroHomePreferences.hiddenSections.set(updated)
+    }
+
+    fun moveSectionUp(section: KuroHomeSection) {
+        val current = kuroHomePreferences.sectionOrder.get().toMutableList()
+        val index = current.indexOf(section)
+        if (index > 0) {
+            current.removeAt(index)
+            current.add(index - 1, section)
+            kuroHomePreferences.sectionOrder.set(current)
+        }
+    }
+
+    fun moveSectionDown(section: KuroHomeSection) {
+        val current = kuroHomePreferences.sectionOrder.get().toMutableList()
+        val index = current.indexOf(section)
+        if (index in 0 until current.lastIndex) {
+            current.removeAt(index)
+            current.add(index + 1, section)
+            kuroHomePreferences.sectionOrder.set(current)
+        }
+    }
+
+    fun resetLayout() {
+        kuroHomePreferences.resetLayout()
+    }
+
+    fun openNextChapter(mangaId: Long, chapterId: Long? = null) {
+        viewModelScope.launch {
+            val chapters = if (chapterId != null) {
+                getNextChapters.await(mangaId, chapterId, onlyUnread = false)
+            } else {
+                getNextChapters.await(mangaId, onlyUnread = true)
+                    .ifEmpty { getNextChapters.await(mangaId, onlyUnread = false) }
+            }
+            _events.send(Event.OpenChapter(chapters.firstOrNull()))
+        }
+    }
+
+    private data class LibrarySnapshot(
+        val library: List<LibraryManga>,
+        val history: List<HistoryWithRelations>,
+        val categories: List<Category>,
+        val sourceNames: Map<Long, String>,
+        val sourceLanguages: Map<Long, String>,
+        val defaultSourceMapSize: Int,
+    )
+
+    private data class LayoutConfig(
+        val sectionOrder: List<KuroHomeSection>,
+        val hiddenSections: Set<KuroHomeSection>,
+        val displayMode: KuroHomeDisplayMode,
+        val coverSize: KuroCoverSize,
+    )
+
+    private data class FilterCriteria(
+        val genre: String? = null,
+        val status: MangaStatus? = null,
+        val language: String? = null,
+        val sourceId: Long? = null,
+    ) {
+        val hasAny: Boolean
+            get() = genre != null || status != null || language != null || sourceId != null
+    }
+
+    private data class QueryConfig(
+        val searchQuery: String?,
+        val filters: FilterCriteria,
+        val selectedCategoryId: Long?,
+    )
+
+    sealed interface Event {
+        data class OpenChapter(val chapter: Chapter?) : Event
+    }
+}
+
+@Immutable
+data class KuroContinueItem(
+    val history: HistoryWithRelations,
+    val libraryManga: LibraryManga?,
+    val sourceName: String,
+)
+
+@Immutable
+data class KuroSourceOption(
+    val id: Long,
+    val name: String,
+)
+
+@Immutable
+data class KuroHomeState(
+    val isLoading: Boolean = true,
+    val displayMode: KuroHomeDisplayMode = KuroHomeDisplayMode.GRID,
+    val coverSize: KuroCoverSize = KuroCoverSize.MEDIUM,
+    val sectionOrder: List<KuroHomeSection> = KuroHomeSection.entries,
+    val hiddenSections: Set<KuroHomeSection> = emptySet(),
+    val searchQuery: String? = null,
+    val selectedGenre: String? = null,
+    val selectedStatus: MangaStatus? = null,
+    val selectedLanguage: String? = null,
+    val selectedSourceId: Long? = null,
+    val selectedCategoryId: Long? = null,
+    val availableGenres: List<String> = emptyList(),
+    val availableStatuses: List<MangaStatus> = emptyList(),
+    val availableLanguages: List<String> = emptyList(),
+    val availableSources: List<KuroSourceOption> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val heroItem: KuroContinueItem? = null,
+    val continueReading: List<KuroContinueItem> = emptyList(),
+    val recentlyAdded: List<LibraryManga> = emptyList(),
+    val favorites: List<LibraryManga> = emptyList(),
+    val searchResults: List<LibraryManga> = emptyList(),
+    val totalInLibrary: Int = 0,
+    val totalUnreadChapters: Long = 0L,
+    val totalCompleted: Int = 0,
+    val sourceNames: Map<Long, String> = emptyMap(),
+) {
+    val activeFilterCount: Int
+        get() = listOfNotNull(selectedGenre, selectedStatus, selectedLanguage, selectedSourceId).size
+
+    val isSearchOrFilterActive: Boolean
+        get() = !searchQuery.isNullOrBlank() || activeFilterCount > 0
+
+    val visibleSections: List<KuroHomeSection>
+        get() = sectionOrder.filterNot { it in hiddenSections }
+}

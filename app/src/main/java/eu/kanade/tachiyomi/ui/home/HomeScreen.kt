@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.history.HistoryTab
+import eu.kanade.tachiyomi.ui.kuro.KuroHomeTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.DownloadQueueRoute
+import mihon.core.navigation.HistoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
@@ -61,6 +64,7 @@ import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 
 @Serializable
 sealed interface TopLevelRoute : NavKey {
@@ -70,6 +74,18 @@ sealed interface TopLevelRoute : NavKey {
 
     @Composable
     fun options(isSelected: Boolean): TabOptions
+
+    @Serializable
+    data object Home : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            val iconRes = if (isSelected) R.drawable.ic_nav_home_filled else R.drawable.ic_nav_home
+            return TabOptions(
+                title = stringResource(MR.strings.kuro_tab_home),
+                icon = painterResource(iconRes),
+            )
+        }
+    }
 
     @Serializable
     data object Library : TopLevelRoute {
@@ -136,7 +152,12 @@ sealed interface TopLevelRoute : NavKey {
 
 @Composable
 fun HomeScreen() {
-    val tabNavigator = rememberNavigator(TopLevelRoute.Library)
+    val context = LocalContext.current
+    val uiPreferences = remember { context.appGraph.uiPreferences }
+    val kuroHomeEnabled by uiPreferences.kuroHomeEnabled.collectAsState()
+    val tabs = if (kuroHomeEnabled) KURO_TABS else CLASSIC_TABS
+
+    val tabNavigator = rememberNavigator(if (kuroHomeEnabled) TopLevelRoute.Home else TopLevelRoute.Library)
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
@@ -148,6 +169,13 @@ fun HomeScreen() {
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
+    }
+    LaunchedEffect(kuroHomeEnabled) {
+        if (kuroHomeEnabled && tabNavigator.current == TopLevelRoute.History) {
+            tabNavigator.replaceAll(TopLevelRoute.Home)
+        } else if (!kuroHomeEnabled && tabNavigator.current == TopLevelRoute.Home) {
+            tabNavigator.replaceAll(TopLevelRoute.Library)
+        }
     }
 
     ResultEffect<ShowBottomNavEvent> {
@@ -167,7 +195,7 @@ fun HomeScreen() {
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
-            TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
+            tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
         },
     ) {
         val tabStateHolder = rememberSaveableStateHolder()
@@ -185,6 +213,10 @@ fun HomeScreen() {
             popTransitionSpec = { spec },
             predictivePopTransitionSpec = { predictiveBackPop() },
             entryProvider = entryProvider {
+                entry<TopLevelRoute.Home> {
+                    KuroHomeTab()
+                }
+
                 entry<TopLevelRoute.Library> {
                     LibraryTab()
                 }
@@ -210,12 +242,19 @@ fun HomeScreen() {
 
     ResultEffect<TabEvent> {
         val route = when (it) {
+            TabEvent.Home -> TopLevelRoute.Home
             is TabEvent.Library -> {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 TopLevelRoute.Library
             }
             TabEvent.Updates -> TopLevelRoute.Updates
-            TabEvent.History -> TopLevelRoute.History
+            TabEvent.History -> {
+                if (kuroHomeEnabled) {
+                    navigator.push(HistoryRoute)
+                    return@ResultEffect
+                }
+                TopLevelRoute.History
+            }
             is TabEvent.Browse -> {
                 if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
                 TopLevelRoute.Browse
@@ -327,6 +366,7 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
 }
 
 sealed interface TabEvent {
+    data object Home : TabEvent
     data class Library(val mangaIdToOpen: Long? = null, val query: String? = null) : TabEvent
     data object Updates : TabEvent
     data object History : TabEvent
@@ -335,7 +375,7 @@ sealed interface TabEvent {
 }
 
 @Suppress("ConstPropertyName")
-private const val TabFadeDuration = 200
+private const val TabFadeDuration = 240
 
 data class ShowBottomNavEvent(val visible: Boolean)
 
@@ -345,11 +385,19 @@ data class TabOptions(
 )
 
 private val spec = materialFadeThroughIn(
-    initialScale = 1f,
+    initialScale = 0.96f,
     durationMillis = TabFadeDuration,
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
-private val TABS: List<TopLevelRoute> = listOf(
+private val KURO_TABS: List<TopLevelRoute> = listOf(
+    TopLevelRoute.Home,
+    TopLevelRoute.Library,
+    TopLevelRoute.Updates,
+    TopLevelRoute.Browse,
+    TopLevelRoute.More,
+)
+
+private val CLASSIC_TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Library,
     TopLevelRoute.Updates,
     TopLevelRoute.History,
