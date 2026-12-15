@@ -1036,7 +1036,7 @@ private fun ColorSwatchDot(
             Icon(
                 imageVector = MaterialSymbols.Rounded.Check,
                 contentDescription = null,
-                tint = if (color == Color.White || color.red > 0.75f && color.green > 0.75f) {
+                tint = if (color == Color.White || (color.red > 0.75f && color.green > 0.75f)) {
                     Color.Black
                 } else {
                     Color.White
