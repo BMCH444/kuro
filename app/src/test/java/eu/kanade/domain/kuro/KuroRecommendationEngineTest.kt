@@ -42,7 +42,7 @@ class KuroRecommendationEngineTest {
             author = author,
             artist = artist,
             status = status,
-            favorite = favorite,
+            favoriteAt = if (favorite) Instant.fromEpochMilliseconds(1_000L) else null,
         )
     }
 
