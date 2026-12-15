@@ -385,6 +385,11 @@ private fun MangaScreenSmallImpl(
             indicatorPadding = PaddingValues(top = topPadding),
         ) {
             val layoutDirection = LocalLayoutDirection.current
+            val isCinematicUi = LocalKuroCinematicUi.current
+            val totalChaptersCount = state.chapters.size
+            val readChaptersCount = remember(state.chapters) {
+                state.chapters.count { it.chapter.read }
+            }
             VerticalFastScroller(
                 listState = chapterListState,
                 topContentPadding = topPadding,
@@ -483,11 +488,7 @@ private fun MangaScreenSmallImpl(
                         }
                     }
 
-                    val totalChaptersCount = state.chapters.size
-                    val readChaptersCount = remember(state.chapters) {
-                        state.chapters.count { it.chapter.read }
-                    }
-                    if (LocalKuroCinematicUi.current && totalChaptersCount > 0) {
+                    if (isCinematicUi && totalChaptersCount > 0) {
                         item(
                             key = MangaScreenItem.KURO_PROGRESS,
                             contentType = MangaScreenItem.KURO_PROGRESS,

@@ -160,7 +160,7 @@ fun KuroFloatingNavBar(
                                 )
                             }
                             if (badge != null) {
-                                BadgedBox(badge = badge) { iconComposable() }
+                                BadgedBox(badge = { badge() }) { iconComposable() }
                             } else {
                                 iconComposable()
                             }
