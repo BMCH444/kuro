@@ -114,6 +114,7 @@ fun KuroHomeScreen(
     onClickViewCategories: () -> Unit,
     onClickViewStats: () -> Unit = {},
     onClickViewRecommendations: () -> Unit = {},
+    onClickGenreExplorer: () -> Unit = {},
     onToggleRecLike: (Long) -> Unit = {},
     onToggleRecDislike: (Long) -> Unit = {},
     onClickBrowse: () -> Unit,
@@ -312,6 +313,7 @@ fun KuroHomeScreen(
                                             onClickCategories = onClickViewCategories,
                                             onClickStats = onClickViewStats,
                                             onClickRecommendations = onClickViewRecommendations,
+                                            onClickGenreExplorer = onClickGenreExplorer,
                                         )
                                     }
                                 }
@@ -800,6 +802,7 @@ private fun KuroStatsAndShortcutsWidget(
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
     onClickRecommendations: () -> Unit,
+    onClickGenreExplorer: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -872,6 +875,13 @@ private fun KuroStatsAndShortcutsWidget(
                         onClick = onClickRecommendations,
                     )
                 }
+            }
+            item(key = "quick_genres") {
+                KuroQuickJumpChip(
+                    label = stringResource(MR.strings.kuro_genre_explorer_short),
+                    icon = MaterialSymbols.Rounded.TravelExplore,
+                    onClick = onClickGenreExplorer,
+                )
             }
         }
     }

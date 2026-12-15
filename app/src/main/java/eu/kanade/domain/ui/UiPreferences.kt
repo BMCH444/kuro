@@ -35,6 +35,10 @@ class UiPreferences(
 
     val kuroHomeEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_home_enabled", true)
 
+    val kuroCinematicUiEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_cinematic_ui_enabled", true)
+
+    val kuroMotionEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_motion_enabled", true)
+
     val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", true)
 
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)

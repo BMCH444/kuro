@@ -2,6 +2,7 @@ package eu.kanade.presentation.kuro
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,8 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,15 +64,23 @@ fun KuroStarRatingBar(
     onSelectRating: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         (1..5).forEach { star ->
             val filled = star <= rating
+            val interactionSource = remember { MutableInteractionSource() }
             IconButton(
-                onClick = { onSelectRating(star) },
-                modifier = Modifier.size(32.dp),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectRating(star)
+                },
+                interactionSource = interactionSource,
+                modifier = Modifier
+                    .size(32.dp)
+                    .kuroSpringPress(interactionSource, pressedScale = 0.86f),
             ) {
                 Icon(
                     painter = painterResource(
@@ -80,7 +92,9 @@ fun KuroStarRatingBar(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                     },
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .kuroBounceOnTrigger(filled),
                 )
             }
         }
@@ -95,14 +109,23 @@ fun KuroLikeDislikeRow(
     onToggleDislike: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val likeInteraction = remember { MutableInteractionSource() }
+    val dislikeInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilledTonalIconButton(
-            onClick = onToggleLike,
-            modifier = Modifier.size(34.dp),
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggleLike()
+            },
+            interactionSource = likeInteraction,
+            modifier = Modifier
+                .size(34.dp)
+                .kuroSpringPress(likeInteraction, pressedScale = 0.88f),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = if (isLiked) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -119,13 +142,21 @@ fun KuroLikeDislikeRow(
             Icon(
                 painter = painterResource(R.drawable.ic_kuro_thumb_up),
                 contentDescription = stringResource(MR.strings.kuro_rec_like),
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier
+                    .size(16.dp)
+                    .kuroBounceOnTrigger(isLiked),
             )
         }
 
         FilledTonalIconButton(
-            onClick = onToggleDislike,
-            modifier = Modifier.size(34.dp),
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggleDislike()
+            },
+            interactionSource = dislikeInteraction,
+            modifier = Modifier
+                .size(34.dp)
+                .kuroSpringPress(dislikeInteraction, pressedScale = 0.88f),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = if (isDisliked) {
                     MaterialTheme.colorScheme.errorContainer
@@ -142,7 +173,9 @@ fun KuroLikeDislikeRow(
             Icon(
                 painter = painterResource(R.drawable.ic_kuro_thumb_down),
                 contentDescription = stringResource(MR.strings.kuro_rec_dislike),
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier
+                    .size(16.dp)
+                    .kuroBounceOnTrigger(isDisliked),
             )
         }
     }

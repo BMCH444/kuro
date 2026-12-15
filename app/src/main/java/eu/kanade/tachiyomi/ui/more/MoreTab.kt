@@ -14,24 +14,38 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.kuro.KuroReadingGoals
+import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.presentation.kuro.KuroHubStats
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
+import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.RecommendationsRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.presentation.core.util.isTabletUi
+import tachiyomi.domain.history.interactor.GetHistory
+import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 
 @Composable
 fun MoreTab() {
@@ -39,12 +53,16 @@ fun MoreTab() {
     val isTabletUi = isTabletUi()
     val viewModel = metroViewModel<MoreViewModel>()
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
+    val hubStats by viewModel.hubStats.collectAsState()
     MoreScreen(
+        hubStats = hubStats,
         downloadQueueStateProvider = { downloadQueueState },
         downloadedOnly = viewModel.downloadedOnly,
         onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
         incognitoMode = viewModel.incognitoMode,
         onIncognitoModeChange = { viewModel.incognitoMode = it },
+        onClickRecommendations = { navigator.push(RecommendationsRoute) },
+        onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
@@ -67,6 +85,10 @@ fun MoreTab() {
 class MoreViewModel(
     private val downloadManager: DownloadManager,
     preferences: BasePreferences,
+    getLibraryManga: GetLibraryManga,
+    getHistory: GetHistory,
+    private val getTotalReadDuration: GetTotalReadDuration,
+    kuroReadingSessionStore: KuroReadingSessionStore,
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
@@ -74,6 +96,30 @@ class MoreViewModel(
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
+
+    val hubStats: StateFlow<KuroHubStats> = combine(
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        getHistory.subscribe("").catch { emit(emptyList()) },
+        kuroReadingSessionStore.sessions,
+    ) { library, history, sessions ->
+        val distinctLibrary = library.distinctBy { it.id }
+        val totalReadDuration = runCatching { getTotalReadDuration.await() }.getOrDefault(0L)
+        val computed = KuroStatsCalculator.calculate(
+            libraryManga = distinctLibrary,
+            history = history,
+            sessions = sessions,
+            totalReadDurationFromDb = totalReadDuration,
+            sourceNames = emptyMap(),
+            goals = KuroReadingGoals(),
+        )
+        KuroHubStats(
+            libraryCount = distinctLibrary.size,
+            streakDays = computed.currentStreakDays,
+            totalReadingMinutes = (computed.totalReadDurationMs / 60_000L).coerceAtLeast(0L),
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHubStats())
 
     init {
         // Handle running/paused status change and queue progress updating

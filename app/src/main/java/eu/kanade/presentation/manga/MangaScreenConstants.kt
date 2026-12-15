@@ -21,6 +21,7 @@ enum class MangaScreenItem {
     DESCRIPTION_WITH_TAG,
     KURO_STATS,
     KURO_RECOMMENDATIONS,
+    KURO_PROGRESS,
     CHAPTER_HEADER,
     CHAPTER,
 }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -32,6 +34,9 @@ import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import mihon.app.di.appGraph
 import tachiyomi.presentation.core.util.collectAsState
 
+val LocalKuroCinematicUi = compositionLocalOf { true }
+val LocalKuroMotionEnabled = compositionLocalOf { true }
+
 @Composable
 fun TachiyomiTheme(
     appTheme: AppTheme? = null,
@@ -46,11 +51,15 @@ fun TachiyomiTheme(
     val selectedAmoled by uiPreferences.themeDarkAmoled.collectAsState()
     val selectedCustomColor by uiPreferences.customThemeColor.collectAsState()
     val selectedFont by uiPreferences.appFont.collectAsState()
+    val selectedCinematicUi by uiPreferences.kuroCinematicUiEnabled.collectAsState()
+    val selectedMotion by uiPreferences.kuroMotionEnabled.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: selectedTheme,
         isAmoled = amoled ?: selectedAmoled,
         customSeedColor = customSeedColor ?: selectedCustomColor,
         appFont = appFont ?: selectedFont,
+        kuroCinematicUi = selectedCinematicUi,
+        kuroMotion = selectedMotion,
         content = content,
     )
 }
@@ -61,8 +70,10 @@ fun TachiyomiPreviewTheme(
     isAmoled: Boolean = false,
     customSeedColor: Int = 0xFFA855F7.toInt(),
     appFont: AppFont = AppFont.DEFAULT,
+    kuroCinematicUi: Boolean = true,
+    kuroMotion: Boolean = true,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, content)
+) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, kuroCinematicUi, kuroMotion, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
@@ -70,6 +81,8 @@ private fun BaseTachiyomiTheme(
     isAmoled: Boolean,
     customSeedColor: Int,
     appFont: AppFont,
+    kuroCinematicUi: Boolean,
+    kuroMotion: Boolean,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -84,17 +97,22 @@ private fun BaseTachiyomiTheme(
         )
     }
     val typography = remember(appFont) { kuroTypography(appFont) }
-    if (typography != null) {
-        MaterialExpressiveTheme(
-            colorScheme = colorScheme,
-            typography = typography,
-            content = content,
-        )
-    } else {
-        MaterialExpressiveTheme(
-            colorScheme = colorScheme,
-            content = content,
-        )
+    CompositionLocalProvider(
+        LocalKuroCinematicUi provides kuroCinematicUi,
+        LocalKuroMotionEnabled provides kuroMotion,
+    ) {
+        if (typography != null) {
+            MaterialExpressiveTheme(
+                colorScheme = colorScheme,
+                typography = typography,
+                content = content,
+            )
+        } else {
+            MaterialExpressiveTheme(
+                colorScheme = colorScheme,
+                content = content,
+            )
+        }
     }
 }
 

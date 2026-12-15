@@ -130,6 +130,16 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.kuro_pref_home_enabled),
                     subtitle = stringResource(MR.strings.kuro_pref_home_enabled_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.kuroCinematicUiEnabled,
+                    title = stringResource(MR.strings.kuro_pref_cinematic_ui),
+                    subtitle = stringResource(MR.strings.kuro_pref_cinematic_ui_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.kuroMotionEnabled,
+                    title = stringResource(MR.strings.kuro_pref_motion_enabled),
+                    subtitle = stringResource(MR.strings.kuro_pref_motion_enabled_summary),
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
                     onClick = { navigator.push(AppLanguageRoute) },

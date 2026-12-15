@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
+import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HistoryRoute
 import mihon.core.navigation.LocalNavigator
@@ -73,6 +74,7 @@ fun KuroHomeTab() {
         onClickViewCategories = { navigator.push(CategoryRoute) },
         onClickViewStats = { navigator.push(StatsRoute) },
         onClickViewRecommendations = { navigator.push(RecommendationsRoute) },
+        onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
         onToggleRecLike = viewModel::toggleRecommendationLike,
         onToggleRecDislike = viewModel::toggleRecommendationDislike,
         onClickBrowse = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },

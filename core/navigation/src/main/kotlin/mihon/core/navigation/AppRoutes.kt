@@ -110,6 +110,11 @@ data object StatsRoute : NavKey
 data object RecommendationsRoute : NavKey
 
 @Serializable
+data class GenreExploreRoute(
+    val initialGenre: String? = null,
+) : NavKey
+
+@Serializable
 data object SupportUsRoute : NavKey
 
 @Serializable

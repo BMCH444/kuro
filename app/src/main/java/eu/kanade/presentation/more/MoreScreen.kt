@@ -5,8 +5,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.KuroHubStats
+import eu.kanade.presentation.kuro.KuroMoreHubScreen
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -28,11 +31,14 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun MoreScreen(
+    hubStats: KuroHubStats = KuroHubStats(),
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
+    onClickRecommendations: () -> Unit = {},
+    onClickGenreExplorer: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -41,6 +47,26 @@ fun MoreScreen(
     onClickSupport: () -> Unit,
     onClickAbout: () -> Unit,
 ) {
+    if (LocalKuroCinematicUi.current) {
+        KuroMoreHubScreen(
+            hubStats = hubStats,
+            downloadQueueStateProvider = downloadQueueStateProvider,
+            downloadedOnly = downloadedOnly,
+            onDownloadedOnlyChange = onDownloadedOnlyChange,
+            incognitoMode = incognitoMode,
+            onIncognitoModeChange = onIncognitoModeChange,
+            onClickRecommendations = onClickRecommendations,
+            onClickGenreExplorer = onClickGenreExplorer,
+            onClickDownloadQueue = onClickDownloadQueue,
+            onClickCategories = onClickCategories,
+            onClickStats = onClickStats,
+            onClickDataAndStorage = onClickDataAndStorage,
+            onClickSettings = onClickSettings,
+            onClickSupport = onClickSupport,
+            onClickAbout = onClickAbout,
+        )
+        return
+    }
     val uriHandler = LocalUriHandler.current
 
     Scaffold { contentPadding ->

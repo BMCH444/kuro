@@ -53,6 +53,7 @@ import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
+import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
@@ -160,6 +161,7 @@ fun MangaScreen(
             }
         },
         onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+        onTagGlobalGenreSearch = { tag -> navigator.push(GenreExploreRoute(initialGenre = tag)) },
         onFilterButtonClicked = viewModel::showSettingsDialog,
         onRefresh = viewModel::fetchAllFromSource,
         onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
