@@ -5,6 +5,8 @@ import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.download.service.KuroMangaAutoDownloadPolicy
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.manga.model.Manga
 
 /**
@@ -12,12 +14,14 @@ import tachiyomi.domain.manga.model.Manga
  *
  * @property getChaptersByMangaId Interactor for retrieving chapters by manga ID.
  * @property downloadPreferences User preferences related to chapter downloads.
+ * @property kuroSmartDownloadPreferences Kuro smart download overrides per manga.
  * @property getCategories Interactor for retrieving categories associated with a manga.
  */
 @Inject
 class FilterChaptersForDownload(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val downloadPreferences: DownloadPreferences,
+    private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
     private val getCategories: GetCategories,
 ) {
 
@@ -29,11 +33,23 @@ class FilterChaptersForDownload(
      * @return A list of chapters that should be downloaded
      */
     suspend fun await(manga: Manga, newChapters: List<Chapter>): List<Chapter> {
-        if (
-            newChapters.isEmpty() ||
-            !downloadPreferences.downloadNewChapters.get() ||
-            !manga.shouldDownloadNewChapters()
-        ) {
+        if (newChapters.isEmpty() || !manga.favorite) return emptyList()
+
+        val smartEnabled = kuroSmartDownloadPreferences.smartDownloadsEnabled.get()
+        val policy = if (smartEnabled) {
+            kuroSmartDownloadPreferences.getMangaPolicy(manga.id)
+        } else {
+            KuroMangaAutoDownloadPolicy.DEFAULT
+        }
+
+        val shouldDownload = when (policy) {
+            KuroMangaAutoDownloadPolicy.NEVER -> false
+            KuroMangaAutoDownloadPolicy.ALWAYS -> true
+            KuroMangaAutoDownloadPolicy.DEFAULT -> {
+                downloadPreferences.downloadNewChapters.get() && manga.shouldDownloadNewChapters()
+            }
+        }
+        if (!shouldDownload) {
             return emptyList()
         }
 

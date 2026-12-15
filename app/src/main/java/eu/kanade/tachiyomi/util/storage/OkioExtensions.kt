@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.util.storage
 
+import okio.Buffer
 import okio.BufferedSource
 import okio.buffer
 import okio.sink
@@ -35,6 +36,27 @@ fun BufferedSource.saveTo(stream: OutputStream) {
         stream.sink().buffer().use {
             it.writeAll(input)
             it.flush()
+        }
+    }
+}
+
+/**
+ * Saves the given source to an output stream while reporting downloaded byte chunks.
+ *
+ * @param stream the stream where the source is copied.
+ * @param onBytesRead invoked after each chunk is written with the chunk's byte count.
+ */
+fun BufferedSource.saveTo(stream: OutputStream, onBytesRead: (Long) -> Unit) {
+    use { input ->
+        stream.sink().buffer().use { sink ->
+            val buffer = Buffer()
+            while (true) {
+                val read = input.read(buffer, 8192L)
+                if (read == -1L) break
+                sink.write(buffer, read)
+                onBytesRead(read)
+            }
+            sink.flush()
         }
     }
 }

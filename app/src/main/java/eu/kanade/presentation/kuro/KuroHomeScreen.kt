@@ -76,6 +76,7 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.TravelExplore
 import mihon.icons.materialsymbols.roundedfilled.Brush
@@ -109,6 +110,7 @@ fun KuroHomeScreen(
     onClickViewUpdates: () -> Unit,
     onClickViewDownloads: () -> Unit,
     onClickViewCategories: () -> Unit,
+    onClickViewStats: () -> Unit = {},
     onClickBrowse: () -> Unit,
     onClickCustomize: () -> Unit,
 ) {
@@ -302,6 +304,7 @@ fun KuroHomeScreen(
                                             onClickUpdates = onClickViewUpdates,
                                             onClickDownloads = onClickViewDownloads,
                                             onClickCategories = onClickViewCategories,
+                                            onClickStats = onClickViewStats,
                                         )
                                     }
                                 }
@@ -750,6 +753,7 @@ private fun KuroStatsAndShortcutsWidget(
     onClickUpdates: () -> Unit,
     onClickDownloads: () -> Unit,
     onClickCategories: () -> Unit,
+    onClickStats: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -805,6 +809,13 @@ private fun KuroStatsAndShortcutsWidget(
                     label = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onClick = onClickCategories,
+                )
+            }
+            item(key = "quick_stats") {
+                KuroQuickJumpChip(
+                    label = stringResource(MR.strings.label_stats),
+                    icon = MaterialSymbols.Rounded.QueryStats,
+                    onClick = onClickStats,
                 )
             }
         }

@@ -1,0 +1,129 @@
+package eu.kanade.domain.kuro
+
+import android.content.Context
+import android.util.AtomicFile
+import androidx.core.util.writeBytes
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import logcat.LogPriority
+import mihon.core.metro.AppCoroutineScope
+import tachiyomi.core.common.util.system.logcat
+import java.io.File
+
+@Serializable
+data class KuroReadingSession(
+    val mangaId: Long,
+    val chapterId: Long,
+    val timestampMillis: Long,
+    val durationMillis: Long,
+    val chapterCompleted: Boolean = false,
+)
+
+@Inject
+@SingleIn(AppScope::class)
+class KuroReadingSessionStore(
+    private val context: Context,
+    @AppCoroutineScope private val scope: CoroutineScope,
+    private val json: Json,
+) {
+
+    private val fileMutex = Mutex()
+    private val sessionsFile: File by lazy { File(context.filesDir, SESSIONS_FILE_NAME) }
+    private var loaded = false
+
+    private val _sessions = MutableStateFlow<List<KuroReadingSession>>(emptyList())
+    val sessions: StateFlow<List<KuroReadingSession>> = _sessions.asStateFlow()
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            fileMutex.withLock {
+                ensureLoadedLocked()
+            }
+        }
+    }
+
+    fun recordSession(
+        mangaId: Long,
+        chapterId: Long,
+        durationMillis: Long,
+        chapterCompleted: Boolean,
+        timestampMillis: Long = System.currentTimeMillis(),
+    ) {
+        if (durationMillis <= 0L && !chapterCompleted) return
+        val entry = KuroReadingSession(
+            mangaId = mangaId,
+            chapterId = chapterId,
+            timestampMillis = timestampMillis,
+            durationMillis = durationMillis.coerceAtLeast(0L),
+            chapterCompleted = chapterCompleted,
+        )
+        scope.launch(Dispatchers.IO) {
+            fileMutex.withLock {
+                ensureLoadedLocked()
+                val updated = (_sessions.value + entry).let { list ->
+                    if (list.size > MAX_SESSIONS) list.takeLast(MAX_SESSIONS) else list
+                }
+                writeLocked(updated)
+                _sessions.value = updated
+            }
+        }
+    }
+
+    suspend fun clearSessions() {
+        fileMutex.withLock {
+            loaded = true
+            writeLocked(emptyList())
+            _sessions.value = emptyList()
+        }
+    }
+
+    private fun ensureLoadedLocked() {
+        if (loaded) return
+        loaded = true
+        if (!sessionsFile.exists()) return
+        val raw = runCatching {
+            AtomicFile(sessionsFile).openRead().use { it.readBytes().decodeToString() }
+        }.getOrElse { e ->
+            logcat(LogPriority.ERROR, e) { "Failed to read Kuro reading sessions" }
+            ""
+        }
+        _sessions.value = decode(json, raw)
+    }
+
+    private fun writeLocked(list: List<KuroReadingSession>) {
+        runCatching {
+            sessionsFile.parentFile?.mkdirs()
+            val encoded = encode(json, list).encodeToByteArray()
+            AtomicFile(sessionsFile).writeBytes(encoded)
+        }.onFailure { e ->
+            logcat(LogPriority.ERROR, e) { "Failed to write Kuro reading sessions" }
+        }
+    }
+
+    companion object {
+        private const val SESSIONS_FILE_NAME = "kuro_reading_sessions_v1.json"
+        private const val MAX_SESSIONS = 20_000
+
+        fun encode(json: Json, list: List<KuroReadingSession>): String {
+            return json.encodeToString(list)
+        }
+
+        fun decode(json: Json, raw: String): List<KuroReadingSession> {
+            if (raw.isBlank()) return emptyList()
+            return runCatching {
+                json.decodeFromString<List<KuroReadingSession>>(raw)
+            }.getOrElse { emptyList() }
+        }
+    }
+}

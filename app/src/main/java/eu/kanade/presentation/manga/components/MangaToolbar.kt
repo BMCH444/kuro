@@ -37,6 +37,7 @@ fun MangaToolbar(
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
     onClickEditNotes: () -> Unit,
+    onClickSmartDownload: (() -> Unit)? = null,
 
     // For action mode
     actionModeCounter: Int,
@@ -121,6 +122,14 @@ fun MangaToolbar(
                             AppBar.OverflowAction(
                                 title = stringResource(MR.strings.action_edit_categories),
                                 onClick = onClickEditCategory,
+                            ),
+                        )
+                    }
+                    if (onClickSmartDownload != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.kuro_dl_sheet_title),
+                                onClick = onClickSmartDownload,
                             ),
                         )
                     }

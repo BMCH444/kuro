@@ -17,6 +17,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.model.toSChapter
+import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.readerOrientation
@@ -84,6 +85,7 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.model.HistoryUpdate
@@ -112,6 +114,8 @@ class ReaderViewModel(
     val readerPreferences: ReaderPreferences,
     private val basePreferences: BasePreferences,
     private val downloadPreferences: DownloadPreferences,
+    private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
+    private val kuroReadingSessionStore: KuroReadingSessionStore,
     private val trackPreferences: TrackPreferences,
     private val trackChapter: TrackChapter,
     private val getManga: GetManga,
@@ -567,19 +571,24 @@ class ReaderViewModel(
         if (downloadAheadAmount == 0) return
         val manga = manga ?: return
 
-        // Only download ahead if current + next chapter is already downloaded too to avoid jank
-        if (getCurrentChapter()?.pageLoader !is DownloadPageLoader) return
+        val onlineAhead = kuroSmartDownloadPreferences.smartDownloadsEnabled.get() &&
+            kuroSmartDownloadPreferences.downloadAheadOnline.get()
+
+        // Only download ahead if current + next chapter is already downloaded too to avoid jank (unless online-ahead)
+        if (!onlineAhead && getCurrentChapter()?.pageLoader !is DownloadPageLoader) return
         val nextChapter = state.value.viewerChapters?.nextChapter?.chapter ?: return
 
         viewModelScope.launch(Dispatchers.IO) {
-            val isNextChapterDownloaded = downloadManager.isChapterDownloaded(
-                nextChapter.name,
-                nextChapter.scanlator,
-                nextChapter.url,
-                manga.title,
-                manga.source,
-            )
-            if (!isNextChapterDownloaded) return@launch
+            if (!onlineAhead) {
+                val isNextChapterDownloaded = downloadManager.isChapterDownloaded(
+                    nextChapter.name,
+                    nextChapter.scanlator,
+                    nextChapter.url,
+                    manga.title,
+                    manga.source,
+                )
+                if (!isNextChapterDownloaded) return@launch
+            }
 
             val chaptersToDownload = getNextChapters.await(manga.id, nextChapter.id).run {
                 if (readerPreferences.skipDupe.get()) {
@@ -659,7 +668,8 @@ class ReaderViewModel(
 
         if (incognitoMode || page.status is Page.State.Error) return
 
-        val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
+        val wasAlreadyRead = readerChapter.chapter.read
+        val read = wasAlreadyRead || readerChapter.pages?.lastIndex == pageIndex
         // A page change in another chapter would replace that chapter's pending save
         if (pendingProgressChapter != readerChapter) saveChapterProgress()
         readerChapter.update { it.copy(lastPageRead = pageIndex, read = read) }
@@ -667,7 +677,11 @@ class ReaderViewModel(
 
         if (readerChapter.pages?.lastIndex == pageIndex) {
             pendingProgressChapter = null
-            writeChapterProgress(readerChapter, onComplete = true)
+            writeChapterProgress(
+                readerChapter = readerChapter,
+                onComplete = true,
+                newlyCompleted = !wasAlreadyRead,
+            )
         } else {
             pendingProgressChapter = readerChapter
             pendingProgressSave = viewModelScope.launch {
@@ -689,11 +703,15 @@ class ReaderViewModel(
     /**
      * Writes the progress of [readerChapter] on the app scope, so it's saved even when the reader is closing.
      */
-    private fun writeChapterProgress(readerChapter: ReaderChapter, onComplete: Boolean) {
+    private fun writeChapterProgress(
+        readerChapter: ReaderChapter,
+        onComplete: Boolean,
+        newlyCompleted: Boolean = false,
+    ) {
         // Immediate and through the mutex, which is fair, so the writes land in the order they were made
         appScope.launch(Dispatchers.Main.immediate) {
             progressWrites.withLock {
-                if (onComplete) updateChapterProgressOnComplete(readerChapter)
+                if (onComplete) updateChapterProgressOnComplete(readerChapter, newlyCompleted)
 
                 val chapter = readerChapter.chapter
                 updateChapter.await(
@@ -706,7 +724,18 @@ class ReaderViewModel(
         }
     }
 
-    private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
+    private suspend fun updateChapterProgressOnComplete(
+        readerChapter: ReaderChapter,
+        newlyCompleted: Boolean,
+    ) {
+        if (newlyCompleted && !incognitoMode) {
+            kuroReadingSessionStore.recordSession(
+                mangaId = readerChapter.chapter.mangaId,
+                chapterId = readerChapter.chapter.id,
+                durationMillis = 0L,
+                chapterCompleted = true,
+            )
+        }
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 
@@ -753,6 +782,16 @@ class ReaderViewModel(
             val endTime = Clock.System.now()
             val sessionReadDuration = chapterReadStartTime?.let { (endTime - it).inWholeMilliseconds } ?: 0
             chapterReadStartTime = null
+
+            if (sessionReadDuration >= 1_000L) {
+                kuroReadingSessionStore.recordSession(
+                    mangaId = readerChapter.chapter.mangaId,
+                    chapterId = chapterId,
+                    durationMillis = sessionReadDuration,
+                    chapterCompleted = false,
+                    timestampMillis = endTime.toEpochMilliseconds(),
+                )
+            }
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
         }

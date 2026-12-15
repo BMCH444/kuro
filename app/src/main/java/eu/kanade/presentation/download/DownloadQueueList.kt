@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.MoreVert
+import mihon.icons.materialsymbols.roundedfilled.Keep
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -73,6 +75,9 @@ fun DownloadQueueList(
     onCancel: (Download) -> Unit,
     onCancelSeries: (Download) -> Unit,
     modifier: Modifier = Modifier,
+    priorityMangaIds: Set<Long> = emptySet(),
+    onTogglePriority: ((Download) -> Unit)? = null,
+    headerContent: (@Composable () -> Unit)? = null,
 ) {
     val sectionsState = remember { sections.toMutableStateList() }
     // While a section is dragged its downloads are hidden, so it moves past whole sections
@@ -145,6 +150,11 @@ fun DownloadQueueList(
         state = lazyListState,
         contentPadding = contentPadding,
     ) {
+        if (headerContent != null) {
+            item(key = "kuro_queue_banner") {
+                headerContent()
+            }
+        }
         sectionsState.forEach { section ->
             item(key = section.key) {
                 ReorderableItem(reorderableState, section.key, enabled = draggingSectionId == null) { isDragging ->
@@ -166,9 +176,11 @@ fun DownloadQueueList(
                         key = download.key,
                         enabled = draggingSectionId == null || draggingSectionId == section.id,
                     ) { isDragging ->
+                        val isPriority = download.manga.id in priorityMangaIds
                         DownloadQueueItem(
                             download = download,
                             isDragging = isDragging,
+                            isPriority = isPriority,
                             modifier = if (isDragging || download.key == lastDraggedKey) {
                                 Modifier.keepInSection(
                                     lazyListState = lazyListState,
@@ -188,6 +200,7 @@ fun DownloadQueueList(
                             onDragStopped = onDragStopped,
                             onMove = { toTop -> onMove(download, toTop) },
                             onMoveSeries = { toTop -> onMoveSeries(download, toTop) },
+                            onTogglePriority = onTogglePriority?.let { { it(download) } },
                             onCancel = { onCancel(download) },
                             onCancelSeries = { onCancelSeries(download) },
                         )
@@ -299,12 +312,14 @@ private fun ReorderableCollectionItemScope.DownloadQueueHeader(
 private fun ReorderableCollectionItemScope.DownloadQueueItem(
     download: Download,
     isDragging: Boolean,
+    isPriority: Boolean,
     canMoveToTop: Boolean,
     canMoveToBottom: Boolean,
     onDragStarted: () -> Unit,
     onDragStopped: () -> Unit,
     onMove: (toTop: Boolean) -> Unit,
     onMoveSeries: (toTop: Boolean) -> Unit,
+    onTogglePriority: (() -> Unit)?,
     onCancel: () -> Unit,
     onCancelSeries: () -> Unit,
     modifier: Modifier = Modifier,
@@ -331,7 +346,18 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
                     .padding(vertical = MaterialTheme.padding.small),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isPriority) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.Keep,
+                            contentDescription = stringResource(MR.strings.kuro_dl_priority),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                     Text(
                         text = download.manga.title,
                         modifier = Modifier.weight(1f),
@@ -361,10 +387,12 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
                 )
             }
             DownloadQueueItemMenu(
+                isPriority = isPriority,
                 canMoveToTop = canMoveToTop,
                 canMoveToBottom = canMoveToBottom,
                 onMove = onMove,
                 onMoveSeries = onMoveSeries,
+                onTogglePriority = onTogglePriority,
                 onCancel = onCancel,
                 onCancelSeries = onCancelSeries,
             )
@@ -388,10 +416,12 @@ private fun ReorderableCollectionItemScope.DragHandle(onDragStarted: () -> Unit,
 
 @Composable
 private fun DownloadQueueItemMenu(
+    isPriority: Boolean,
     canMoveToTop: Boolean,
     canMoveToBottom: Boolean,
     onMove: (toTop: Boolean) -> Unit,
     onMoveSeries: (toTop: Boolean) -> Unit,
+    onTogglePriority: (() -> Unit)?,
     onCancel: () -> Unit,
     onCancelSeries: () -> Unit,
 ) {
@@ -437,6 +467,25 @@ private fun DownloadQueueItemMenu(
                     onMoveSeries(false)
                 },
             )
+            if (onTogglePriority != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isPriority) {
+                                    MR.strings.kuro_dl_priority_remove
+                                } else {
+                                    MR.strings.kuro_dl_priority
+                                },
+                            ),
+                        )
+                    },
+                    onClick = {
+                        closeMenu()
+                        onTogglePriority()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(MR.strings.action_cancel)) },
                 onClick = {

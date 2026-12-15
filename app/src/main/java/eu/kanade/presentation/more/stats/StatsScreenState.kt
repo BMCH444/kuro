@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.runtime.Immutable
+import eu.kanade.domain.kuro.KuroReadingStats
 import eu.kanade.presentation.more.stats.data.StatsData
 
 sealed interface StatsScreenState {
@@ -13,5 +14,7 @@ sealed interface StatsScreenState {
         val titles: StatsData.Titles,
         val chapters: StatsData.Chapters,
         val trackers: StatsData.Trackers,
+        val kuroStatsEnabled: Boolean = true,
+        val kuroStats: KuroReadingStats? = null,
     ) : StatsScreenState
 }

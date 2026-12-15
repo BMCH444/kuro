@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.stats
 
+import android.content.Context
 import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.ViewModel
@@ -10,15 +11,32 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.util.fastCountNot
+import eu.kanade.domain.kuro.KuroReadingGoals
+import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.domain.kuro.KuroStatsExportFormat
+import eu.kanade.domain.kuro.KuroStatsExporter
+import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.util.storage.getUriCompat
+import eu.kanade.tachiyomi.util.system.startActivityOrToast
+import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -27,9 +45,13 @@ import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_C
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_READ
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.MangaStatus
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
+import java.io.File
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Inject
 @ViewModelKey
@@ -37,61 +59,139 @@ import tachiyomi.source.local.isLocal
 class StatsViewModel(
     private val downloadManager: DownloadManager,
     private val getLibraryManga: GetLibraryManga,
+    private val getHistory: GetHistory,
     private val getTotalReadDuration: GetTotalReadDuration,
     private val getTracksPerManga: GetTracksPerManga,
     private val preferences: LibraryPreferences,
     private val trackerManager: TrackerManager,
+    private val sourceManager: SourceManager,
+    private val kuroStatsPreferences: KuroStatsPreferences,
+    private val kuroReadingSessionStore: KuroReadingSessionStore,
+    private val json: Json,
 ) : ViewModel() {
-
-    val state: StateFlow<StatsScreenState>
-        field = MutableStateFlow<StatsScreenState>(StatsScreenState.Loading)
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers() }
 
+    private val _goalsState = MutableStateFlow(readGoals())
+
     init {
-        viewModelScope.launch(Dispatchers.IO) {
-            val libraryManga = getLibraryManga.await()
-
-            val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
-
-            val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
-            val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
-
-            val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
-
-            val overviewStatData = StatsData.Overview(
-                libraryMangaCount = distinctLibraryManga.size,
-                completedMangaCount = distinctLibraryManga.count {
-                    it.manga.status == MangaStatus.Completed && it.unreadCount == 0L
-                },
-                totalReadDuration = getTotalReadDuration.await(),
-            )
-
-            val titlesStatData = StatsData.Titles(
-                globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
-                startedMangaCount = distinctLibraryManga.count { it.hasStarted },
-                localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
-            )
-
-            val chaptersStatData = StatsData.Chapters(
-                totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
-                readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
-                downloadCount = downloadManager.getDownloadCount(),
-            )
-
-            val trackersStatData = StatsData.Trackers(
-                trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
-                meanScore = meanScore,
-                trackerCount = loggedInTrackers.size,
-            )
-
-            state.update {
-                StatsScreenState.Success(
-                    overview = overviewStatData,
-                    titles = titlesStatData,
-                    chapters = chaptersStatData,
-                    trackers = trackersStatData,
+        viewModelScope.launch {
+            combine(
+                kuroStatsPreferences.dailyChapterGoal.changes(),
+                kuroStatsPreferences.weeklyChapterGoal.changes(),
+                kuroStatsPreferences.dailyMinutesGoal.changes(),
+            ) { daily, weekly, minutes ->
+                KuroReadingGoals(
+                    dailyChapters = daily,
+                    weeklyChapters = weekly,
+                    dailyMinutes = minutes,
                 )
+            }.collect { _goalsState.value = it }
+        }
+    }
+
+    val state: StateFlow<StatsScreenState> = combine(
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        getHistory.subscribe("").catch { emit(emptyList()) },
+        kuroReadingSessionStore.sessions,
+        kuroStatsPreferences.statsEnabled.changes(),
+        _goalsState,
+    ) { libraryManga, history, sessions, kuroStatsEnabled, goals ->
+        val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
+
+        val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
+        val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
+        val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
+
+        val totalReadDuration = getTotalReadDuration.await()
+
+        val overviewStatData = StatsData.Overview(
+            libraryMangaCount = distinctLibraryManga.size,
+            completedMangaCount = distinctLibraryManga.count {
+                it.manga.status == MangaStatus.Completed && it.unreadCount == 0L
+            },
+            totalReadDuration = totalReadDuration,
+        )
+
+        val titlesStatData = StatsData.Titles(
+            globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
+            startedMangaCount = distinctLibraryManga.count { it.hasStarted },
+            localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
+        )
+
+        val chaptersStatData = StatsData.Chapters(
+            totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
+            readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
+            downloadCount = downloadManager.getDownloadCount(),
+        )
+
+        val trackersStatData = StatsData.Trackers(
+            trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
+            meanScore = meanScore,
+            trackerCount = loggedInTrackers.size,
+        )
+
+        val kuroStats = if (kuroStatsEnabled) {
+            val sourceNames = distinctLibraryManga
+                .asSequence()
+                .map { it.manga.source }
+                .distinct()
+                .associateWith { sourceId ->
+                    runCatching { sourceManager.getOrStub(sourceId).name }.getOrDefault(sourceId.toString())
+                }
+            KuroStatsCalculator.calculate(
+                libraryManga = distinctLibraryManga,
+                history = history,
+                sessions = sessions,
+                totalReadDurationFromDb = totalReadDuration,
+                sourceNames = sourceNames,
+                goals = goals,
+            )
+        } else {
+            null
+        }
+
+        StatsScreenState.Success(
+            overview = overviewStatData,
+            titles = titlesStatData,
+            chapters = chaptersStatData,
+            trackers = trackersStatData,
+            kuroStatsEnabled = kuroStatsEnabled,
+            kuroStats = kuroStats,
+        )
+    }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), StatsScreenState.Loading)
+
+    private fun readGoals(): KuroReadingGoals {
+        return KuroReadingGoals(
+            dailyChapters = kuroStatsPreferences.dailyChapterGoal.get(),
+            weeklyChapters = kuroStatsPreferences.weeklyChapterGoal.get(),
+            dailyMinutes = kuroStatsPreferences.dailyMinutesGoal.get(),
+        )
+    }
+
+    fun updateGoals(goals: KuroReadingGoals) {
+        kuroStatsPreferences.dailyChapterGoal.set(goals.dailyChapters)
+        kuroStatsPreferences.weeklyChapterGoal.set(goals.weeklyChapters)
+        kuroStatsPreferences.dailyMinutesGoal.set(goals.dailyMinutes)
+        _goalsState.value = goals
+    }
+
+    fun exportStats(context: Context, format: KuroStatsExportFormat) {
+        val currentStats = (state.value as? StatsScreenState.Success)?.kuroStats ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val exportedAt = Clock.System.now().toString()
+            val payload = when (format) {
+                KuroStatsExportFormat.JSON -> KuroStatsExporter.toJson(currentStats, exportedAt, json)
+                KuroStatsExportFormat.CSV -> KuroStatsExporter.toCsv(currentStats, exportedAt)
+            }
+            val dir = context.externalCacheDir ?: context.cacheDir
+            val file = File(dir, "kuro_reading_stats.${format.fileExtension}")
+            file.writeText(payload)
+            val uri = file.getUriCompat(context)
+            withContext(Dispatchers.Main) {
+                context.startActivityOrToast(uri.toShareIntent(context, type = format.mimeType))
             }
         }
     }

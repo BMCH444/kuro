@@ -25,6 +25,10 @@ import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
+import eu.kanade.domain.kuro.KuroMangaReadingStats
+import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.manga.interactor.UpdateManga
@@ -57,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,6 +72,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -96,6 +102,9 @@ import tachiyomi.domain.chapter.model.NoChaptersException
 import tachiyomi.domain.chapter.service.calculateChapterGap
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.chapter.service.missingChaptersCount
+import tachiyomi.domain.download.service.KuroMangaAutoDownloadPolicy
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
@@ -144,6 +153,10 @@ class MangaViewModel(
     private val sourceManager: SourceManager,
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
+    private val getHistory: GetHistory,
+    private val kuroStatsPreferences: KuroStatsPreferences,
+    private val kuroReadingSessionStore: KuroReadingSessionStore,
+    private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -188,6 +201,14 @@ class MangaViewModel(
     private val selectedChapterIds = MutableStateFlow(emptySet<Long>())
 
     private val dialog = MutableStateFlow<Dialog?>(null)
+
+    private val _smartDownloadState = MutableStateFlow(
+        KuroMangaSmartDownloadState(
+            policy = kuroSmartDownloadPreferences.getMangaPolicy(mangaId),
+            isPriority = kuroSmartDownloadPreferences.isPriorityManga(mangaId),
+        ),
+    )
+    val smartDownloadState: StateFlow<KuroMangaSmartDownloadState> = _smartDownloadState.asStateFlow()
 
     private val isRefreshingData = MutableStateFlow(false)
 
@@ -256,17 +277,47 @@ class MangaViewModel(
         .distinctUntilChanged()
         .onStart { emit(0 to false) }
 
+    private val kuroMangaStatsFlow = combine(
+        getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
+        kuroStatsPreferences.statsEnabled.changes(),
+        kuroStatsPreferences.mangaStatsCardEnabled.changes(),
+        kuroReadingSessionStore.sessions
+            .map { list -> list.filter { it.mangaId == mangaId } }
+            .distinctUntilChanged(),
+    ) { (_, chapters), statsEnabled, cardEnabled, sessions ->
+        if (!statsEnabled || !cardEnabled || chapters.isEmpty()) {
+            null
+        } else {
+            val history = getHistory.await(mangaId)
+            KuroStatsCalculator.calculateMangaStats(
+                chapters = chapters,
+                history = history,
+                sessionsForManga = sessions,
+            )
+        }
+    }
+        .catch {
+            logcat(LogPriority.ERROR, it)
+            emit(null)
+        }
+        .onStart { emit(null) }
+
     val state: StateFlow<State> = combine(
         mangaAndChapters,
         scanlators,
         trackers,
-        combine(selectedChapterIds, queuedDownloadStates.pausedWhileUnsubscribed(), ::Pair),
+        combine(
+            selectedChapterIds,
+            queuedDownloadStates.pausedWhileUnsubscribed(),
+            kuroMangaStatsFlow.pausedWhileUnsubscribed(),
+            ::Triple,
+        ),
         combine(dialog, isRefreshingData, basePreferences.downloadedOnly.changes(), ::Triple),
     ) {
             mangaAndChapters,
             (availableScanlators, excludedScanlators),
             (trackingCount, hasLoggedInTrackers),
-            (selectedIds, downloads),
+            (selectedIds, downloads, kuroMangaStats),
             (dialog, isRefreshingData, downloadedOnly),
         ->
         State.Success(
@@ -291,6 +342,7 @@ class MangaViewModel(
             dialog = dialog,
             hideMissingChapters = hideMissingChapters,
             downloadedOnly = downloadedOnly,
+            kuroMangaStats = kuroMangaStats,
         )
     }
         // Composition would otherwise build these on first read, on the main thread, for every new state
@@ -1076,10 +1128,29 @@ class MangaViewModel(
         data object RemoveFromLibrary : Dialog
         data object SettingsSheet : Dialog
         data object FullCover : Dialog
+        data object SmartDownload : Dialog
     }
 
     fun dismissDialog() {
         dialog.value = null
+    }
+
+    fun showSmartDownloadDialog() {
+        _smartDownloadState.value = KuroMangaSmartDownloadState(
+            policy = kuroSmartDownloadPreferences.getMangaPolicy(mangaId),
+            isPriority = kuroSmartDownloadPreferences.isPriorityManga(mangaId),
+        )
+        dialog.value = Dialog.SmartDownload
+    }
+
+    fun setMangaAutoDownloadPolicy(policy: KuroMangaAutoDownloadPolicy) {
+        kuroSmartDownloadPreferences.setMangaPolicy(mangaId, policy)
+        _smartDownloadState.update { it.copy(policy = policy) }
+    }
+
+    fun setMangaPriority(isPriority: Boolean) {
+        kuroSmartDownloadPreferences.setPriorityManga(mangaId, isPriority)
+        _smartDownloadState.update { it.copy(isPriority = isPriority) }
     }
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {
@@ -1112,6 +1183,12 @@ class MangaViewModel(
         val chapters: List<ChapterList.Item>,
     )
 
+    @Immutable
+    data class KuroMangaSmartDownloadState(
+        val policy: KuroMangaAutoDownloadPolicy = KuroMangaAutoDownloadPolicy.DEFAULT,
+        val isPriority: Boolean = false,
+    )
+
     sealed interface State {
         @Immutable
         data object Loading : State
@@ -1131,6 +1208,7 @@ class MangaViewModel(
             val dialog: Dialog? = null,
             val hideMissingChapters: Boolean = false,
             val downloadedOnly: Boolean = false,
+            val kuroMangaStats: KuroMangaReadingStats? = null,
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()

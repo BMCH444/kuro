@@ -1,5 +1,8 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
@@ -16,11 +19,13 @@ import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalNavigator
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
@@ -55,6 +60,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             getCategoriesGroup(allCategories, libraryPreferences),
             getGlobalUpdateGroup(allCategories, libraryPreferences),
             getBehaviorGroup(libraryPreferences),
+            getKuroStatsGroup(),
         )
     }
 
@@ -257,6 +263,93 @@ data object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.hideMissingChapters,
                     title = stringResource(MR.strings.pref_hide_missing_chapter_indicators),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroStatsGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val kuroStatsPreferences = remember { context.appGraph.kuroStatsPreferences }
+        val kuroReadingSessionStore = remember { context.appGraph.kuroReadingSessionStore }
+        val statsEnabled by kuroStatsPreferences.statsEnabled.collectAsState()
+        var showResetDialog by rememberSaveable { mutableStateOf(false) }
+
+        if (showResetDialog) {
+            AlertDialog(
+                onDismissRequest = { showResetDialog = false },
+                title = { Text(stringResource(MR.strings.kuro_stats_reset_sessions)) },
+                text = { Text(stringResource(MR.strings.kuro_stats_reset_sessions_confirm)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showResetDialog = false
+                            scope.launch {
+                                kuroReadingSessionStore.clearSessions()
+                                context.toast(context.stringResource(MR.strings.kuro_stats_reset_sessions_done))
+                            }
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        val dailyGoalEntries = listOf(1, 3, 5, 10, 15, 20, 30).associateWith {
+            stringResource(MR.strings.kuro_stats_chapters_value, it)
+        }
+        val weeklyGoalEntries = listOf(10, 25, 50, 75, 100, 150, 200).associateWith {
+            stringResource(MR.strings.kuro_stats_chapters_value, it)
+        }
+        val dailyMinutesEntries = listOf(15, 30, 45, 60, 90, 120).associateWith {
+            stringResource(MR.strings.kuro_stats_minutes_value, it)
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_pref_category_stats),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = kuroStatsPreferences.statsEnabled,
+                    title = stringResource(MR.strings.kuro_stats_enabled),
+                    subtitle = stringResource(MR.strings.kuro_stats_enabled_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = kuroStatsPreferences.mangaStatsCardEnabled,
+                    title = stringResource(MR.strings.kuro_stats_manga_card),
+                    subtitle = stringResource(MR.strings.kuro_stats_manga_card_summary),
+                    visible = statsEnabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = kuroStatsPreferences.dailyChapterGoal,
+                    entries = dailyGoalEntries,
+                    title = stringResource(MR.strings.kuro_stats_daily_goal),
+                    visible = statsEnabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = kuroStatsPreferences.weeklyChapterGoal,
+                    entries = weeklyGoalEntries,
+                    title = stringResource(MR.strings.kuro_stats_weekly_goal),
+                    visible = statsEnabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = kuroStatsPreferences.dailyMinutesGoal,
+                    entries = dailyMinutesEntries,
+                    title = stringResource(MR.strings.kuro_stats_daily_minutes_goal),
+                    visible = statsEnabled,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_stats_reset_sessions),
+                    subtitle = stringResource(MR.strings.kuro_stats_reset_sessions_summary),
+                    visible = statsEnabled,
+                    onClick = { showResetDialog = true },
                 ),
             ),
         )

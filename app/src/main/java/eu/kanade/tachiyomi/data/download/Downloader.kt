@@ -62,12 +62,14 @@ import tachiyomi.core.metadata.comicinfo.ComicInfo
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -85,6 +87,9 @@ class Downloader(
     private val sourceManager: SourceManager,
     private val chapterCache: ChapterCache,
     private val downloadPreferences: DownloadPreferences,
+    private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
+    val downloadMetrics: KuroDownloadMetrics,
+    private val smartDownloadManager: KuroSmartDownloadManager,
     private val xml: XML,
     private val getCategories: GetCategories,
     private val getTracks: GetTracks,
@@ -116,6 +121,11 @@ class Downloader(
      */
     @Volatile
     var isPaused: Boolean = false
+
+    @Volatile
+    internal var manuallyPaused: Boolean = false
+
+    private val completedInSession = AtomicInteger(0)
 
     init {
         scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
@@ -160,6 +170,8 @@ class Downloader(
     suspend fun clearQueue() = lock.withLock {
         cancelDownloaderJob()
 
+        completedInSession.set(0)
+        downloadMetrics.reset()
         internalClearQueue()
         notifier.dismissProgress()
     }
@@ -173,6 +185,9 @@ class Downloader(
         pending.forEach { if (it.status != Download.State.QUEUE) it.status = Download.State.QUEUE }
 
         isPaused = false
+        manuallyPaused = false
+        completedInSession.set(0)
+        downloadMetrics.updateQueueSnapshot(queueState.value, true)
 
         launchDownloaderJob()
 
@@ -185,15 +200,23 @@ class Downloader(
             .filter { it.status == Download.State.DOWNLOADING }
             .forEach { it.status = Download.State.ERROR }
 
+        val completedCount = completedInSession.getAndSet(0)
+        downloadMetrics.reset()
+
         if (reason != null) {
             notifier.onWarning(reason)
             return
         }
 
+        val notifyComplete = !isPaused &&
+            completedCount > 0 &&
+            kuroSmartDownloadPreferences.smartDownloadsEnabled.get() &&
+            kuroSmartDownloadPreferences.notifyOnComplete.get()
+
         if (isPaused && queueState.value.isNotEmpty()) {
             notifier.onPaused()
         } else {
-            notifier.onComplete()
+            notifier.onComplete(completedCount = completedCount, notifyComplete = notifyComplete)
         }
 
         isPaused = false
@@ -411,6 +434,17 @@ class Downloader(
      * @param pagesStarted completed once every page has a slot.
      */
     private suspend fun downloadChapter(download: Download, slots: Semaphore, pagesStarted: CompletableDeferred<Unit>) {
+        if (!smartDownloadManager.ensureStorageCapacity(download.manga.id, download.chapter.id)) {
+            download.status = Download.State.ERROR
+            notifier.onError(
+                context.stringResource(MR.strings.kuro_dl_storage_cap_reached),
+                download.chapter.name,
+                download.manga.title,
+                download.manga.id,
+            )
+            return
+        }
+
         val mangaDir = provider.getMangaDir(download.manga.title, download.source).getOrElse { e ->
             download.status = Download.State.ERROR
             notifier.onError(e.message, download.chapter.name, download.manga.title, download.manga.id)
@@ -482,7 +516,10 @@ class Downloader(
                         }
 
                         getOrDownloadImage(page, index + 1, download, tmpDir)
-                        notifier.onProgressChange(download)
+                        downloadMetrics.updateQueueSnapshot(queueState.value, isRunning)
+                        val speed = downloadMetrics.snapshot.value.bytesPerSecond
+                        val speedText = if (speed > 0L) KuroDownloadMetrics.formatSpeed(speed) else null
+                        notifier.onProgressChange(download, speedText)
                     }.invokeOnCompletion { slots.release() }
                 }
                 pagesStarted.complete(Unit)
@@ -513,6 +550,29 @@ class Downloader(
             DiskUtil.createNoMediaFile(tmpDir, context)
 
             download.status = Download.State.DOWNLOADED
+            completedInSession.incrementAndGet()
+            val savedFile = if (downloadPreferences.saveChaptersAsCBZ.get()) {
+                mangaDir.findFile("$chapterDirname.cbz")
+            } else {
+                mangaDir.findFile(chapterDirname)
+            }
+            val addedBytes = savedFile?.let { file ->
+                if (file.isFile) {
+                    file.length().coerceAtLeast(0L)
+                } else {
+                    file.listFiles().orEmpty().sumOf { it.length().coerceAtLeast(0L) }
+                }
+            } ?: 0L
+            if (addedBytes > 0L) {
+                smartDownloadManager.adjustCachedBytes(addedBytes)
+            }
+            downloadMetrics.updateQueueSnapshot(queueState.value, isRunning)
+            scope.launch(Dispatchers.IO) {
+                smartDownloadManager.enforceKeepLastChapters(
+                    manga = download.manga,
+                    protectChapterId = download.chapter.id,
+                )
+            }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             // If the page list threw, it will resume here
@@ -582,14 +642,20 @@ class Downloader(
 
             try {
                 source.getImage(page, file.length()).use {
+                    var pageBytes = 0L
                     it.body.source().saveTo(
                         // If the server supports partial downloads (HTTP 206),
                         // append to the existing file.
                         // Otherwise, start from scratch and overwrite the file.
                         stream = file.openOutputStream(it.code == 206),
+                        onBytesRead = { bytes ->
+                            pageBytes += bytes
+                            downloadMetrics.recordBytes(bytes)
+                        },
                     )
                     val extension = getImageExtension(it, file)
                     file.renameTo("$filename.$extension")
+                    downloadMetrics.recordPageCompleted(pageBytes)
                 }
             } catch (e: HttpException) {
                 if (e.code == 416) {
@@ -757,9 +823,31 @@ class Downloader(
             toAdd.forEach { download ->
                 download.status = Download.State.QUEUE
             }
+            val merged = if (kuroSmartDownloadPreferences.smartDownloadsEnabled.get()) {
+                val priorityIds = kuroSmartDownloadPreferences.priorityMangaIds.get()
+                if (priorityIds.isEmpty()) {
+                    queue + toAdd
+                } else {
+                    val (newPriority, newNormal) = toAdd.partition { it.manga.id in priorityIds }
+                    if (newPriority.isEmpty()) {
+                        queue + toAdd
+                    } else {
+                        val insertIdx = queue.indexOfLast {
+                            it.status == Download.State.DOWNLOADING || it.manga.id in priorityIds
+                        } + 1
+                        queue.subList(0, insertIdx) +
+                            newPriority +
+                            queue.subList(insertIdx, queue.size) +
+                            newNormal
+                    }
+                }
+            } else {
+                queue + toAdd
+            }
             store.addAll(toAdd)
-            queue + toAdd
+            merged
         }
+        downloadMetrics.updateQueueSnapshot(queueState.value, isRunning)
     }
 
     private fun removeFromQueue(download: Download) {

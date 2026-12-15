@@ -74,7 +74,7 @@ class DownloadNotifier(
      * @param download download object containing download information.
      */
     @Synchronized
-    fun onProgressChange(download: Download) {
+    fun onProgressChange(download: Download, speedText: String? = null) {
         val now = SystemClock.elapsedRealtime()
         val isComplete = download.downloadedImages == download.pages?.size
         if (!isComplete && now - lastProgressNotificationTime < PROGRESS_NOTIFICATION_INTERVAL_MS) return
@@ -101,11 +101,16 @@ class DownloadNotifier(
                 )
             }
 
-            val downloadingProgressText = context.stringResource(
+            val baseProgressText = context.stringResource(
                 MR.strings.chapter_downloading_progress,
                 download.downloadedImages,
                 download.pages!!.size,
             )
+            val downloadingProgressText = if (speedText != null) {
+                "$baseProgressText • $speedText"
+            } else {
+                baseProgressText
+            }
 
             if (preferences.hideNotificationContent.get()) {
                 setContentTitle(downloadingProgressText)
@@ -167,8 +172,22 @@ class DownloadNotifier(
      * Resets the state once downloads are completed.
      */
     @Synchronized
-    fun onComplete() {
+    fun onComplete(completedCount: Int = 0, notifyComplete: Boolean = false) {
         dismissProgress()
+
+        if (notifyComplete && completedCount > 0) {
+            context.notify(
+                Notifications.ID_DOWNLOAD_CHAPTER_COMPLETE,
+                Notifications.CHANNEL_DOWNLOADER_COMPLETE,
+            ) {
+                setContentTitle(context.stringResource(MR.strings.kuro_dl_complete_title))
+                setContentText(context.stringResource(MR.strings.kuro_dl_complete_body, completedCount))
+                setSmallIcon(MaterialSymbolsR.drawable.rounded_download)
+                setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
+                setAutoCancel(true)
+                setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))
+            }
+        }
 
         // Reset states to default
         isDownloading = false

@@ -8,15 +8,22 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.KuroDownloadMetricsSnapshot
+import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tachiyomi.domain.download.service.KuroDownloadSchedule
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -24,6 +31,8 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class)
 class DownloadQueueViewModel(
     private val downloadManager: DownloadManager,
+    private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
+    private val smartDownloadManager: KuroSmartDownloadManager,
 ) : ViewModel() {
 
     val state: StateFlow<List<DownloadQueueSection>> = downloadManager.queueState
@@ -37,6 +46,58 @@ class DownloadQueueViewModel(
 
     val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
+
+    val metricsState: StateFlow<KuroDownloadMetricsSnapshot> = downloadManager.downloadMetrics.snapshot
+
+    val usedStorageBytes: StateFlow<Long?> = smartDownloadManager.usedStorageBytes
+
+    val smartDownloadsEnabled: StateFlow<Boolean> = kuroSmartDownloadPreferences.smartDownloadsEnabled
+        .changes()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5.seconds),
+            kuroSmartDownloadPreferences.smartDownloadsEnabled.get(),
+        )
+
+    val storageCapMb: StateFlow<Int> = kuroSmartDownloadPreferences.storageCapMb
+        .changes()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5.seconds),
+            kuroSmartDownloadPreferences.storageCapMb.get(),
+        )
+
+    val waitingScheduleWindow: StateFlow<String?> = combine(
+        kuroSmartDownloadPreferences.smartDownloadsEnabled.changes(),
+        kuroSmartDownloadPreferences.scheduleEnabled.changes(),
+        kuroSmartDownloadPreferences.scheduleStartHour.changes(),
+        kuroSmartDownloadPreferences.scheduleEndHour.changes(),
+    ) { smart, sched, start, end ->
+        if (smart && sched && !kuroSmartDownloadPreferences.isNowWithinSchedule()) {
+            KuroDownloadSchedule.formatWindow(start, end)
+        } else {
+            null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
+
+    private val _priorityMangaIds = MutableStateFlow(kuroSmartDownloadPreferences.priorityMangaIds.get())
+    val priorityMangaIds: StateFlow<Set<Long>> = _priorityMangaIds.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            smartDownloadManager.refreshUsedStorageBytes(force = false)
+        }
+    }
+
+    fun togglePriority(download: Download) {
+        val mangaId = download.manga.id
+        val next = mangaId !in _priorityMangaIds.value
+        kuroSmartDownloadPreferences.setPriorityManga(mangaId, next)
+        _priorityMangaIds.value = kuroSmartDownloadPreferences.priorityMangaIds.get()
+        if (next) {
+            moveSeries(download, toTop = true)
+        }
+    }
 
     fun startDownloads() {
         downloadManager.startDownloads()

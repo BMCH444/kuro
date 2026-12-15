@@ -22,6 +22,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.kuro.KuroMangaSmartDownloadSheet
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
@@ -49,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
@@ -68,6 +70,7 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
 fun MangaScreen(
@@ -86,6 +89,9 @@ fun MangaScreen(
         }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val smartDownloadState by viewModel.smartDownloadState.collectAsStateWithLifecycle()
+    val smartDlPrefs = remember { context.appGraph.kuroSmartDownloadPreferences }
+    val smartDownloadsEnabled by smartDlPrefs.smartDownloadsEnabled.collectAsState()
 
     if (state is MangaViewModel.State.Loading) {
         LoadingScreen()
@@ -169,6 +175,9 @@ fun MangaScreen(
             navigator.push(MigrationConfigRoute(successState.manga.id))
         }.takeIf { successState.manga.favorite },
         onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
+        onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
+            !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled
+        },
         onMultiBookmarkClicked = viewModel::bookmarkChapters,
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
@@ -298,6 +307,16 @@ fun MangaScreen(
                 onDismissRequest = onDismissRequest,
                 onValueChanged = { interval: Int -> viewModel.setFetchInterval(dialog.manga, interval) }
                     .takeIf { viewModel.isUpdateIntervalEnabled },
+            )
+        }
+        MangaViewModel.Dialog.SmartDownload -> {
+            KuroMangaSmartDownloadSheet(
+                mangaTitle = successState.manga.title,
+                policy = smartDownloadState.policy,
+                isPriority = smartDownloadState.isPriority,
+                onSelectPolicy = viewModel::setMangaAutoDownloadPolicy,
+                onTogglePriority = viewModel::setMangaPriority,
+                onDismissRequest = onDismissRequest,
             )
         }
     }

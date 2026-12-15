@@ -1,13 +1,20 @@
 package eu.kanade.tachiyomi.ui.download
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallExtendedFloatingActionButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.animateFloatingActionButton
@@ -24,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -35,9 +43,12 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.download.DownloadQueueList
+import eu.kanade.tachiyomi.data.download.KuroDownloadMetrics
+import eu.kanade.tachiyomi.data.download.KuroDownloadMetricsSnapshot
 import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Sort
+import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
@@ -51,6 +62,12 @@ fun DownloadQueueScreen() {
     val navigator = LocalNavigator.current
     val viewModel = metroViewModel<DownloadQueueViewModel>()
     val downloadList by viewModel.state.collectAsStateWithLifecycle()
+    val metrics by viewModel.metricsState.collectAsStateWithLifecycle()
+    val priorityMangaIds by viewModel.priorityMangaIds.collectAsStateWithLifecycle()
+    val usedStorageBytes by viewModel.usedStorageBytes.collectAsStateWithLifecycle()
+    val smartEnabled by viewModel.smartDownloadsEnabled.collectAsStateWithLifecycle()
+    val storageCapMb by viewModel.storageCapMb.collectAsStateWithLifecycle()
+    val waitingSchedule by viewModel.waitingScheduleWindow.collectAsStateWithLifecycle()
     val downloadCount by remember {
         derivedStateOf { downloadList.sumOf { it.downloads.size } }
     }
@@ -232,7 +249,106 @@ fun DownloadQueueScreen() {
             onMoveSeries = viewModel::moveSeries,
             onCancel = { viewModel.cancel(listOf(it)) },
             onCancelSeries = viewModel::cancelSeries,
+            priorityMangaIds = priorityMangaIds,
+            onTogglePriority = if (smartEnabled) viewModel::togglePriority else null,
+            headerContent = if (smartEnabled) {
+                {
+                    KuroDownloadStatusBanner(
+                        metrics = metrics,
+                        usedStorageBytes = usedStorageBytes,
+                        storageCapMb = storageCapMb,
+                        waitingSchedule = waitingSchedule,
+                    )
+                }
+            } else {
+                null
+            },
             modifier = Modifier.nestedScroll(nestedScrollConnection),
         )
+    }
+}
+
+@Composable
+private fun KuroDownloadStatusBanner(
+    metrics: KuroDownloadMetricsSnapshot,
+    usedStorageBytes: Long?,
+    storageCapMb: Int,
+    waitingSchedule: String?,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val speedText = if (metrics.isActive && metrics.bytesPerSecond > 0L) {
+                    KuroDownloadMetrics.formatSpeed(metrics.bytesPerSecond)
+                } else {
+                    stringResource(MR.strings.kuro_dl_speed_idle)
+                }
+                Text(
+                    text = speedText,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                metrics.etaSeconds?.takeIf { metrics.isActive }?.let { eta ->
+                    Text(
+                        text = stringResource(MR.strings.kuro_dl_eta_label, KuroDownloadMetrics.formatEta(eta)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (waitingSchedule != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(MR.strings.kuro_dl_schedule_waiting, waitingSchedule),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (storageCapMb > 0 && usedStorageBytes != null) {
+                val capBytes = storageCapMb.toLong() * 1024L * 1024L
+                val fraction = (usedStorageBytes.toFloat() / capBytes.toFloat()).coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.kuro_dl_storage_bar_label,
+                            KuroDownloadMetrics.formatStorageSize(usedStorageBytes),
+                            KuroDownloadMetrics.formatStorageSize(capBytes),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
     }
 }

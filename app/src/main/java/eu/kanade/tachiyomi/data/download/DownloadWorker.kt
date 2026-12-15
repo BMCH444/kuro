@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.activeNetworkState
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.i18n.R
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,6 +40,8 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
     @Inject private lateinit var downloader: Downloader
 
     @Inject private lateinit var downloadPreferences: DownloadPreferences
+
+    @Inject private lateinit var kuroSmartDownloadPreferences: KuroSmartDownloadPreferences
 
     init {
         graph.inject(this)
@@ -60,24 +64,73 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
     }
 
     override suspend fun doWork(): Result {
+        val respectSchedule = inputData.getBoolean(KEY_RESPECT_SCHEDULE, false)
+        if (respectSchedule &&
+            kuroSmartDownloadPreferences.isScheduleActive() &&
+            !kuroSmartDownloadPreferences.isNowWithinSchedule()
+        ) {
+            KuroDownloadTriggerWorker.scheduleAtNextWindow(
+                context = applicationContext,
+                delayMillis = kuroSmartDownloadPreferences.delayUntilNextWindowMillis(),
+                wifiOnly = downloadPreferences.downloadOnlyOverWifi.get(),
+            )
+            return Result.success()
+        }
+
         var networkIssue = networkIssue()
         if (networkIssue != null) {
+            if (kuroSmartDownloadPreferences.smartDownloadsEnabled.get() &&
+                kuroSmartDownloadPreferences.autoResumeOnReconnect.get() &&
+                !downloader.manuallyPaused &&
+                downloader.queueState.value.isNotEmpty()
+            ) {
+                KuroDownloadTriggerWorker.scheduleOnReconnect(
+                    context = applicationContext,
+                    wifiOnly = downloadPreferences.downloadOnlyOverWifi.get(),
+                )
+            }
             downloader.stop(networkIssue)
             return Result.failure()
         }
 
         if (!downloader.start()) return Result.failure()
 
+        var pausedForSchedule = false
         try {
             setForegroundSafely()
 
             while (networkIssue == null && downloader.isRunning) {
                 delay(1.seconds)
+                if (respectSchedule &&
+                    kuroSmartDownloadPreferences.isScheduleActive() &&
+                    !kuroSmartDownloadPreferences.isNowWithinSchedule()
+                ) {
+                    pausedForSchedule = true
+                    KuroDownloadTriggerWorker.scheduleAtNextWindow(
+                        context = applicationContext,
+                        delayMillis = kuroSmartDownloadPreferences.delayUntilNextWindowMillis(),
+                        wifiOnly = downloadPreferences.downloadOnlyOverWifi.get(),
+                    )
+                    break
+                }
                 networkIssue = networkIssue()
             }
         } finally {
             // Stopped by WorkManager means already canceled, and taking the lock would then throw instead of stopping
-            if (downloader.isRunning && (networkIssue != null || isStopped)) {
+            if (pausedForSchedule) {
+                withContext(NonCancellable) { downloader.pause() }
+            } else if (downloader.isRunning && (networkIssue != null || isStopped)) {
+                if (networkIssue != null &&
+                    kuroSmartDownloadPreferences.smartDownloadsEnabled.get() &&
+                    kuroSmartDownloadPreferences.autoResumeOnReconnect.get() &&
+                    !downloader.manuallyPaused &&
+                    downloader.queueState.value.isNotEmpty()
+                ) {
+                    KuroDownloadTriggerWorker.scheduleOnReconnect(
+                        context = applicationContext,
+                        wifiOnly = downloadPreferences.downloadOnlyOverWifi.get(),
+                    )
+                }
                 withContext(NonCancellable) { downloader.stop(networkIssue) }
             }
         }
@@ -97,10 +150,15 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
 
     companion object {
         private const val TAG = "Downloader"
+        private const val KEY_RESPECT_SCHEDULE = "respect_schedule"
 
-        fun start(context: Context) {
+        fun start(context: Context, respectSchedule: Boolean = false) {
+            if (!respectSchedule) {
+                KuroDownloadTriggerWorker.cancelAll(context)
+            }
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()
                 .addTag(TAG)
+                .setInputData(workDataOf(KEY_RESPECT_SCHEDULE to respectSchedule))
                 .build()
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(TAG, ExistingWorkPolicy.REPLACE, request)

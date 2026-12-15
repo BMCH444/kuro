@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -12,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.kuroStatsDashboardItems
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
@@ -32,13 +35,26 @@ import kotlin.time.toDuration
 fun StatsScreenContent(
     state: StatsScreenState.Success,
     paddingValues: PaddingValues,
+    onEditGoals: () -> Unit = {},
+    onClickManga: (Long) -> Unit = {},
 ) {
     LazyColumn(
         contentPadding = paddingValues,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
-        item {
-            OverviewSection(state.overview)
+        if (state.kuroStatsEnabled && state.kuroStats != null) {
+            kuroStatsDashboardItems(
+                stats = state.kuroStats,
+                onEditGoals = onEditGoals,
+                onClickManga = onClickManga,
+            )
+            item(key = "kuro_spacer") {
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+        } else {
+            item {
+                OverviewSection(state.overview)
+            }
         }
         item {
             TitlesStats(state.titles)

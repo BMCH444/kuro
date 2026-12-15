@@ -56,22 +56,28 @@ class DownloadManager(
     val queueState
         get() = downloader.queueState
 
+    val downloadMetrics
+        get() = downloader.downloadMetrics
+
     val isDownloaderRunning
         get() = DownloadWorker.isRunningFlow(context)
 
     /**
      * Starts the download worker, which runs the downloader.
      */
-    fun startDownloads() {
+    fun startDownloads(respectSchedule: Boolean = false) {
         if (downloader.isRunning) return
 
-        DownloadWorker.start(context)
+        downloader.manuallyPaused = false
+        DownloadWorker.start(context, respectSchedule = respectSchedule)
     }
 
     /**
      * Tells the downloader to pause downloads.
      */
     suspend fun pauseDownloads() {
+        downloader.manuallyPaused = true
+        KuroDownloadTriggerWorker.cancelAll(context)
         downloader.pause()
     }
 
@@ -79,6 +85,8 @@ class DownloadManager(
      * Empties the download queue.
      */
     suspend fun clearQueue() {
+        downloader.manuallyPaused = false
+        KuroDownloadTriggerWorker.cancelAll(context)
         downloader.clearQueue()
         downloader.stop()
     }
