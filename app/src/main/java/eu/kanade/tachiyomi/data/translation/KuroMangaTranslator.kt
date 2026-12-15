@@ -5,14 +5,12 @@ import android.util.Base64
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.domain.kuro.KuroOcrLine
-import eu.kanade.domain.kuro.KuroOcrLineGrouper
+import eu.kanade.domain.kuro.KuroSnippetResponseParser
 import eu.kanade.domain.kuro.KuroSourceLanguage
 import eu.kanade.domain.kuro.KuroTargetLanguage
-import eu.kanade.domain.kuro.KuroTranslatedBubble
 import eu.kanade.domain.kuro.KuroTranslationCostEstimator
 import eu.kanade.domain.kuro.KuroTranslationProvider
-import eu.kanade.domain.kuro.KuroTranslationResponseParser
+import eu.kanade.domain.kuro.KuroVocabItem
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +19,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -37,8 +34,11 @@ import tachiyomi.i18n.MR
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-data class KuroTileTranslationResult(
-    val bubbles: List<KuroTranslatedBubble>,
+data class KuroSnippetApiResult(
+    val originalText: String,
+    val translatedText: String,
+    val vocabulary: List<KuroVocabItem>,
+    val isRtl: Boolean,
     val inputTokens: Int,
     val outputTokens: Int,
     val modelUsed: String,
@@ -54,23 +54,24 @@ class KuroMangaTranslator(
 
     private val aiHttpClient: OkHttpClient by lazy {
         networkHelper.client.newBuilder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(90, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(120, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
             .build()
     }
 
-    suspend fun translateTile(
-        tile: PreparedTranslationTile,
+    suspend fun translateSnippet(
+        jpegBytes: ByteArray,
         provider: KuroTranslationProvider,
         apiKey: String,
         customBaseUrl: String,
         customModel: String,
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
+        includeVocab: Boolean,
         costSavingMode: Boolean,
-    ): KuroTileTranslationResult = withContext(Dispatchers.IO) {
+    ): KuroSnippetApiResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (provider.requiresApiKey && cleanKey.isEmpty()) {
             throw IllegalStateException(context.stringResource(MR.strings.kuro_ai_error_missing_key))
@@ -84,17 +85,18 @@ class KuroMangaTranslator(
 
         when (provider) {
             KuroTranslationProvider.GEMINI -> translateWithGemini(
-                tile = tile,
+                jpegBytes = jpegBytes,
                 apiKey = cleanKey,
                 model = effectiveModel,
                 sourceLang = sourceLang,
                 targetLang = targetLang,
+                includeVocab = includeVocab,
             )
             KuroTranslationProvider.OPENAI,
             KuroTranslationProvider.OPENROUTER,
             KuroTranslationProvider.CUSTOM_OPENAI,
             -> translateWithOpenAiCompatible(
-                tile = tile,
+                jpegBytes = jpegBytes,
                 provider = provider,
                 apiKey = cleanKey,
                 baseUrl = if (provider == KuroTranslationProvider.CUSTOM_OPENAI) {
@@ -105,17 +107,19 @@ class KuroMangaTranslator(
                 model = effectiveModel,
                 sourceLang = sourceLang,
                 targetLang = targetLang,
+                includeVocab = includeVocab,
                 costSavingMode = costSavingMode,
             )
             KuroTranslationProvider.CLAUDE -> translateWithClaude(
-                tile = tile,
+                jpegBytes = jpegBytes,
                 apiKey = cleanKey,
                 model = effectiveModel,
                 sourceLang = sourceLang,
                 targetLang = targetLang,
+                includeVocab = includeVocab,
             )
-            KuroTranslationProvider.OCR_SPACE -> translateWithOcrSpacePipeline(
-                tile = tile,
+            KuroTranslationProvider.OCR_SPACE -> translateWithOcrSpace(
+                jpegBytes = jpegBytes,
                 apiKey = cleanKey,
                 sourceLang = sourceLang,
                 targetLang = targetLang,
@@ -203,14 +207,15 @@ class KuroMangaTranslator(
     }
 
     private fun translateWithGemini(
-        tile: PreparedTranslationTile,
+        jpegBytes: ByteArray,
         apiKey: String,
         model: String,
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
-    ): KuroTileTranslationResult {
-        val base64Image = Base64.encodeToString(tile.jpegBytes, Base64.NO_WRAP)
-        val prompt = buildVisionPrompt(sourceLang, targetLang)
+        includeVocab: Boolean,
+    ): KuroSnippetApiResult {
+        val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val prompt = buildSnippetPrompt(sourceLang, targetLang, includeVocab)
 
         val payload = buildJsonObject {
             put(
@@ -271,28 +276,23 @@ class KuroMangaTranslator(
         val usage = root["usageMetadata"]?.jsonObject
         val inTokens = usage?.get("promptTokenCount")?.jsonPrimitive?.intOrNull ?: 0
         val outTokens = usage?.get("candidatesTokenCount")?.jsonPrimitive?.intOrNull ?: 0
-        val parsed = KuroTranslationResponseParser.parseBubbles(text, targetLang, json)
-        return KuroTileTranslationResult(
-            bubbles = parsed,
-            inputTokens = inTokens,
-            outputTokens = outTokens,
-            modelUsed = model,
-        )
+        return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
     private fun translateWithOpenAiCompatible(
-        tile: PreparedTranslationTile,
+        jpegBytes: ByteArray,
         provider: KuroTranslationProvider,
         apiKey: String,
         baseUrl: String,
         model: String,
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
+        includeVocab: Boolean,
         costSavingMode: Boolean,
-    ): KuroTileTranslationResult {
-        val base64Image = Base64.encodeToString(tile.jpegBytes, Base64.NO_WRAP)
-        val prompt = buildVisionPrompt(sourceLang, targetLang)
-        val detail = if (costSavingMode) "low" else "high"
+    ): KuroSnippetApiResult {
+        val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val prompt = buildSnippetPrompt(sourceLang, targetLang, includeVocab)
+        val detail = if (costSavingMode) "low" else "auto"
 
         val payload = buildJsonObject {
             put("model", model)
@@ -363,28 +363,23 @@ class KuroMangaTranslator(
         val usage = root["usage"]?.jsonObject
         val inTokens = usage?.get("prompt_tokens")?.jsonPrimitive?.intOrNull ?: 0
         val outTokens = usage?.get("completion_tokens")?.jsonPrimitive?.intOrNull ?: 0
-        val parsed = KuroTranslationResponseParser.parseBubbles(text, targetLang, json)
-        return KuroTileTranslationResult(
-            bubbles = parsed,
-            inputTokens = inTokens,
-            outputTokens = outTokens,
-            modelUsed = model,
-        )
+        return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
     private fun translateWithClaude(
-        tile: PreparedTranslationTile,
+        jpegBytes: ByteArray,
         apiKey: String,
         model: String,
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
-    ): KuroTileTranslationResult {
-        val base64Image = Base64.encodeToString(tile.jpegBytes, Base64.NO_WRAP)
-        val prompt = buildVisionPrompt(sourceLang, targetLang)
+        includeVocab: Boolean,
+    ): KuroSnippetApiResult {
+        val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val prompt = buildSnippetPrompt(sourceLang, targetLang, includeVocab)
 
         val payload = buildJsonObject {
             put("model", model)
-            put("max_tokens", 2048)
+            put("max_tokens", 1024)
             put(
                 "messages",
                 buildJsonArray {
@@ -446,29 +441,22 @@ class KuroMangaTranslator(
         val usage = root["usage"]?.jsonObject
         val inTokens = usage?.get("input_tokens")?.jsonPrimitive?.intOrNull ?: 0
         val outTokens = usage?.get("output_tokens")?.jsonPrimitive?.intOrNull ?: 0
-        val parsed = KuroTranslationResponseParser.parseBubbles(text, targetLang, json)
-        return KuroTileTranslationResult(
-            bubbles = parsed,
-            inputTokens = inTokens,
-            outputTokens = outTokens,
-            modelUsed = model,
-        )
+        return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
-    private fun translateWithOcrSpacePipeline(
-        tile: PreparedTranslationTile,
+    private fun translateWithOcrSpace(
+        jpegBytes: ByteArray,
         apiKey: String,
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
         costSavingMode: Boolean,
-    ): KuroTileTranslationResult {
-        val base64Image = Base64.encodeToString(tile.jpegBytes, Base64.NO_WRAP)
+    ): KuroSnippetApiResult {
+        val base64Image = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
         val engine = if (costSavingMode) "1" else "2"
         val form = FormBody.Builder()
             .add("apikey", apiKey)
             .add("base64Image", "data:image/jpeg;base64,$base64Image")
             .add("language", sourceLang.ocrSpaceCode)
-            .add("isOverlayRequired", "true")
             .add("OCREngine", engine)
             .build()
 
@@ -486,66 +474,28 @@ class KuroMangaTranslator(
             throw IllegalStateException(errMsg)
         }
 
-        val lines = mutableListOf<KuroOcrLine>()
-        val parsedResults = root["ParsedResults"] as? JsonArray
-        parsedResults?.forEach { resultElem ->
-            val overlay = resultElem.jsonObject["TextOverlay"]?.jsonObject ?: return@forEach
-            val lineArray = overlay["Lines"] as? JsonArray ?: return@forEach
-            lineArray.forEach { lineElem ->
-                val lineObj = lineElem.jsonObject
-                val text = lineObj["LineText"]?.jsonPrimitive?.content?.trim().orEmpty()
-                if (text.isEmpty()) return@forEach
-                val words = lineObj["Words"] as? JsonArray
-                if (words == null || words.isEmpty()) return@forEach
-                var minX = Float.MAX_VALUE
-                var minY = Float.MAX_VALUE
-                var maxX = 0f
-                var maxY = 0f
-                words.forEach { wordElem ->
-                    val wObj = wordElem.jsonObject
-                    val l = wObj["Left"]?.jsonPrimitive?.floatOrNull ?: 0f
-                    val t = wObj["Top"]?.jsonPrimitive?.floatOrNull ?: 0f
-                    val w = wObj["Width"]?.jsonPrimitive?.floatOrNull ?: 0f
-                    val h = wObj["Height"]?.jsonPrimitive?.floatOrNull ?: 0f
-                    if (l < minX) minX = l
-                    if (t < minY) minY = t
-                    if (l + w > maxX) maxX = l + w
-                    if (t + h > maxY) maxY = t + h
-                }
-                if (maxX > minX && maxY > minY) {
-                    lines += KuroOcrLine(
-                        text = text,
-                        left = minX,
-                        top = minY,
-                        right = maxX,
-                        bottom = maxY,
-                    )
-                }
-            }
+        val original = root["ParsedResults"]
+            ?.jsonArray
+            ?.mapNotNull { it.jsonObject["ParsedText"]?.jsonPrimitive?.content?.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.joinToString(" ")
+            .orEmpty()
+
+        if (original.isEmpty()) {
+            throw IllegalStateException(context.stringResource(MR.strings.kuro_ai_no_text_detected))
         }
 
-        val grouped = KuroOcrLineGrouper.groupLinesIntoBubbles(lines, tile.width, tile.height)
-        val translatedBubbles = grouped.mapIndexed { idx, group ->
-            val translated = translateViaMyMemory(
-                text = group.text,
-                sourceCode = if (sourceLang == KuroSourceLanguage.AUTO) "ja" else sourceLang.code,
-                targetCode = targetLang.code,
-            )
-            KuroTranslatedBubble(
-                id = idx + 1,
-                originalText = group.text,
-                translatedText = translated,
-                left = group.left,
-                top = group.top,
-                right = group.right,
-                bottom = group.bottom,
-                isVertical = false,
-                isRtl = targetLang.isRtl || translated.any { it in '\u0600'..'\u06FF' },
-            )
-        }
+        val translated = translateViaMyMemory(
+            text = original,
+            sourceCode = if (sourceLang == KuroSourceLanguage.AUTO) "en" else sourceLang.code,
+            targetCode = targetLang.code,
+        )
 
-        return KuroTileTranslationResult(
-            bubbles = translatedBubbles,
+        return KuroSnippetApiResult(
+            originalText = original,
+            translatedText = translated,
+            vocabulary = emptyList(),
+            isRtl = targetLang.isRtl || translated.any { it in '\u0600'..'\u06FF' },
             inputTokens = 0,
             outputTokens = 0,
             modelUsed = "ocr-engine-$engine",
@@ -570,6 +520,26 @@ class KuroMangaTranslator(
             root["responseData"]?.jsonObject?.get("translatedText")?.jsonPrimitive?.content?.trim()
                 ?.takeIf { it.isNotEmpty() } ?: text
         }.getOrDefault(text)
+    }
+
+    private fun toApiResult(
+        rawText: String,
+        targetLang: KuroTargetLanguage,
+        inTokens: Int,
+        outTokens: Int,
+        model: String,
+    ): KuroSnippetApiResult {
+        val parsed = KuroSnippetResponseParser.parseSnippet(rawText, targetLang, json)
+            ?: throw IllegalStateException(context.stringResource(MR.strings.kuro_ai_no_text_detected))
+        return KuroSnippetApiResult(
+            originalText = parsed.originalText,
+            translatedText = parsed.translatedText,
+            vocabulary = parsed.vocabulary,
+            isRtl = parsed.isRtl,
+            inputTokens = inTokens,
+            outputTokens = outTokens,
+            modelUsed = model,
+        )
     }
 
     private fun executeJsonCall(request: Request): String {
@@ -606,30 +576,35 @@ class KuroMangaTranslator(
         return msg.take(160)
     }
 
-    private fun buildVisionPrompt(
+    private fun buildSnippetPrompt(
         sourceLang: KuroSourceLanguage,
         targetLang: KuroTargetLanguage,
+        includeVocab: Boolean,
     ): String {
+        val vocabInstruction = if (includeVocab) {
+            """
+            ,"vocab": [{"word": "key word or idiom", "meaning": "concise ${targetLang.promptLabel} meaning"}]
+            """.trim()
+        } else {
+            ""
+        }
+        val extraRule = if (includeVocab) {
+            "- Include 1 to 4 key or uncommon words/idioms from the text in \"vocab\". Omit easy filler words."
+        } else {
+            "- Keep JSON minimal without extra commentary."
+        }
         return """
-            You are a professional manga OCR and ${targetLang.promptLabel} localization assistant.
-            Task: Detect EVERY speech bubble, caption box, and readable text region in this manga image
-            (${sourceLang.promptLabel}), read it accurately, and translate it into ${targetLang.promptLabel}.
-            Return ONLY valid JSON with this exact schema and no extra commentary:
+            Read the selected manga speech bubble/text (${sourceLang.promptLabel}) and translate it accurately
+            into natural ${targetLang.promptLabel}.
+            Return ONLY JSON with no extra commentary:
             {
-              "bubbles": [
-                {
-                  "original_text": "original source text",
-                  "translated_text": "natural ${targetLang.promptLabel} translation",
-                  "box_2d": [ymin, xmin, ymax, xmax]
-                }
-              ]
+              "original": "exact text in image",
+              "translation": "natural ${targetLang.promptLabel} translation"$vocabInstruction
             }
             Rules:
-            - "box_2d" MUST use integer coordinates 0..1000 relative to this image: [top, left, bottom, right].
-            - Cover the full interior of each speech bubble/text box cleanly so translated text fits inside.
-            - Ignore watermarks, page numbers, and tiny unreadable background sound effects unless meaningful.
-            - Keep each translation concise enough to fit inside its speech bubble.
-            - If no readable text exists, return {"bubbles": []}.
+            - Translate naturally matching manga dialogue tone.
+            $extraRule
+            - If no text is readable, return {"original": "", "translation": ""}.
         """.trimIndent()
     }
 

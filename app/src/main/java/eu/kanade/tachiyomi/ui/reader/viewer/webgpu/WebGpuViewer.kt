@@ -874,25 +874,6 @@ open class WebGpuViewer(
         }
     }
 
-    override fun refreshPages(chapterId: Long?, pageIndex: Int?) {
-        val needsRefresh = if (chapterId == null) {
-            true
-        } else {
-            synchronized(lock) {
-                if (pageIndex != null) {
-                    findInCache(PageKey.Reader(chapterId, pageIndex)) != null
-                } else {
-                    pageCache.keys.any { it is PageKey.Reader && it.chapterId == chapterId }
-                }
-            }
-        }
-        if (needsRefresh) {
-            scope.launch {
-                onPageSettingsChanged()
-            }
-        }
-    }
-
     /**
      * Applies what the pages are made with and remakes them.
      */
@@ -1265,13 +1246,7 @@ open class WebGpuViewer(
             return
         }
 
-        val effectiveStream = activity.appGraph.kuroTranslationManager.resolvePageStream(
-            chapterId = page.page.chapter.chapter.id,
-            pageIndex = page.page.index,
-            originalStream = stream,
-        )
-
-        effectiveStream.use { input ->
+        stream.use { input ->
             synchronized(lock) {
                 if (!pageInCache(page) || page.isDecoded || page.streaming) {
                     if (pageInCache(page)) page.state = PageState.IDLE

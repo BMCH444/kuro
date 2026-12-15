@@ -46,6 +46,7 @@ import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
+import eu.kanade.presentation.kuro.KuroMangaRecommendationSection
 import eu.kanade.presentation.kuro.KuroMangaStatsCard
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
@@ -116,6 +117,10 @@ fun MangaScreen(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
+    onSelectKuroRating: (Int) -> Unit = {},
+    onToggleKuroLike: () -> Unit = {},
+    onToggleKuroDislike: () -> Unit = {},
+    onClickSimilarManga: (Long) -> Unit = {},
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -167,6 +172,10 @@ fun MangaScreen(
             onMigrateClicked = onMigrateClicked,
             onEditNotesClicked = onEditNotesClicked,
             onSmartDownloadClicked = onSmartDownloadClicked,
+            onSelectKuroRating = onSelectKuroRating,
+            onToggleKuroLike = onToggleKuroLike,
+            onToggleKuroDislike = onToggleKuroDislike,
+            onClickSimilarManga = onClickSimilarManga,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -205,6 +214,10 @@ fun MangaScreen(
             onMigrateClicked = onMigrateClicked,
             onEditNotesClicked = onEditNotesClicked,
             onSmartDownloadClicked = onSmartDownloadClicked,
+            onSelectKuroRating = onSelectKuroRating,
+            onToggleKuroLike = onToggleKuroLike,
+            onToggleKuroDislike = onToggleKuroDislike,
+            onClickSimilarManga = onClickSimilarManga,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -253,6 +266,10 @@ private fun MangaScreenSmallImpl(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
+    onSelectKuroRating: (Int) -> Unit = {},
+    onToggleKuroLike: () -> Unit = {},
+    onToggleKuroDislike: () -> Unit = {},
+    onClickSimilarManga: (Long) -> Unit = {},
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -431,6 +448,24 @@ private fun MangaScreenSmallImpl(
                         }
                     }
 
+                    state.kuroRecommendations?.let { rec ->
+                        item(
+                            key = MangaScreenItem.KURO_RECOMMENDATIONS,
+                            contentType = MangaScreenItem.KURO_RECOMMENDATIONS,
+                        ) {
+                            KuroMangaRecommendationSection(
+                                userRating = rec.userRating,
+                                isLiked = rec.isLiked,
+                                isDisliked = rec.isDisliked,
+                                similarManga = rec.similarManga,
+                                onSelectRating = onSelectKuroRating,
+                                onToggleLike = onToggleKuroLike,
+                                onToggleDislike = onToggleKuroDislike,
+                                onClickSimilarManga = onClickSimilarManga,
+                            )
+                        }
+                    }
+
                     item(
                         key = MangaScreenItem.CHAPTER_HEADER,
                         contentType = MangaScreenItem.CHAPTER_HEADER,
@@ -498,6 +533,10 @@ fun MangaScreenLargeImpl(
     onMigrateClicked: (() -> Unit)?,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
+    onSelectKuroRating: (Int) -> Unit = {},
+    onToggleKuroLike: () -> Unit = {},
+    onToggleKuroDislike: () -> Unit = {},
+    onClickSimilarManga: (Long) -> Unit = {},
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -647,6 +686,18 @@ fun MangaScreenLargeImpl(
                         )
                         state.kuroMangaStats?.let { stats ->
                             KuroMangaStatsCard(stats = stats)
+                        }
+                        state.kuroRecommendations?.let { rec ->
+                            KuroMangaRecommendationSection(
+                                userRating = rec.userRating,
+                                isLiked = rec.isLiked,
+                                isDisliked = rec.isDisliked,
+                                similarManga = rec.similarManga,
+                                onSelectRating = onSelectKuroRating,
+                                onToggleLike = onToggleKuroLike,
+                                onToggleDislike = onToggleKuroDislike,
+                                onClickSimilarManga = onClickSimilarManga,
+                            )
                         }
                     }
                 },

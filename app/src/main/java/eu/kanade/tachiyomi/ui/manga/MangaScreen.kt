@@ -178,6 +178,10 @@ fun MangaScreen(
         onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
             !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled
         },
+        onSelectKuroRating = viewModel::setKuroRating,
+        onToggleKuroLike = viewModel::toggleKuroLike,
+        onToggleKuroDislike = viewModel::toggleKuroDislike,
+        onClickSimilarManga = { id -> navigator.push(MangaRoute(id)) },
         onMultiBookmarkClicked = viewModel::bookmarkChapters,
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,

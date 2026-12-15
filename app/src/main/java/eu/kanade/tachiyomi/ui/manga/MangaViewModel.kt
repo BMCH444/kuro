@@ -27,6 +27,10 @@ import eu.kanade.domain.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.kuro.KuroMangaReadingStats
 import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroRecommendationEngine
+import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
+import eu.kanade.domain.kuro.KuroRecommendationPreferences
+import eu.kanade.domain.kuro.KuroRecommendedManga
 import eu.kanade.domain.kuro.KuroStatsCalculator
 import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.manga.interactor.GetExcludedScanlators
@@ -106,6 +110,7 @@ import tachiyomi.domain.download.service.KuroMangaAutoDownloadPolicy
 import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
@@ -157,6 +162,9 @@ class MangaViewModel(
     private val kuroStatsPreferences: KuroStatsPreferences,
     private val kuroReadingSessionStore: KuroReadingSessionStore,
     private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
+    private val getAllManga: GetAllManga,
+    private val kuroRecommendationPreferences: KuroRecommendationPreferences,
+    private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -302,6 +310,49 @@ class MangaViewModel(
         }
         .onStart { emit(null) }
 
+    private val kuroAllMangaFlow = flow {
+        emit(getAllManga.await())
+    }
+        .catch {
+            logcat(LogPriority.ERROR, it)
+            emit(emptyList())
+        }
+        .onStart { emit(emptyList()) }
+
+    private val kuroMangaRecommendationsFlow = combine(
+        mangaAndChapters.map { it.manga }.distinctUntilChanged(),
+        kuroRecommendationPreferences.recommendationsEnabled.changes(),
+        kuroRecommendationPreferences.showSimilarOnDetails.changes(),
+        kuroRecommendationFeedbackStore.state,
+        kuroAllMangaFlow,
+    ) { currentManga, recEnabled, showSimilar, feedback, allManga ->
+        if (!recEnabled) {
+            null
+        } else {
+            val similar = if (showSimilar && allManga.isNotEmpty()) {
+                KuroRecommendationEngine.findSimilarManga(
+                    targetManga = currentManga,
+                    allLocalManga = allManga,
+                    feedback = feedback,
+                    limit = 12,
+                )
+            } else {
+                emptyList()
+            }
+            KuroMangaRecommendationsState(
+                userRating = feedback.userRatings[mangaId] ?: 0,
+                isLiked = mangaId in feedback.likedMangaIds,
+                isDisliked = mangaId in feedback.dislikedMangaIds,
+                similarManga = similar,
+            )
+        }
+    }
+        .catch {
+            logcat(LogPriority.ERROR, it)
+            emit(null)
+        }
+        .onStart { emit(null) }
+
     val state: StateFlow<State> = combine(
         mangaAndChapters,
         scanlators,
@@ -309,7 +360,11 @@ class MangaViewModel(
         combine(
             selectedChapterIds,
             queuedDownloadStates.pausedWhileUnsubscribed(),
-            kuroMangaStatsFlow.pausedWhileUnsubscribed(),
+            combine(
+                kuroMangaStatsFlow.pausedWhileUnsubscribed(),
+                kuroMangaRecommendationsFlow.pausedWhileUnsubscribed(),
+                ::Pair,
+            ),
             ::Triple,
         ),
         combine(dialog, isRefreshingData, basePreferences.downloadedOnly.changes(), ::Triple),
@@ -317,9 +372,10 @@ class MangaViewModel(
             mangaAndChapters,
             (availableScanlators, excludedScanlators),
             (trackingCount, hasLoggedInTrackers),
-            (selectedIds, downloads, kuroMangaStats),
+            (selectedIds, downloads, kuroExtras),
             (dialog, isRefreshingData, downloadedOnly),
         ->
+        val (kuroMangaStats, kuroRecommendations) = kuroExtras
         State.Success(
             manga = mangaAndChapters.manga,
             source = mangaAndChapters.source,
@@ -343,6 +399,7 @@ class MangaViewModel(
             hideMissingChapters = hideMissingChapters,
             downloadedOnly = downloadedOnly,
             kuroMangaStats = kuroMangaStats,
+            kuroRecommendations = kuroRecommendations,
         )
     }
         // Composition would otherwise build these on first read, on the main thread, for every new state
@@ -1116,6 +1173,14 @@ class MangaViewModel(
 
     // Chapters list - end
 
+    @Immutable
+    data class KuroMangaRecommendationsState(
+        val userRating: Int = 0,
+        val isLiked: Boolean = false,
+        val isDisliked: Boolean = false,
+        val similarManga: List<KuroRecommendedManga> = emptyList(),
+    )
+
     sealed interface Dialog {
         data class ChangeCategory(
             val manga: Manga,
@@ -1151,6 +1216,18 @@ class MangaViewModel(
     fun setMangaPriority(isPriority: Boolean) {
         kuroSmartDownloadPreferences.setPriorityManga(mangaId, isPriority)
         _smartDownloadState.update { it.copy(isPriority = isPriority) }
+    }
+
+    fun setKuroRating(stars: Int) {
+        kuroRecommendationFeedbackStore.setRating(mangaId, stars)
+    }
+
+    fun toggleKuroLike() {
+        kuroRecommendationFeedbackStore.toggleLike(mangaId)
+    }
+
+    fun toggleKuroDislike() {
+        kuroRecommendationFeedbackStore.toggleDislike(mangaId)
     }
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {
@@ -1209,6 +1286,7 @@ class MangaViewModel(
             val hideMissingChapters: Boolean = false,
             val downloadedOnly: Boolean = false,
             val kuroMangaStats: KuroMangaReadingStats? = null,
+            val kuroRecommendations: KuroMangaRecommendationsState? = null,
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()

@@ -11,6 +11,8 @@ import eu.kanade.domain.extension.interactor.TrustExtension
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
+import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
@@ -31,6 +33,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadWorker
 import eu.kanade.tachiyomi.data.download.KuroDownloadTriggerWorker
 import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
+import eu.kanade.tachiyomi.data.kuro.KuroRecommendationDiscoverer
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -61,6 +64,7 @@ import tachiyomi.domain.category.interactor.ResetCategoryFlags
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
@@ -98,6 +102,9 @@ interface AppGraph : ViewModelGraph {
     val kuroReadingSessionStore: KuroReadingSessionStore
     val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences
     val kuroSmartDownloadManager: KuroSmartDownloadManager
+    val kuroRecommendationPreferences: KuroRecommendationPreferences
+    val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore
+    val kuroRecommendationDiscoverer: KuroRecommendationDiscoverer
     val kuroTranslationPreferences: KuroTranslationPreferences
     val kuroTranslationUsageStore: KuroTranslationUsageStore
     val kuroTranslationCache: KuroTranslationCache
@@ -137,6 +144,7 @@ interface AppGraph : ViewModelGraph {
     val javaScriptEngine: JavaScriptEngine
 
     val getFavorites: GetFavorites
+    val getAllManga: GetAllManga
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

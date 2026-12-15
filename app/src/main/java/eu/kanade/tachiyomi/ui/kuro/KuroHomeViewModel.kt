@@ -12,6 +12,13 @@ import eu.kanade.domain.kuro.KuroCoverSize
 import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroHomeSection
+import eu.kanade.domain.kuro.KuroReadingSession
+import eu.kanade.domain.kuro.KuroReadingSessionStore
+import eu.kanade.domain.kuro.KuroRecommendationEngine
+import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
+import eu.kanade.domain.kuro.KuroRecommendationPreferences
+import eu.kanade.domain.kuro.KuroRecommendationUserData
+import eu.kanade.domain.kuro.KuroRecommendedManga
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -33,7 +40,9 @@ import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.source.service.SourceManager
 
@@ -47,6 +56,10 @@ class KuroHomeViewModel(
     private val getNextChapters: GetNextChapters,
     private val sourceManager: SourceManager,
     private val kuroHomePreferences: KuroHomePreferences,
+    private val getAllManga: GetAllManga,
+    private val kuroReadingSessionStore: KuroReadingSessionStore,
+    private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
+    private val kuroRecommendationPreferences: KuroRecommendationPreferences,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Channel.UNLIMITED)
@@ -55,9 +68,20 @@ class KuroHomeViewModel(
     private val searchQuery = MutableStateFlow<String?>(null)
     private val filterCriteria = MutableStateFlow(FilterCriteria())
     private val selectedCategoryId = MutableStateFlow<Long?>(null)
+    private val localMangaPool = MutableStateFlow<List<Manga>>(emptyList())
 
     private val _layoutState = MutableStateFlow(readLayoutState())
     val layoutState: StateFlow<KuroHomeLayoutState> = _layoutState.asStateFlow()
+
+    init {
+        refreshLocalPool()
+    }
+
+    private fun refreshLocalPool() {
+        viewModelScope.launch(Dispatchers.IO) {
+            localMangaPool.value = runCatching { getAllManga.await() }.getOrElse { emptyList() }
+        }
+    }
 
     private val dataFlow = combine(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
@@ -95,12 +119,33 @@ class KuroHomeViewModel(
         )
     }
 
+    private val recSignalsFlow = combine(
+        kuroReadingSessionStore.sessions,
+        kuroRecommendationFeedbackStore.state,
+        localMangaPool,
+        kuroRecommendationPreferences.recommendationsEnabled.changes(),
+        combine(
+            kuroRecommendationPreferences.showOnHome.changes(),
+            kuroRecommendationPreferences.excludeAlreadyRead.changes(),
+            ::Pair,
+        ),
+    ) { sessions, feedback, allManga, recEnabled, (showOnHome, excludeRead) ->
+        RecSnapshot(
+            sessions = sessions,
+            feedback = feedback,
+            allManga = allManga,
+            enabled = recEnabled && showOnHome,
+            excludeAlreadyRead = excludeRead,
+        )
+    }
+
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
         _layoutState,
         queryFlow,
-    ) { snapshot, layout, queryCfg ->
-        buildState(snapshot, layout, queryCfg)
+        recSignalsFlow,
+    ) { snapshot, layout, queryCfg, rec ->
+        buildState(snapshot, layout, queryCfg, rec)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
@@ -118,6 +163,7 @@ class KuroHomeViewModel(
         snapshot: LibrarySnapshot,
         layout: KuroHomeLayoutState,
         queryCfg: QueryConfig,
+        rec: RecSnapshot,
     ): KuroHomeState {
         val library = snapshot.library
         val libraryById = library.associateBy { it.id }
@@ -218,6 +264,27 @@ class KuroHomeViewModel(
         val totalUnread = library.sumOf { it.unreadCount.coerceAtLeast(0L) }
         val totalCompleted = library.count { it.manga.status == MangaStatus.Completed }
 
+        val recommended = if (rec.enabled) {
+            val pool = rec.allManga.ifEmpty { library.map { it.manga } }
+            val profile = KuroRecommendationEngine.buildTasteProfile(
+                library = library,
+                history = snapshot.history,
+                sessions = rec.sessions,
+                feedback = rec.feedback,
+            )
+            KuroRecommendationEngine.recommendForUser(
+                profile = profile,
+                allLocalManga = pool,
+                library = library,
+                history = snapshot.history,
+                feedback = rec.feedback,
+                excludeAlreadyRead = rec.excludeAlreadyRead,
+                limit = 12,
+            )
+        } else {
+            emptyList()
+        }
+
         return KuroHomeState(
             isLoading = false,
             displayMode = layout.displayMode,
@@ -239,6 +306,8 @@ class KuroHomeViewModel(
             continueReading = continueItems,
             recentlyAdded = recentlyAdded,
             favorites = favorites,
+            recommendationsEnabled = rec.enabled,
+            recommended = recommended,
             searchResults = searchResults,
             totalInLibrary = library.size,
             totalUnreadChapters = totalUnread,
@@ -319,6 +388,18 @@ class KuroHomeViewModel(
         _layoutState.value = KuroHomeLayoutState()
     }
 
+    fun toggleRecommendationLike(mangaId: Long) {
+        kuroRecommendationFeedbackStore.toggleLike(mangaId)
+    }
+
+    fun toggleRecommendationDislike(mangaId: Long) {
+        kuroRecommendationFeedbackStore.toggleDislike(mangaId)
+    }
+
+    fun refreshRecommendationsPool() {
+        refreshLocalPool()
+    }
+
     fun openNextChapter(mangaId: Long, chapterId: Long? = null) {
         viewModelScope.launch {
             val chapters = if (chapterId != null) {
@@ -353,6 +434,14 @@ class KuroHomeViewModel(
         val searchQuery: String?,
         val filters: FilterCriteria,
         val selectedCategoryId: Long?,
+    )
+
+    private data class RecSnapshot(
+        val sessions: List<KuroReadingSession>,
+        val feedback: KuroRecommendationUserData,
+        val allManga: List<Manga>,
+        val enabled: Boolean,
+        val excludeAlreadyRead: Boolean,
     )
 
     sealed interface Event {
@@ -403,6 +492,8 @@ data class KuroHomeState(
     val continueReading: List<KuroContinueItem> = emptyList(),
     val recentlyAdded: List<LibraryManga> = emptyList(),
     val favorites: List<LibraryManga> = emptyList(),
+    val recommendationsEnabled: Boolean = false,
+    val recommended: List<KuroRecommendedManga> = emptyList(),
     val searchResults: List<LibraryManga> = emptyList(),
     val totalInLibrary: Int = 0,
     val totalUnreadChapters: Long = 0L,

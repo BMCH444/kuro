@@ -9,6 +9,7 @@ class KuroHomePreferencesTest {
     fun `serialize and deserialize preserves custom order`() {
         val custom = listOf(
             KuroHomeSection.FAVORITES,
+            KuroHomeSection.RECOMMENDED,
             KuroHomeSection.CONTINUE_READING,
             KuroHomeSection.HERO_WIDGET,
             KuroHomeSection.RECENTLY_ADDED,
@@ -26,6 +27,7 @@ class KuroHomePreferencesTest {
             KuroHomeSection.CONTINUE_READING,
             KuroHomeSection.HERO_WIDGET,
             KuroHomeSection.STATS_WIDGET,
+            KuroHomeSection.RECOMMENDED,
             KuroHomeSection.RECENTLY_ADDED,
         )
     }

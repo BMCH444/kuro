@@ -28,6 +28,7 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HistoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
+import mihon.core.navigation.RecommendationsRoute
 import mihon.core.navigation.StatsRoute
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -71,6 +72,9 @@ fun KuroHomeTab() {
         onClickViewDownloads = { navigator.push(DownloadQueueRoute) },
         onClickViewCategories = { navigator.push(CategoryRoute) },
         onClickViewStats = { navigator.push(StatsRoute) },
+        onClickViewRecommendations = { navigator.push(RecommendationsRoute) },
+        onToggleRecLike = viewModel::toggleRecommendationLike,
+        onToggleRecDislike = viewModel::toggleRecommendationDislike,
         onClickBrowse = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },
         onClickCustomize = { showCustomizeSheet = true },
     )

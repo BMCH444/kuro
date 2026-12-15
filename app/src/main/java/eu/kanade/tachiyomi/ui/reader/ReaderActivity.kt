@@ -38,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,16 +76,17 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.kuro.KuroPageBookmark
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
 import eu.kanade.domain.kuro.KuroTranslationCache
-import eu.kanade.domain.kuro.KuroTranslationDisplayMode
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
+import eu.kanade.presentation.kuro.KuroFloatingTranslateFab
 import eu.kanade.presentation.kuro.KuroGestureHudState
 import eu.kanade.presentation.kuro.KuroGestureHudType
 import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
 import eu.kanade.presentation.kuro.KuroReaderGestureHud
+import eu.kanade.presentation.kuro.KuroRegionSelectionOverlay
 import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
-import eu.kanade.presentation.kuro.KuroTranslationProgressPill
-import eu.kanade.presentation.kuro.KuroTranslationSheet
+import eu.kanade.presentation.kuro.KuroTranslationQuickSheet
+import eu.kanade.presentation.kuro.KuroTranslationResultPopup
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
@@ -104,6 +104,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.translation.KuroMangaTranslator
+import eu.kanade.tachiyomi.data.translation.KuroScreenRegionCapturer
 import eu.kanade.tachiyomi.data.translation.KuroTranslationManager
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -267,38 +268,32 @@ class ReaderActivity : BaseActivity() {
             var showPageBookmarksSheet by remember { mutableStateOf(false) }
 
             val kuroTranslationEnabled by kuroTranslationPreferences.translationEnabled.collectAsState()
+            val kuroShowFloatingBtn by kuroTranslationPreferences.showFloatingButton.collectAsState()
+            val kuroShowVocab by kuroTranslationPreferences.showVocabBreakdown.collectAsState()
             val kuroProvider by kuroTranslationPreferences.provider.collectAsState()
             val kuroApiKey by kuroTranslationPreferences.apiKey.collectAsState()
             val kuroBaseUrl by kuroTranslationPreferences.customBaseUrl.collectAsState()
             val kuroCustomModel by kuroTranslationPreferences.customModel.collectAsState()
             val kuroSourceLang by kuroTranslationPreferences.sourceLanguage.collectAsState()
             val kuroTargetLang by kuroTranslationPreferences.targetLanguage.collectAsState()
-            val kuroDisplayMode by kuroTranslationPreferences.displayMode.collectAsState()
-            val kuroBubbleFont by kuroTranslationPreferences.bubbleFont.collectAsState()
-            val kuroFontScale by kuroTranslationPreferences.fontScalePercent.collectAsState()
-            val kuroTextColor by kuroTranslationPreferences.textColor.collectAsState()
-            val kuroBubbleBgColor by kuroTranslationPreferences.bubbleBgColor.collectAsState()
-            val kuroBubbleOpacity by kuroTranslationPreferences.bubbleOpacityPercent.collectAsState()
             val kuroCostSaving by kuroTranslationPreferences.costSavingMode.collectAsState()
             val kuroUsage by kuroTranslationUsageStore.usage.collectAsState()
-            val translatingPages by kuroTranslationManager.translatingPages.collectAsState()
-            val chapterTranslationProgress by kuroTranslationManager.chapterProgress.collectAsState()
+            val isTranslatingSnippet by kuroTranslationManager.isTranslating.collectAsState()
+            val activeTranslationResult by kuroTranslationManager.activeResult.collectAsState()
             val translationError by kuroTranslationManager.lastError.collectAsState()
+            val translationHistory by kuroTranslationManager.history.collectAsState()
 
-            var showTranslationSheet by remember { mutableStateOf(false) }
+            var isSelectingTranslationRegion by remember { mutableStateOf(false) }
+            var showTranslationQuickSheet by remember { mutableStateOf(false) }
             var showTranslationConfigSheet by remember { mutableStateOf(false) }
-            var translationUiVersion by remember { mutableIntStateOf(0) }
 
-            LaunchedEffect(Unit) {
-                launch {
-                    kuroTranslationManager.pageUpdatedFlow.collect {
-                        translationUiVersion++
-                    }
-                }
-                launch {
-                    kuroTranslationManager.globalRefreshFlow.collect {
-                        translationUiVersion++
-                    }
+            val startSnipSelection = {
+                if (kuroProvider.requiresApiKey && kuroApiKey.isBlank()) {
+                    showTranslationConfigSheet = true
+                } else {
+                    kuroTranslationManager.dismissResult()
+                    hideMenu()
+                    isSelectingTranslationRegion = true
                 }
             }
             var gestureHudState by remember { mutableStateOf<KuroGestureHudState?>(null) }
@@ -308,23 +303,8 @@ class ReaderActivity : BaseActivity() {
             val currentChapterId = state.currentChapter?.chapter?.id
             val currentChapterName = state.currentChapter?.chapter?.name.orEmpty()
             val currentPageIndex = (state.currentPage - 1).coerceAtLeast(0)
-            val currentReaderPage = remember(state.currentChapter, currentPageIndex) {
-                state.currentChapter?.pages?.getOrNull(currentPageIndex)
-            }
-            val currentPageTranslation = remember(
-                currentChapterId,
-                currentPageIndex,
-                kuroSourceLang,
-                kuroTargetLang,
-                translationUiVersion,
-            ) {
-                currentChapterId?.let { kuroTranslationManager.getCachedTranslation(it, currentPageIndex) }
-            }
-            val isCurrentPageTranslating = remember(translatingPages, currentChapterId, currentPageIndex) {
-                currentChapterId != null && translatingPages.contains(currentChapterId to currentPageIndex)
-            }
-            val translationCacheStats = remember(translationUiVersion) {
-                kuroTranslationCache.cacheStats()
+            val translationHistoryStats = remember(translationHistory) {
+                kuroTranslationCache.stats()
             }
             val mangaBookmarks = remember(allPageBookmarks, currentMangaId) {
                 if (currentMangaId == null) {
@@ -514,17 +494,6 @@ class ReaderActivity : BaseActivity() {
                     modifier = Modifier.align(Alignment.TopCenter),
                 )
 
-                if (kuroTranslationEnabled && !showTranslationSheet) {
-                    KuroTranslationProgressPill(
-                        progress = chapterTranslationProgress,
-                        isCurrentPageTranslating = isCurrentPageTranslating,
-                        currentPageNumber = state.currentPage,
-                        onClick = { showTranslationSheet = true },
-                        onCancelChapter = kuroTranslationManager::cancelChapterTranslation,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
-                }
-
                 if (!state.menuVisible && showPageNumber) {
                     ReaderPageIndicator(
                         currentPage = state.currentPage,
@@ -548,11 +517,74 @@ class ReaderActivity : BaseActivity() {
                     pageBookmarksCount = mangaBookmarks.size,
                     onClickPageBookmarks = { showPageBookmarksSheet = true },
                     showTranslation = kuroTranslationEnabled,
-                    isTranslationActive = currentPageTranslation != null &&
-                        kuroDisplayMode != KuroTranslationDisplayMode.ORIGINAL,
-                    isTranslating = isCurrentPageTranslating || (chapterTranslationProgress?.isRunning == true),
-                    onClickTranslation = { showTranslationSheet = true },
+                    isTranslationActive = isSelectingTranslationRegion || activeTranslationResult != null,
+                    isTranslating = isTranslatingSnippet,
+                    onClickTranslation = startSnipSelection,
                 )
+
+                val showFab = kuroTranslationEnabled &&
+                    kuroShowFloatingBtn &&
+                    !state.menuVisible &&
+                    !isSelectingTranslationRegion &&
+                    !isTranslatingSnippet &&
+                    activeTranslationResult == null &&
+                    translationError == null &&
+                    !showTranslationQuickSheet
+                if (showFab) {
+                    KuroFloatingTranslateFab(
+                        onClickSnip = startSnipSelection,
+                        onLongClickSettings = { showTranslationQuickSheet = true },
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
+                }
+
+                if (kuroTranslationEnabled && isSelectingTranslationRegion) {
+                    KuroRegionSelectionOverlay(
+                        onRegionCaptured = { rect ->
+                            isSelectingTranslationRegion = false
+                            gestureScope.launch {
+                                val bytes = KuroScreenRegionCapturer.captureRegion(
+                                    window = window,
+                                    rectInWindow = rect,
+                                    maxDim = if (kuroCostSaving) 512 else 768,
+                                    jpegQuality = if (kuroCostSaving) 78 else 85,
+                                )
+                                if (bytes != null) {
+                                    kuroTranslationManager.translateRegion(bytes)
+                                } else {
+                                    toast(MR.strings.kuro_ai_capture_failed)
+                                }
+                            }
+                        },
+                        onOpenSettings = {
+                            isSelectingTranslationRegion = false
+                            showTranslationQuickSheet = true
+                        },
+                        onCancel = { isSelectingTranslationRegion = false },
+                    )
+                }
+
+                if (kuroTranslationEnabled && !isSelectingTranslationRegion) {
+                    KuroTranslationResultPopup(
+                        isTranslating = isTranslatingSnippet,
+                        result = activeTranslationResult,
+                        error = translationError,
+                        canRetranslate = kuroTranslationManager.canRetranslateLast(),
+                        onCopyText = { text ->
+                            getSystemService<ClipboardManager>()?.setPrimaryClip(
+                                ClipData.newPlainText("translation", text),
+                            )
+                            toast(MR.strings.kuro_ai_copied_text)
+                        },
+                        onSnipAgain = startSnipSelection,
+                        onRetranslate = kuroTranslationManager::retranslateLast,
+                        onOpenConfig = {
+                            kuroTranslationManager.dismissResult()
+                            showTranslationConfigSheet = true
+                        },
+                        onDismiss = kuroTranslationManager::dismissResult,
+                    )
+                }
             }
 
             if (showPageBookmarksSheet && currentMangaId != null) {
@@ -591,57 +623,23 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
-            if (showTranslationSheet) {
-                KuroTranslationSheet(
-                    currentPageNumber = state.currentPage,
-                    totalPages = state.totalPages,
+            if (showTranslationQuickSheet) {
+                KuroTranslationQuickSheet(
                     provider = kuroProvider,
                     apiKey = kuroApiKey,
                     sourceLanguage = kuroSourceLang,
                     targetLanguage = kuroTargetLang,
-                    displayMode = kuroDisplayMode,
-                    bubbleFont = kuroBubbleFont,
-                    fontScalePercent = kuroFontScale,
-                    textColor = kuroTextColor,
-                    bubbleBgColor = kuroBubbleBgColor,
-                    bubbleOpacityPercent = kuroBubbleOpacity,
+                    showFloatingButton = kuroShowFloatingBtn,
+                    showVocabBreakdown = kuroShowVocab,
                     costSavingMode = kuroCostSaving,
                     usage = kuroUsage,
-                    cacheStats = translationCacheStats,
-                    currentTranslation = currentPageTranslation,
-                    isCurrentPageTranslating = isCurrentPageTranslating,
-                    chapterProgress = chapterTranslationProgress,
-                    lastError = translationError,
-                    onTranslatePage = { force ->
-                        val page = currentReaderPage
-                        if (kuroProvider.requiresApiKey && kuroApiKey.isBlank()) {
-                            showTranslationConfigSheet = true
-                        } else if (page != null) {
-                            translateSinglePage(page = page, forceRetranslate = force)
-                        }
-                    },
-                    onTranslateChapter = {
-                        val chId = currentChapterId
-                        val pages = state.currentChapter?.pages.orEmpty()
-                        if (kuroProvider.requiresApiKey && kuroApiKey.isBlank()) {
-                            showTranslationConfigSheet = true
-                        } else if (chId != null && pages.isNotEmpty()) {
-                            kuroTranslationManager.startChapterTranslation(
-                                chapterId = chId,
-                                pages = pages,
-                                forceRetranslate = false,
-                            )
-                        }
-                    },
-                    onCancelChapter = kuroTranslationManager::cancelChapterTranslation,
-                    onChangeDisplayMode = { kuroTranslationPreferences.displayMode.set(it) },
+                    history = translationHistory,
+                    historyStats = translationHistoryStats,
+                    onStartSnip = startSnipSelection,
                     onChangeSourceLanguage = { kuroTranslationPreferences.sourceLanguage.set(it) },
                     onChangeTargetLanguage = { kuroTranslationPreferences.targetLanguage.set(it) },
-                    onChangeFont = { kuroTranslationPreferences.bubbleFont.set(it) },
-                    onChangeFontScale = { kuroTranslationPreferences.fontScalePercent.set(it) },
-                    onChangeTextColor = { kuroTranslationPreferences.textColor.set(it) },
-                    onChangeBubbleBgColor = { kuroTranslationPreferences.bubbleBgColor.set(it) },
-                    onChangeBubbleOpacity = { kuroTranslationPreferences.bubbleOpacityPercent.set(it) },
+                    onToggleFloatingButton = { kuroTranslationPreferences.showFloatingButton.set(it) },
+                    onToggleVocabBreakdown = { kuroTranslationPreferences.showVocabBreakdown.set(it) },
                     onToggleCostSaving = { kuroTranslationPreferences.costSavingMode.set(it) },
                     onCopyText = { text ->
                         getSystemService<ClipboardManager>()?.setPrimaryClip(
@@ -650,13 +648,11 @@ class ReaderActivity : BaseActivity() {
                         toast(MR.strings.kuro_ai_copied_text)
                     },
                     onOpenConfig = { showTranslationConfigSheet = true },
-                    onClearCache = {
-                        kuroTranslationManager.clearCache()
-                        translationUiVersion++
+                    onClearHistory = {
+                        kuroTranslationManager.clearHistory()
                         toast(MR.strings.kuro_ai_cache_cleared)
                     },
-                    onDismissError = kuroTranslationManager::clearError,
-                    onDismissRequest = { showTranslationSheet = false },
+                    onDismissRequest = { showTranslationQuickSheet = false },
                 )
             }
 
@@ -737,10 +733,6 @@ class ReaderActivity : BaseActivity() {
                         mangaBookmarks.any {
                             it.chapterId == dialogChapterId && it.pageIndex == dialog.page.index
                         }
-                    val dialogPageTranslated = kuroTranslationManager.getCachedTranslation(
-                        chapterId = dialogChapterId,
-                        pageIndex = dialog.page.index,
-                    ) != null
                     ReaderPageActionsDialog(
                         onDismissRequest = onDismissRequest,
                         onSetAsCover = viewModel::setAsCover,
@@ -767,17 +759,7 @@ class ReaderActivity : BaseActivity() {
                         } else {
                             null
                         },
-                        isPageTranslated = dialogPageTranslated,
-                        onTranslatePage = if (kuroTranslationEnabled) {
-                            {
-                                translateSinglePage(
-                                    page = dialog.page,
-                                    forceRetranslate = dialogPageTranslated,
-                                )
-                            }
-                        } else {
-                            null
-                        },
+                        onTranslateSelection = if (kuroTranslationEnabled) startSnipSelection else null,
                     )
                 }
                 null -> {}
@@ -822,18 +804,6 @@ class ReaderActivity : BaseActivity() {
             .distinctUntilChanged()
             .filterNotNull()
             .onEach(::setChapters)
-            .launchIn(lifecycleScope)
-
-        kuroTranslationManager.pageUpdatedFlow
-            .onEach { (chId, pgIdx) ->
-                viewer?.refreshPages(chId, pgIdx)
-            }
-            .launchIn(lifecycleScope)
-
-        kuroTranslationManager.globalRefreshFlow
-            .onEach {
-                viewer?.refreshPages()
-            }
             .launchIn(lifecycleScope)
 
         viewModel.eventFlow
@@ -1376,52 +1346,6 @@ class ReaderActivity : BaseActivity() {
                         blankSkipToast?.cancel()
                         blankSkipToast = toast(MR.strings.kuro_reader_skipped_blank_page)
                     }
-                }
-            }
-        }
-    }
-
-    private fun translateSinglePage(page: ReaderPage, forceRetranslate: Boolean) {
-        val provider = kuroTranslationPreferences.provider.get()
-        if (provider.requiresApiKey && kuroTranslationPreferences.apiKey.get().isBlank()) {
-            toast(MR.strings.kuro_ai_error_missing_key)
-            return
-        }
-        val streamFn = page.stream
-        if (page.status != Page.State.Ready || streamFn == null) {
-            lifecycleScope.launch(Dispatchers.IO) {
-                val loader = page.chapter.pageLoader ?: return@launch
-                runCatching { loader.loadPage(page) }
-                val ready = withTimeoutOrNull(15_000L) {
-                    page.statusFlow.first { it is Page.State.Ready || it is Page.State.Error }
-                }
-                val loadedStream = page.stream
-                if (ready is Page.State.Ready && loadedStream != null) {
-                    val result = kuroTranslationManager.translatePage(
-                        chapterId = page.chapter.chapter.id,
-                        pageIndex = page.index,
-                        streamProvider = loadedStream,
-                        forceRetranslate = forceRetranslate,
-                    )
-                    result.onFailure { err ->
-                        withContext(Dispatchers.Main) {
-                            toast(err.message)
-                        }
-                    }
-                }
-            }
-            return
-        }
-        lifecycleScope.launch {
-            val result = kuroTranslationManager.translatePage(
-                chapterId = page.chapter.chapter.id,
-                pageIndex = page.index,
-                streamProvider = streamFn,
-                forceRetranslate = forceRetranslate,
-            )
-            result.onFailure { err ->
-                withContext(Dispatchers.Main) {
-                    toast(err.message)
                 }
             }
         }

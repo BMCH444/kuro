@@ -1,0 +1,254 @@
+package eu.kanade.presentation.kuro
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import eu.kanade.domain.kuro.KuroRecommendationReason
+import eu.kanade.domain.kuro.KuroRecommendationReasonType
+import eu.kanade.domain.kuro.KuroRecommendedManga
+import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.tachiyomi.R
+import tachiyomi.domain.manga.model.asMangaCover
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+
+@Composable
+fun recommendationReasonText(reason: KuroRecommendationReason): String {
+    return when (reason.type) {
+        KuroRecommendationReasonType.AUTHOR_MATCH ->
+            stringResource(MR.strings.kuro_rec_reason_author, reason.detail)
+        KuroRecommendationReasonType.ARTIST_MATCH ->
+            stringResource(MR.strings.kuro_rec_reason_artist, reason.detail)
+        KuroRecommendationReasonType.GENRE_MATCH ->
+            stringResource(MR.strings.kuro_rec_reason_genres, reason.detail)
+        KuroRecommendationReasonType.SIMILAR_TO_FAVORITE ->
+            stringResource(MR.strings.kuro_rec_reason_similar, reason.detail)
+        KuroRecommendationReasonType.DISCOVERY ->
+            stringResource(MR.strings.kuro_rec_reason_discovery)
+    }
+}
+
+@Composable
+fun KuroStarRatingBar(
+    rating: Int,
+    onSelectRating: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        (1..5).forEach { star ->
+            val filled = star <= rating
+            IconButton(
+                onClick = { onSelectRating(star) },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    painter = painterResource(
+                        if (filled) R.drawable.ic_kuro_star_filled else R.drawable.ic_kuro_star_outline,
+                    ),
+                    contentDescription = "$star",
+                    tint = if (filled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    },
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun KuroLikeDislikeRow(
+    isLiked: Boolean,
+    isDisliked: Boolean,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilledTonalIconButton(
+            onClick = onToggleLike,
+            modifier = Modifier.size(34.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (isLiked) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (isLiked) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            ),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_kuro_thumb_up),
+                contentDescription = stringResource(MR.strings.kuro_rec_like),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        FilledTonalIconButton(
+            onClick = onToggleDislike,
+            modifier = Modifier.size(34.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (isDisliked) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                contentColor = if (isDisliked) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            ),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_kuro_thumb_down),
+                contentDescription = stringResource(MR.strings.kuro_rec_dislike),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun KuroMangaRecommendationSection(
+    userRating: Int,
+    isLiked: Boolean,
+    isDisliked: Boolean,
+    similarManga: List<KuroRecommendedManga>,
+    onSelectRating: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
+    onClickSimilarManga: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(MR.strings.kuro_rec_your_rating),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    KuroStarRatingBar(
+                        rating = userRating,
+                        onSelectRating = onSelectRating,
+                    )
+                    KuroLikeDislikeRow(
+                        isLiked = isLiked,
+                        isDisliked = isDisliked,
+                        onToggleLike = onToggleLike,
+                        onToggleDislike = onToggleDislike,
+                    )
+                }
+            }
+        }
+
+        if (similarManga.isNotEmpty()) {
+            Text(
+                text = stringResource(MR.strings.kuro_rec_similar_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(
+                    items = similarManga,
+                    key = { "sim_${it.manga.id}" },
+                ) { item ->
+                    Column(
+                        modifier = Modifier
+                            .width(114.dp)
+                            .clickable { onClickSimilarManga(item.manga.id) },
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        MangaCover.Book(
+                            data = item.manga.asMangaCover(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            onClick = { onClickSimilarManga(item.manga.id) },
+                        )
+                        Text(
+                            text = item.manga.title,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = recommendationReasonText(item.reason),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+}

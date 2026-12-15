@@ -2,12 +2,8 @@ package eu.kanade.presentation.kuro
 
 import androidx.compose.runtime.Composable
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.domain.kuro.KuroBubbleBgColor
-import eu.kanade.domain.kuro.KuroBubbleFont
-import eu.kanade.domain.kuro.KuroBubbleTextColor
 import eu.kanade.domain.kuro.KuroSourceLanguage
 import eu.kanade.domain.kuro.KuroTargetLanguage
-import eu.kanade.domain.kuro.KuroTranslationDisplayMode
 import eu.kanade.domain.kuro.KuroTranslationProvider
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -24,10 +20,10 @@ fun KuroTranslationProvider.titleRes(): StringResource = when (this) {
 
 fun KuroSourceLanguage.titleRes(): StringResource = when (this) {
     KuroSourceLanguage.AUTO -> MR.strings.kuro_ai_lang_auto
+    KuroSourceLanguage.ENGLISH -> MR.strings.kuro_ai_lang_en
     KuroSourceLanguage.JAPANESE -> MR.strings.kuro_ai_lang_ja
     KuroSourceLanguage.KOREAN -> MR.strings.kuro_ai_lang_ko
     KuroSourceLanguage.CHINESE -> MR.strings.kuro_ai_lang_zh
-    KuroSourceLanguage.ENGLISH -> MR.strings.kuro_ai_lang_en
 }
 
 fun KuroTargetLanguage.titleRes(): StringResource = when (this) {
@@ -40,35 +36,6 @@ fun KuroTargetLanguage.titleRes(): StringResource = when (this) {
     KuroTargetLanguage.INDONESIAN -> MR.strings.kuro_ai_lang_id
     KuroTargetLanguage.RUSSIAN -> MR.strings.kuro_ai_lang_ru
     KuroTargetLanguage.JAPANESE -> MR.strings.kuro_ai_lang_ja
-}
-
-fun KuroTranslationDisplayMode.titleRes(): StringResource = when (this) {
-    KuroTranslationDisplayMode.OVERLAY -> MR.strings.kuro_ai_mode_overlay
-    KuroTranslationDisplayMode.TRANSLATION_ONLY -> MR.strings.kuro_ai_mode_translation_only
-    KuroTranslationDisplayMode.ORIGINAL -> MR.strings.kuro_ai_mode_original
-}
-
-fun KuroBubbleFont.titleRes(): StringResource = when (this) {
-    KuroBubbleFont.AUTO -> MR.strings.kuro_ai_font_auto
-    KuroBubbleFont.TAJAWAL -> MR.strings.kuro_ai_font_tajawal
-    KuroBubbleFont.IBM_PLEX_ARABIC -> MR.strings.kuro_ai_font_ibm_plex
-    KuroBubbleFont.SYSTEM -> MR.strings.kuro_ai_font_system
-}
-
-fun KuroBubbleTextColor.titleRes(): StringResource = when (this) {
-    KuroBubbleTextColor.BLACK -> MR.strings.kuro_ai_color_black
-    KuroBubbleTextColor.WHITE -> MR.strings.kuro_ai_color_white
-    KuroBubbleTextColor.DARK_PURPLE -> MR.strings.kuro_ai_color_dark_purple
-    KuroBubbleTextColor.CREAM -> MR.strings.kuro_ai_color_cream
-    KuroBubbleTextColor.YELLOW -> MR.strings.kuro_ai_color_yellow
-}
-
-fun KuroBubbleBgColor.titleRes(): StringResource = when (this) {
-    KuroBubbleBgColor.AUTO_MATCH -> MR.strings.kuro_ai_bg_auto
-    KuroBubbleBgColor.WHITE -> MR.strings.kuro_ai_bg_white
-    KuroBubbleBgColor.DARK -> MR.strings.kuro_ai_bg_dark
-    KuroBubbleBgColor.KURO_PURPLE -> MR.strings.kuro_ai_bg_purple
-    KuroBubbleBgColor.CREAM -> MR.strings.kuro_ai_bg_cream
 }
 
 @Composable

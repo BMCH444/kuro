@@ -13,6 +13,7 @@ enum class KuroHomeSection(val titleRes: StringResource) {
     HERO_WIDGET(MR.strings.kuro_home_section_hero),
     STATS_WIDGET(MR.strings.kuro_home_section_stats),
     CONTINUE_READING(MR.strings.kuro_home_section_continue),
+    RECOMMENDED(MR.strings.kuro_rec_section_home),
     RECENTLY_ADDED(MR.strings.kuro_home_section_recent),
     FAVORITES(MR.strings.kuro_home_section_favorites),
 }

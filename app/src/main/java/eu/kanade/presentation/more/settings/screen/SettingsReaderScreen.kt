@@ -7,18 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import eu.kanade.domain.kuro.KuroBubbleBgColor
-import eu.kanade.domain.kuro.KuroBubbleFont
-import eu.kanade.domain.kuro.KuroBubbleTextColor
 import eu.kanade.domain.kuro.KuroTranslationCostEstimator
-import eu.kanade.domain.kuro.KuroTranslationDisplayMode
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
 import eu.kanade.presentation.kuro.KuroTranslationFormatters
@@ -530,9 +525,9 @@ data object SettingsReaderScreen : SearchableSettings {
         val customModel by translationPreferences.customModel.collectAsState()
         val costSaving by translationPreferences.costSavingMode.collectAsState()
         val usage by usageStore.usage.collectAsState()
+        val history by translationManager.history.collectAsState()
 
-        var cacheVersion by remember { mutableIntStateOf(0) }
-        val cacheStats = remember(cacheVersion) { translationCache.cacheStats() }
+        val cacheStats = remember(history) { translationCache.stats() }
         var showConfigSheet by rememberSaveable { mutableStateOf(false) }
         var showResetUsageDialog by remember { mutableStateOf(false) }
 
@@ -630,44 +625,16 @@ data object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.kuro_ai_target_lang),
                     visible = enabled,
                 ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.displayMode,
-                    entries = KuroTranslationDisplayMode.entries.associateWith { stringResource(it.titleRes()) },
-                    title = stringResource(MR.strings.kuro_ai_display_mode),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.showFloatingButton,
+                    title = stringResource(MR.strings.kuro_ai_show_floating_button),
+                    subtitle = stringResource(MR.strings.kuro_ai_show_floating_button_summary),
                     visible = enabled,
                 ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.bubbleFont,
-                    entries = KuroBubbleFont.entries.associateWith { stringResource(it.titleRes()) },
-                    title = stringResource(MR.strings.kuro_ai_bubble_font),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.SliderPreference(
-                    preference = translationPreferences.fontScalePercent,
-                    valueRange = 70..150,
-                    steps = 7,
-                    title = stringResource(MR.strings.kuro_ai_font_size),
-                    valueText = { "$it%" },
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.textColor,
-                    entries = KuroBubbleTextColor.entries.associateWith { stringResource(it.titleRes()) },
-                    title = stringResource(MR.strings.kuro_ai_text_color),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.bubbleBgColor,
-                    entries = KuroBubbleBgColor.entries.associateWith { stringResource(it.titleRes()) },
-                    title = stringResource(MR.strings.kuro_ai_bubble_bg),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.SliderPreference(
-                    preference = translationPreferences.bubbleOpacityPercent,
-                    valueRange = 50..100,
-                    steps = 9,
-                    title = stringResource(MR.strings.kuro_ai_bubble_opacity),
-                    valueText = { "$it%" },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.showVocabBreakdown,
+                    title = stringResource(MR.strings.kuro_ai_show_vocab),
+                    subtitle = stringResource(MR.strings.kuro_ai_show_vocab_summary),
                     visible = enabled,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
@@ -696,13 +663,9 @@ data object SettingsReaderScreen : SearchableSettings {
                     ),
                     visible = enabled,
                     onClick = {
-                        translationManager.clearCache()
-                        cacheVersion++
+                        translationManager.clearHistory()
                         context.toast(MR.strings.kuro_ai_cache_cleared)
                     },
-                ),
-                Preference.PreferenceItem.InfoPreference(
-                    title = stringResource(MR.strings.kuro_ai_inpainting_note),
                 ),
             ),
         )

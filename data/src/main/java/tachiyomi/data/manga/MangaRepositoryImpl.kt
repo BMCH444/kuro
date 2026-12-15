@@ -65,6 +65,12 @@ class MangaRepositoryImpl(
             .awaitAsList()
     }
 
+    override suspend fun getAllManga(): List<Manga> {
+        return database.mangaQueries
+            .getAllManga(MangaMapper::mapManga)
+            .awaitAsList()
+    }
+
     override suspend fun getReadMangaNotInLibrary(): List<Manga> {
         return database.mangaQueries
             .getReadMangaNotInLibrary(MangaMapper::mapManga)

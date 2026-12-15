@@ -72,10 +72,6 @@ class WebtoonPageHolder(
      * Job for loading the page.
      */
     private var loadJob: Job? = null
-    private var reloadJob: Job? = null
-
-    val boundPage: ReaderPage?
-        get() = page
 
     init {
         refreshLayoutParams()
@@ -92,8 +88,6 @@ class WebtoonPageHolder(
         this.page = page
         frame.pageColorFilter = viewer.pageColorFilter
         loadJob?.cancel()
-        reloadJob?.cancel()
-        reloadJob = null
         loadJob = scope.launch { loadPageAndProcessStatus() }
         refreshLayoutParams()
     }
@@ -115,8 +109,6 @@ class WebtoonPageHolder(
     override fun recycle() {
         loadJob?.cancel()
         loadJob = null
-        reloadJob?.cancel()
-        reloadJob = null
 
         removeErrorLayout()
         frame.recycle()
@@ -182,40 +174,20 @@ class WebtoonPageHolder(
         removeErrorLayout()
     }
 
-    fun reloadTranslationImage() {
-        val current = page ?: return
-        if (current.status != Page.State.Ready) return
-        reloadJob?.cancel()
-        reloadJob = scope.launch {
-            setImage()
-        }
-    }
-
     /**
      * Called when the page is ready.
      */
     private suspend fun setImage() {
         progressIndicator.setProgress(0)
 
-        val currentPage = page ?: return
-        val streamFn = currentPage.stream ?: return
+        val streamFn = page?.stream ?: return
 
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting and merging decode the image, which is CPU work
             val (source, isAnimated) = withContext(Dispatchers.Default) {
-                val rawAnimated = ImageUtil.isAnimatedAndSupported(buffer)
-                val effectiveBuffer = if (rawAnimated) {
-                    buffer
-                } else {
-                    viewer.graph.kuroTranslationManager.resolvePageBuffer(
-                        chapterId = currentPage.chapter.chapter.id,
-                        pageIndex = currentPage.index,
-                        originalBuffer = buffer,
-                    )
-                }
-                val source = viewer.simpleLongStrip.page.processStripImage(effectiveBuffer)
-                val isAnimated = rawAnimated || ImageUtil.isAnimatedAndSupported(source)
+                val source = viewer.simpleLongStrip.page.processStripImage(buffer)
+                val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)
             }
             withContext(Dispatchers.Main) {

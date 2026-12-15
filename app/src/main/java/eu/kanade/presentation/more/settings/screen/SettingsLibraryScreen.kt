@@ -61,6 +61,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             getGlobalUpdateGroup(allCategories, libraryPreferences),
             getBehaviorGroup(libraryPreferences),
             getKuroStatsGroup(),
+            getKuroRecommendationsGroup(),
         )
     }
 
@@ -350,6 +351,77 @@ data object SettingsLibraryScreen : SearchableSettings {
                     subtitle = stringResource(MR.strings.kuro_stats_reset_sessions_summary),
                     visible = statsEnabled,
                     onClick = { showResetDialog = true },
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroRecommendationsGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val recPrefs = remember { context.appGraph.kuroRecommendationPreferences }
+        val feedbackStore = remember { context.appGraph.kuroRecommendationFeedbackStore }
+        val recEnabled by recPrefs.recommendationsEnabled.collectAsState()
+        var showResetRecDialog by rememberSaveable { mutableStateOf(false) }
+
+        if (showResetRecDialog) {
+            AlertDialog(
+                onDismissRequest = { showResetRecDialog = false },
+                title = { Text(stringResource(MR.strings.kuro_rec_pref_reset)) },
+                text = { Text(stringResource(MR.strings.kuro_rec_pref_reset_confirm)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showResetRecDialog = false
+                            feedbackStore.resetAll()
+                            context.toast(context.stringResource(MR.strings.kuro_rec_pref_reset_done))
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetRecDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_rec_pref_group),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = recPrefs.recommendationsEnabled,
+                    title = stringResource(MR.strings.kuro_rec_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_rec_pref_enable_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = recPrefs.showOnHome,
+                    title = stringResource(MR.strings.kuro_rec_pref_home),
+                    subtitle = stringResource(MR.strings.kuro_rec_pref_home_summary),
+                    visible = recEnabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = recPrefs.showSimilarOnDetails,
+                    title = stringResource(MR.strings.kuro_rec_pref_similar),
+                    subtitle = stringResource(MR.strings.kuro_rec_pref_similar_summary),
+                    visible = recEnabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = recPrefs.excludeAlreadyRead,
+                    title = stringResource(MR.strings.kuro_rec_pref_exclude_read),
+                    subtitle = stringResource(MR.strings.kuro_rec_pref_exclude_read_summary),
+                    visible = recEnabled,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_rec_pref_reset),
+                    subtitle = stringResource(MR.strings.kuro_rec_pref_reset_summary),
+                    visible = recEnabled,
+                    onClick = { showResetRecDialog = true },
+                ),
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(MR.strings.kuro_rec_privacy_badge),
                 ),
             ),
         )

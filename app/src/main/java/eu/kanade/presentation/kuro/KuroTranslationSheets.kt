@@ -1,25 +1,18 @@
 package eu.kanade.presentation.kuro
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,11 +22,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -41,32 +32,23 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import eu.kanade.domain.kuro.KuroBubbleBgColor
-import eu.kanade.domain.kuro.KuroBubbleFont
-import eu.kanade.domain.kuro.KuroBubbleTextColor
-import eu.kanade.domain.kuro.KuroChapterTranslationProgress
-import eu.kanade.domain.kuro.KuroPageTranslation
+import eu.kanade.domain.kuro.KuroSnippetTranslation
 import eu.kanade.domain.kuro.KuroSourceLanguage
 import eu.kanade.domain.kuro.KuroTargetLanguage
 import eu.kanade.domain.kuro.KuroTranslationCostEstimator
-import eu.kanade.domain.kuro.KuroTranslationDisplayMode
 import eu.kanade.domain.kuro.KuroTranslationProvider
 import eu.kanade.domain.kuro.KuroTranslationUsage
 import eu.kanade.presentation.components.AdaptiveSheet
@@ -74,129 +56,39 @@ import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.launch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
-import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Error
-import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
-import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
-import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import kotlin.math.roundToInt
 
 @Composable
-fun KuroTranslationProgressPill(
-    progress: KuroChapterTranslationProgress?,
-    isCurrentPageTranslating: Boolean,
-    currentPageNumber: Int,
-    onClick: () -> Unit,
-    onCancelChapter: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val active = (progress?.isRunning == true) || isCurrentPageTranslating
-    if (!active) return
-
-    Surface(
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp,
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            val label = if (progress != null && progress.isRunning) {
-                stringResource(
-                    MR.strings.kuro_ai_chapter_progress_short,
-                    progress.completed,
-                    progress.total,
-                )
-            } else {
-                stringResource(MR.strings.kuro_ai_translating_page, currentPageNumber.coerceAtLeast(1))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (progress != null && progress.isRunning) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Close,
-                    contentDescription = stringResource(MR.strings.kuro_ai_cancel_translation),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onCancelChapter),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun KuroTranslationSheet(
-    currentPageNumber: Int,
-    totalPages: Int,
+fun KuroTranslationQuickSheet(
     provider: KuroTranslationProvider,
     apiKey: String,
     sourceLanguage: KuroSourceLanguage,
     targetLanguage: KuroTargetLanguage,
-    displayMode: KuroTranslationDisplayMode,
-    bubbleFont: KuroBubbleFont,
-    fontScalePercent: Int,
-    textColor: KuroBubbleTextColor,
-    bubbleBgColor: KuroBubbleBgColor,
-    bubbleOpacityPercent: Int,
+    showFloatingButton: Boolean,
+    showVocabBreakdown: Boolean,
     costSavingMode: Boolean,
     usage: KuroTranslationUsage,
-    cacheStats: Pair<Int, Long>,
-    currentTranslation: KuroPageTranslation?,
-    isCurrentPageTranslating: Boolean,
-    chapterProgress: KuroChapterTranslationProgress?,
-    lastError: String?,
-    onTranslatePage: (forceRetranslate: Boolean) -> Unit,
-    onTranslateChapter: () -> Unit,
-    onCancelChapter: () -> Unit,
-    onChangeDisplayMode: (KuroTranslationDisplayMode) -> Unit,
+    history: List<KuroSnippetTranslation>,
+    historyStats: Pair<Int, Long>,
+    onStartSnip: () -> Unit,
     onChangeSourceLanguage: (KuroSourceLanguage) -> Unit,
     onChangeTargetLanguage: (KuroTargetLanguage) -> Unit,
-    onChangeFont: (KuroBubbleFont) -> Unit,
-    onChangeFontScale: (Int) -> Unit,
-    onChangeTextColor: (KuroBubbleTextColor) -> Unit,
-    onChangeBubbleBgColor: (KuroBubbleBgColor) -> Unit,
-    onChangeBubbleOpacity: (Int) -> Unit,
+    onToggleFloatingButton: (Boolean) -> Unit,
+    onToggleVocabBreakdown: (Boolean) -> Unit,
     onToggleCostSaving: (Boolean) -> Unit,
     onCopyText: (String) -> Unit,
     onOpenConfig: () -> Unit,
-    onClearCache: () -> Unit,
-    onDismissError: () -> Unit,
+    onClearHistory: () -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     val isMissingKey = provider.requiresApiKey && apiKey.isBlank()
-    val hasPageTranslation = currentTranslation != null
-    var showBubbles by remember { mutableStateOf(false) }
-    var showStyleControls by remember { mutableStateOf(false) }
-
-    var localFontScale by remember(fontScalePercent) { mutableIntStateOf(fontScalePercent) }
-    var localOpacity by remember(bubbleOpacityPercent) { mutableIntStateOf(bubbleOpacityPercent) }
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         Column(
@@ -207,15 +99,6 @@ fun KuroTranslationSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -280,160 +163,23 @@ fun KuroTranslationSheet(
                         }
                     }
                 }
-            }
-
-            if (!lastError.isNullOrBlank()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Error,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = lastError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = onDismissError,
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Close,
-                                contentDescription = stringResource(MR.strings.action_close),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            } else {
                 Button(
-                    onClick = { onTranslatePage(false) },
-                    enabled = !isCurrentPageTranslating && currentPageNumber > 0,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    if (isCurrentPageTranslating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = if (isCurrentPageTranslating) {
-                            stringResource(MR.strings.kuro_ai_translating_page, currentPageNumber)
-                        } else {
-                            stringResource(MR.strings.kuro_ai_translate_page, currentPageNumber.coerceAtLeast(1))
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (hasPageTranslation) {
-                    OutlinedButton(
-                        onClick = { onTranslatePage(true) },
-                        enabled = !isCurrentPageTranslating,
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Refresh,
-                            contentDescription = stringResource(
-                                MR.strings.kuro_ai_retranslate_page,
-                                currentPageNumber.coerceAtLeast(1),
-                            ),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-
-            if (chapterProgress != null && chapterProgress.isRunning) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    MR.strings.kuro_ai_chapter_progress,
-                                    chapterProgress.completed,
-                                    chapterProgress.total,
-                                    chapterProgress.currentPageNumber,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = onCancelChapter) {
-                                Text(stringResource(MR.strings.kuro_ai_cancel_translation))
-                            }
-                        }
-                        val fraction = if (chapterProgress.total > 0) {
-                            chapterProgress.completed.toFloat() / chapterProgress.total.toFloat()
-                        } else {
-                            0f
-                        }
-                        LinearProgressIndicator(
-                            progress = { fraction.coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            } else if (totalPages > 0) {
-                OutlinedButton(
-                    onClick = onTranslateChapter,
+                    onClick = {
+                        onDismissRequest()
+                        onStartSnip()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(stringResource(MR.strings.kuro_ai_translate_chapter, totalPages))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_kuro_translate),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(MR.strings.kuro_ai_snip_action))
                 }
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(MR.strings.kuro_ai_display_mode),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KuroTranslationDisplayMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = displayMode == mode,
-                            onClick = { onChangeDisplayMode(mode) },
-                            label = { Text(stringResource(mode.titleRes())) },
-                        )
-                    }
-                }
-            }
-
-            HorizontalDivider()
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -468,243 +214,94 @@ fun KuroTranslationSheet(
                 }
             }
 
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(14.dp),
-            ) {
+            HorizontalDivider()
+
+            SheetSwitchRow(
+                title = stringResource(MR.strings.kuro_ai_show_floating_button),
+                subtitle = stringResource(MR.strings.kuro_ai_show_floating_button_summary),
+                checked = showFloatingButton,
+                onCheckedChange = onToggleFloatingButton,
+            )
+
+            SheetSwitchRow(
+                title = stringResource(MR.strings.kuro_ai_show_vocab),
+                subtitle = stringResource(MR.strings.kuro_ai_show_vocab_summary),
+                checked = showVocabBreakdown,
+                onCheckedChange = onToggleVocabBreakdown,
+            )
+
+            SheetSwitchRow(
+                title = stringResource(MR.strings.kuro_ai_cost_saving),
+                subtitle = stringResource(MR.strings.kuro_ai_cost_saving_summary),
+                checked = costSavingMode,
+                onCheckedChange = onToggleCostSaving,
+            )
+
+            if (history.isNotEmpty()) {
+                HorizontalDivider()
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onToggleCostSaving(!costSavingMode) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(MR.strings.kuro_ai_cost_saving),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = stringResource(MR.strings.kuro_ai_cost_saving_summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = costSavingMode,
-                        onCheckedChange = onToggleCostSaving,
+                    Text(
+                        text = stringResource(MR.strings.kuro_ai_history_title, history.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                }
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showStyleControls = !showStyleControls }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${stringResource(MR.strings.kuro_ai_bubble_font)} • $localFontScale%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
+                    TextButton(onClick = onClearHistory) {
                         Icon(
-                            imageVector = if (showStyleControls) {
-                                MaterialSymbols.Rounded.KeyboardArrowUp
-                            } else {
-                                MaterialSymbols.Rounded.KeyboardArrowDown
-                            },
+                            imageVector = MaterialSymbols.Rounded.Delete,
                             contentDescription = null,
+                            modifier = Modifier.size(16.dp),
                         )
-                    }
-
-                    AnimatedVisibility(visible = showStyleControls) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = "${stringResource(MR.strings.kuro_ai_font_size)}: $localFontScale%",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Slider(
-                                value = localFontScale.toFloat(),
-                                onValueChange = { localFontScale = it.roundToInt() },
-                                onValueChangeFinished = { onChangeFontScale(localFontScale) },
-                                valueRange = 70f..150f,
-                            )
-
-                            Text(
-                                text = "${stringResource(MR.strings.kuro_ai_bubble_opacity)}: $localOpacity%",
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Slider(
-                                value = localOpacity.toFloat(),
-                                onValueChange = { localOpacity = it.roundToInt() },
-                                onValueChangeFinished = { onChangeBubbleOpacity(localOpacity) },
-                                valueRange = 50f..100f,
-                            )
-
-                            Text(
-                                text = stringResource(MR.strings.kuro_ai_bubble_font),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                KuroBubbleFont.entries.forEach { font ->
-                                    FilterChip(
-                                        selected = bubbleFont == font,
-                                        onClick = { onChangeFont(font) },
-                                        label = { Text(stringResource(font.titleRes())) },
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = stringResource(MR.strings.kuro_ai_text_color),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                KuroBubbleTextColor.entries.forEach { colorOption ->
-                                    ColorSwatchDot(
-                                        color = Color(colorOption.argb),
-                                        selected = textColor == colorOption,
-                                        isAuto = false,
-                                        onClick = { onChangeTextColor(colorOption) },
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = stringResource(MR.strings.kuro_ai_bubble_bg),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                KuroBubbleBgColor.entries.forEach { bgOption ->
-                                    val swatchColor = if (bgOption == KuroBubbleBgColor.AUTO_MATCH) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        Color(bgOption.argb)
-                                    }
-                                    ColorSwatchDot(
-                                        color = swatchColor,
-                                        selected = bubbleBgColor == bgOption,
-                                        isAuto = bgOption == KuroBubbleBgColor.AUTO_MATCH,
-                                        onClick = { onChangeBubbleBgColor(bgOption) },
-                                    )
-                                }
-                            }
-                        }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(MR.strings.kuro_ai_clear_cache))
                     }
                 }
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    val bubbleCount = currentTranslation?.bubbles?.size ?: 0
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showBubbles = !showBubbles }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(MR.strings.kuro_ai_bubbles_preview, bubbleCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Icon(
-                            imageVector = if (showBubbles) {
-                                MaterialSymbols.Rounded.KeyboardArrowUp
-                            } else {
-                                MaterialSymbols.Rounded.KeyboardArrowDown
-                            },
-                            contentDescription = null,
-                        )
-                    }
-
-                    AnimatedVisibility(visible = showBubbles) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    history.take(8).forEach { entry ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = RoundedCornerShape(12.dp),
                         ) {
-                            if (currentTranslation == null) {
-                                Text(
-                                    text = stringResource(MR.strings.kuro_ai_no_bubbles_yet),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else if (currentTranslation.bubbles.isEmpty()) {
-                                Text(
-                                    text = stringResource(MR.strings.kuro_ai_no_text_detected),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                currentTranslation.bubbles.forEach { bubble ->
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        shape = RoundedCornerShape(10.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                            ) {
-                                                if (bubble.originalText.isNotBlank()) {
-                                                    Text(
-                                                        text = bubble.originalText,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                                val dir = if (bubble.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                                                CompositionLocalProvider(LocalLayoutDirection provides dir) {
-                                                    Text(
-                                                        text = bubble.translatedText,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        fontWeight = FontWeight.Medium,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                    )
-                                                }
-                                            }
-                                            IconButton(
-                                                onClick = { onCopyText(bubble.translatedText) },
-                                                modifier = Modifier.size(32.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = MaterialSymbols.Rounded.ContentCopy,
-                                                    contentDescription = stringResource(
-                                                        MR.strings.action_copy_to_clipboard,
-                                                    ),
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    if (entry.originalText.isNotBlank()) {
+                                        Text(
+                                            text = entry.originalText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
+                                    val dir = if (entry.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                                    CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                                        Text(
+                                            text = entry.translatedText,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { onCopyText(entry.translatedText) },
+                                    modifier = Modifier.size(30.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.ContentCopy,
+                                        contentDescription = stringResource(MR.strings.action_copy_to_clipboard),
+                                        modifier = Modifier.size(16.dp),
+                                    )
                                 }
                             }
                         }
@@ -720,7 +317,7 @@ fun KuroTranslationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = stringResource(MR.strings.kuro_ai_usage_title),
@@ -738,47 +335,54 @@ fun KuroTranslationSheet(
                     )
                     Text(
                         text = stringResource(
-                            MR.strings.kuro_ai_usage_tokens,
-                            KuroTranslationFormatters.formatTokens(usage.totalInputTokens),
-                            KuroTranslationFormatters.formatTokens(usage.totalOutputTokens),
-                            usage.skippedBlankPages,
+                            MR.strings.kuro_ai_cache_summary,
+                            historyStats.first,
+                            KuroTranslationFormatters.formatBytes(historyStats.second),
                         ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(MR.strings.kuro_ai_inpainting_note),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                MR.strings.kuro_ai_cache_summary,
-                                cacheStats.first,
-                                KuroTranslationFormatters.formatBytes(cacheStats.second),
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (cacheStats.first > 0) {
-                            TextButton(onClick = onClearCache) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Delete,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(MR.strings.kuro_ai_clear_cache))
-                            }
-                        }
-                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SheetSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
         }
     }
 }
@@ -829,15 +433,6 @@ fun KuroTranslationConfigSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
-            )
-
             Text(
                 text = stringResource(MR.strings.kuro_ai_api_key_config),
                 style = MaterialTheme.typography.titleLarge,
@@ -1000,49 +595,6 @@ fun KuroTranslationConfigSheet(
                     Text(stringResource(MR.strings.action_save))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ColorSwatchDot(
-    color: Color,
-    selected: Boolean,
-    isAuto: Boolean,
-    onClick: () -> Unit,
-) {
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-    }
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(color)
-            .border(width = if (selected) 2.5.dp else 1.dp, color = borderColor, shape = CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (isAuto) {
-            Text(
-                text = "A",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        } else if (selected) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.Check,
-                contentDescription = null,
-                tint = if (color == Color.White || (color.red > 0.75f && color.green > 0.75f)) {
-                    Color.Black
-                } else {
-                    Color.White
-                },
-                modifier = Modifier.size(16.dp),
-            )
         }
     }
 }

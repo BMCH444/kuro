@@ -278,22 +278,6 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         }
     }
 
-    override fun refreshPages(chapterId: Long?, pageIndex: Int?) {
-        for (i in 0 until recycler.childCount) {
-            val child = recycler.getChildAt(i)
-            val holder = recycler.getChildViewHolder(child) as? WebtoonPageHolder ?: continue
-            val bound = holder.boundPage ?: continue
-            val matchesChapter = chapterId == null || bound.chapter.chapter.id == chapterId
-            val matchesPage = pageIndex == null || bound.index == pageIndex
-            if (matchesChapter && matchesPage) {
-                holder.reloadTranslationImage()
-            }
-        }
-        recycler.setItemViewCacheSize(0)
-        recycler.setItemViewCacheSize(RECYCLER_VIEW_CACHE_SIZE)
-        recycler.recycledViewPool.clear()
-    }
-
     /**
      * Notifies adapter of changes around the current page to trigger a relayout in the recycler.
      * Used when an image configuration is changed.

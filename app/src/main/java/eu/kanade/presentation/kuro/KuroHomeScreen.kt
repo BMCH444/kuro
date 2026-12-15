@@ -1,6 +1,7 @@
 package eu.kanade.presentation.kuro
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.kuro.KuroCoverSize
 import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomeSection
+import eu.kanade.domain.kuro.KuroRecommendedManga
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.manga.components.MangaCover
@@ -111,6 +113,9 @@ fun KuroHomeScreen(
     onClickViewDownloads: () -> Unit,
     onClickViewCategories: () -> Unit,
     onClickViewStats: () -> Unit = {},
+    onClickViewRecommendations: () -> Unit = {},
+    onToggleRecLike: (Long) -> Unit = {},
+    onToggleRecDislike: (Long) -> Unit = {},
     onClickBrowse: () -> Unit,
     onClickCustomize: () -> Unit,
 ) {
@@ -300,11 +305,13 @@ fun KuroHomeScreen(
                                             totalInLibrary = state.totalInLibrary,
                                             totalUnread = state.totalUnreadChapters,
                                             totalCompleted = state.totalCompleted,
+                                            showRecommendationsChip = state.recommendationsEnabled,
                                             onClickHistory = onClickViewHistory,
                                             onClickUpdates = onClickViewUpdates,
                                             onClickDownloads = onClickViewDownloads,
                                             onClickCategories = onClickViewCategories,
                                             onClickStats = onClickViewStats,
+                                            onClickRecommendations = onClickViewRecommendations,
                                         )
                                     }
                                 }
@@ -353,6 +360,43 @@ fun KuroHomeScreen(
                                                     onClickResume = {
                                                         onClickResume(item.history.mangaId, item.history.chapterId)
                                                     },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                KuroHomeSection.RECOMMENDED -> {
+                                    if (state.recommendationsEnabled) {
+                                        item(key = "section_recommended_header") {
+                                            KuroSectionHeader(
+                                                title = stringResource(MR.strings.kuro_rec_section_home),
+                                                onClickAction = onClickViewRecommendations,
+                                            )
+                                        }
+                                        if (state.recommended.isNotEmpty()) {
+                                            item(key = "section_recommended_row") {
+                                                LazyRow(
+                                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                ) {
+                                                    items(
+                                                        items = state.recommended,
+                                                        key = { "rec_${it.manga.id}" },
+                                                    ) { item ->
+                                                        KuroHomeRecommendedCard(
+                                                            item = item,
+                                                            onClick = { onClickManga(item.manga.id) },
+                                                            onToggleLike = { onToggleRecLike(item.manga.id) },
+                                                            onToggleDislike = { onToggleRecDislike(item.manga.id) },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            item(key = "section_recommended_empty") {
+                                                KuroRecommendedEmptyCard(
+                                                    onClickDiscover = onClickViewRecommendations,
                                                 )
                                             }
                                         }
@@ -749,11 +793,13 @@ private fun KuroStatsAndShortcutsWidget(
     totalInLibrary: Int,
     totalUnread: Long,
     totalCompleted: Int,
+    showRecommendationsChip: Boolean,
     onClickHistory: () -> Unit,
     onClickUpdates: () -> Unit,
     onClickDownloads: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
+    onClickRecommendations: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -817,6 +863,153 @@ private fun KuroStatsAndShortcutsWidget(
                     icon = MaterialSymbols.Rounded.QueryStats,
                     onClick = onClickStats,
                 )
+            }
+            if (showRecommendationsChip) {
+                item(key = "quick_recommendations") {
+                    KuroQuickJumpPainterChip(
+                        label = stringResource(MR.strings.kuro_rec_title),
+                        iconRes = R.drawable.ic_kuro_sparkles,
+                        onClick = onClickRecommendations,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KuroQuickJumpPainterChip(
+    label: String,
+    iconRes: Int,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = CircleShape,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun KuroHomeRecommendedCard(
+    item: KuroRecommendedManga,
+    onClick: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
+) {
+    ElevatedCard(
+        modifier = Modifier
+            .width(148.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                MangaCover.Book(
+                    data = item.manga.asMangaCover(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    onClick = onClick,
+                )
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.kuro_rec_match_percent, item.matchPercent),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            Text(
+                text = item.manga.title,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = recommendationReasonText(item.reason),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            KuroLikeDislikeRow(
+                isLiked = item.isLiked,
+                isDisliked = item.isDisliked,
+                onToggleLike = onToggleLike,
+                onToggleDislike = onToggleDislike,
+            )
+        }
+    }
+}
+
+@Composable
+private fun KuroRecommendedEmptyCard(
+    onClickDiscover: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_kuro_sparkles),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(MR.strings.kuro_rec_empty_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(
+                onClick = onClickDiscover,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(MR.strings.kuro_rec_discover_more))
             }
         }
     }

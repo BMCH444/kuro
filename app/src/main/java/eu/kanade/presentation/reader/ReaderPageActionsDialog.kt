@@ -45,8 +45,7 @@ fun ReaderPageActionsDialog(
     pageNumber: Int = 0,
     isPageBookmarked: Boolean = false,
     onTogglePageBookmark: (() -> Unit)? = null,
-    isPageTranslated: Boolean = false,
-    onTranslatePage: (() -> Unit)? = null,
+    onTranslateSelection: (() -> Unit)? = null,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
 
@@ -123,10 +122,10 @@ fun ReaderPageActionsDialog(
                 }
             }
 
-            if (onTranslatePage != null && pageNumber > 0) {
+            if (onTranslateSelection != null && pageNumber > 0) {
                 FilledTonalButton(
                     onClick = {
-                        onTranslatePage()
+                        onTranslateSelection()
                         onDismissRequest()
                     },
                     modifier = Modifier
@@ -140,16 +139,7 @@ fun ReaderPageActionsDialog(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(
-                            if (isPageTranslated) {
-                                MR.strings.kuro_ai_retranslate_page
-                            } else {
-                                MR.strings.kuro_ai_translate_page
-                            },
-                            pageNumber,
-                        ),
-                    )
+                    Text(text = stringResource(MR.strings.kuro_ai_snip_action))
                 }
             }
         }

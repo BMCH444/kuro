@@ -4,15 +4,18 @@ import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import java.security.MessageDigest
 
 @SingleIn(AppScope::class)
 class KuroTranslationCache private constructor(
-    private val cacheDirProvider: () -> File,
+    private val storeFileProvider: () -> File,
     private val json: Json,
-    private val maxEntries: Int = MAX_CACHE_ENTRIES,
+    private val maxEntries: Int = MAX_HISTORY_ENTRIES,
 ) {
 
     @Inject
@@ -20,138 +23,111 @@ class KuroTranslationCache private constructor(
         context: Context,
         json: Json,
     ) : this(
-        cacheDirProvider = { File(context.filesDir, CACHE_DIR_NAME) },
+        storeFileProvider = { File(context.filesDir, HISTORY_FILE_NAME) },
         json = json,
-        maxEntries = MAX_CACHE_ENTRIES,
+        maxEntries = MAX_HISTORY_ENTRIES,
     )
 
     constructor(
-        cacheDir: File,
+        historyFile: File,
         json: Json = Json { ignoreUnknownKeys = true },
-        maxEntries: Int = MAX_CACHE_ENTRIES,
+        maxEntries: Int = MAX_HISTORY_ENTRIES,
     ) : this(
-        cacheDirProvider = { cacheDir },
+        storeFileProvider = { historyFile },
         json = json,
         maxEntries = maxEntries,
     )
 
-    private val memoryCache = ConcurrentHashMap<String, KuroPageTranslation>()
     private val lock = Any()
+    private val _history = MutableStateFlow(loadFromDisk())
+    val history: StateFlow<List<KuroSnippetTranslation>> = _history.asStateFlow()
 
-    fun get(
-        chapterId: Long,
-        pageIndex: Int,
+    fun findByKey(
+        imageHash: String,
         sourceLang: String,
         targetLang: String,
-    ): KuroPageTranslation? {
-        val key = cacheKey(chapterId, pageIndex, sourceLang, targetLang)
-        memoryCache[key]?.let { return it }
-
-        val file = fileFor(key)
-        if (!file.exists()) return null
-
-        val parsed = runCatching {
-            json.decodeFromString<KuroPageTranslation>(file.readText(Charsets.UTF_8))
-        }.getOrNull() ?: return null
-
-        memoryCache[key] = parsed
-        return parsed
+    ): KuroSnippetTranslation? {
+        val lookupId = buildKey(imageHash, sourceLang, targetLang)
+        return _history.value.firstOrNull { it.id == lookupId }
     }
 
-    fun put(translation: KuroPageTranslation) {
-        val key = cacheKey(
-            chapterId = translation.chapterId,
-            pageIndex = translation.pageIndex,
-            sourceLang = translation.sourceLang,
-            targetLang = translation.targetLang,
-        )
-        memoryCache[key] = translation
+    fun save(
+        imageHash: String,
+        item: KuroSnippetTranslation,
+    ) {
+        val keyId = buildKey(imageHash, item.sourceLang, item.targetLang)
+        val keyedItem = item.copy(id = keyId)
         synchronized(lock) {
-            val dir = ensureDir()
-            val target = File(dir, "$key.json")
-            val temp = File(dir, "$key.json.tmp")
-            runCatching {
-                temp.writeText(json.encodeToString(translation), Charsets.UTF_8)
-                if (target.exists()) {
-                    target.delete()
-                }
-                if (!temp.renameTo(target)) {
-                    target.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
-                    temp.delete()
-                }
-                trimOverflowLocked(dir)
-            }.onFailure {
-                temp.delete()
-            }
+            val filtered = _history.value.filterNot { it.id == keyId }
+            val updated = (listOf(keyedItem) + filtered).take(maxEntries)
+            _history.value = updated
+            writeToDiskLocked(updated)
         }
     }
 
-    fun remove(
-        chapterId: Long,
-        pageIndex: Int,
+    fun removeByKey(
+        imageHash: String,
         sourceLang: String,
         targetLang: String,
     ) {
-        val key = cacheKey(chapterId, pageIndex, sourceLang, targetLang)
-        memoryCache.remove(key)
+        val keyId = buildKey(imageHash, sourceLang, targetLang)
         synchronized(lock) {
-            fileFor(key).delete()
+            val updated = _history.value.filterNot { it.id == keyId }
+            _history.value = updated
+            writeToDiskLocked(updated)
         }
     }
 
     fun clearAll() {
-        memoryCache.clear()
         synchronized(lock) {
-            val dir = cacheDirProvider()
-            if (dir.exists()) {
-                dir.listFiles()?.forEach { it.delete() }
+            _history.value = emptyList()
+            storeFileProvider().delete()
+        }
+    }
+
+    fun stats(): Pair<Int, Long> {
+        val file = storeFileProvider()
+        val bytes = if (file.exists()) file.length() else 0L
+        return _history.value.size to bytes
+    }
+
+    private fun loadFromDisk(): List<KuroSnippetTranslation> {
+        val file = storeFileProvider()
+        if (!file.exists()) return emptyList()
+        return runCatching {
+            json.decodeFromString<List<KuroSnippetTranslation>>(file.readText(Charsets.UTF_8))
+        }.getOrElse { emptyList() }
+    }
+
+    private fun writeToDiskLocked(list: List<KuroSnippetTranslation>) {
+        val target = storeFileProvider()
+        target.parentFile?.mkdirs()
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        runCatching {
+            temp.writeText(json.encodeToString(list), Charsets.UTF_8)
+            if (target.exists()) {
+                target.delete()
             }
+            if (!temp.renameTo(target)) {
+                target.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
+                temp.delete()
+            }
+        }.onFailure {
+            temp.delete()
         }
     }
 
-    fun cacheStats(): Pair<Int, Long> {
-        synchronized(lock) {
-            val dir = cacheDirProvider()
-            if (!dir.exists()) return 0 to 0L
-            val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty()
-            val totalBytes = files.sumOf { it.length() }
-            return files.size to totalBytes
-        }
-    }
-
-    private fun trimOverflowLocked(dir: File) {
-        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return
-        if (files.size <= maxEntries) return
-        val toRemove = files.sortedBy { it.lastModified() }.take(files.size - maxEntries)
-        for (old in toRemove) {
-            val key = old.name.removeSuffix(".json")
-            memoryCache.remove(key)
-            old.delete()
-        }
-    }
-
-    private fun fileFor(key: String): File = File(cacheDirProvider(), "$key.json")
-
-    private fun ensureDir(): File = cacheDirProvider().apply { mkdirs() }
-
-    private fun cacheKey(
-        chapterId: Long,
-        pageIndex: Int,
-        sourceLang: String,
-        targetLang: String,
-    ): String {
-        val cleanSource = sourceLang.replace(KEY_SANITIZER_REGEX, "_")
-        val cleanTarget = targetLanguageSafe(targetLang)
-        return "c${chapterId}_p${pageIndex}_${cleanSource}_$cleanTarget"
-    }
-
-    private fun targetLanguageSafe(targetLang: String): String {
-        return targetLang.replace(KEY_SANITIZER_REGEX, "_")
+    private fun buildKey(imageHash: String, sourceLang: String, targetLang: String): String {
+        return "${imageHash}_${sourceLang}_$targetLang"
     }
 
     companion object {
-        private const val CACHE_DIR_NAME = "kuro_translation_cache"
-        private const val MAX_CACHE_ENTRIES = 500
-        private val KEY_SANITIZER_REGEX = Regex("[^a-zA-Z0-9_-]")
+        private const val HISTORY_FILE_NAME = "kuro_snippet_history.json"
+        private const val MAX_HISTORY_ENTRIES = 100
+
+        fun sha256Hex(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            return digest.joinToString("") { b -> "%02x".format(b) }.take(24)
+        }
     }
 }

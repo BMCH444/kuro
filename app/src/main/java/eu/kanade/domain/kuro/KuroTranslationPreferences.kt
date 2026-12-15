@@ -18,6 +18,16 @@ class KuroTranslationPreferences(
         true,
     )
 
+    val showFloatingButton: Preference<Boolean> = preferenceStore.getBoolean(
+        "kuro_ai_show_floating_button",
+        true,
+    )
+
+    val showVocabBreakdown: Preference<Boolean> = preferenceStore.getBoolean(
+        "kuro_ai_show_vocab_breakdown",
+        true,
+    )
+
     val provider: Preference<KuroTranslationProvider> = preferenceStore.getEnum(
         "kuro_ai_translation_provider",
         KuroTranslationProvider.GEMINI,
@@ -48,48 +58,8 @@ class KuroTranslationPreferences(
         KuroTargetLanguage.ARABIC,
     )
 
-    val displayMode: Preference<KuroTranslationDisplayMode> = preferenceStore.getEnum(
-        "kuro_ai_translation_display_mode",
-        KuroTranslationDisplayMode.OVERLAY,
-    )
-
-    val bubbleFont: Preference<KuroBubbleFont> = preferenceStore.getEnum(
-        "kuro_ai_translation_bubble_font",
-        KuroBubbleFont.AUTO,
-    )
-
-    val fontScalePercent: Preference<Int> = preferenceStore.getInt(
-        "kuro_ai_translation_font_scale_pct",
-        100,
-    )
-
-    val textColor: Preference<KuroBubbleTextColor> = preferenceStore.getEnum(
-        "kuro_ai_translation_text_color",
-        KuroBubbleTextColor.BLACK,
-    )
-
-    val bubbleBgColor: Preference<KuroBubbleBgColor> = preferenceStore.getEnum(
-        "kuro_ai_translation_bg_color",
-        KuroBubbleBgColor.AUTO_MATCH,
-    )
-
-    val bubbleOpacityPercent: Preference<Int> = preferenceStore.getInt(
-        "kuro_ai_translation_bg_opacity_pct",
-        95,
-    )
-
     val costSavingMode: Preference<Boolean> = preferenceStore.getBoolean(
         "kuro_ai_translation_cost_saving_mode",
         true,
     )
-
-    fun currentRenderStyle(): KuroTranslationRenderStyle {
-        return KuroTranslationRenderStyle(
-            font = bubbleFont.get(),
-            fontScalePercent = fontScalePercent.get().coerceIn(70, 150),
-            textColor = textColor.get(),
-            bgColor = bubbleBgColor.get(),
-            bgOpacityPercent = bubbleOpacityPercent.get().coerceIn(50, 100),
-        )
-    }
 }
