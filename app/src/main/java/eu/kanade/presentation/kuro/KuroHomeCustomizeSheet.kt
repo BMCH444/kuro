@@ -83,7 +83,7 @@ fun KuroHomeCustomizeSheet(
                     KuroHomeDisplayMode.entries.forEach { mode ->
                         val icon = when (mode) {
                             KuroHomeDisplayMode.GRID -> MaterialSymbols.RoundedFilled.ViewModule
-                            KuroHomeDisplayMode.LIST -> MaterialSymbols.AutoMirrored.RoundedFilled.ViewList
+                            KuroHomeDisplayMode.LIST -> MaterialSymbols.AutoMirroredRoundedFilled.ViewList
                         }
                         FilterChip(
                             selected = displayMode == mode,

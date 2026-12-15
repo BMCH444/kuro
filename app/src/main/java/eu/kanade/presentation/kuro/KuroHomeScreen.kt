@@ -803,7 +803,7 @@ private fun KuroStatsAndShortcutsWidget(
             item(key = "quick_categories") {
                 KuroQuickJumpChip(
                     label = stringResource(MR.strings.categories),
-                    icon = MaterialSymbols.AutoMirrored.Rounded.Label,
+                    icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onClick = onClickCategories,
                 )
             }
@@ -896,7 +896,7 @@ private fun KuroSectionHeader(
             Text(stringResource(MR.strings.kuro_home_view_all))
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
-                imageVector = MaterialSymbols.AutoMirrored.Rounded.ArrowForward,
+                imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
             )
