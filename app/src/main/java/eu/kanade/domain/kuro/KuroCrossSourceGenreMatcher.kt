@@ -281,9 +281,18 @@ object KuroCrossSourceGenreMatcher {
                     }
                     for ((key, aliases) in includeMap) {
                         if (key in matchedInclude) continue
-                        val idx = values.indexOfFirst { v ->
+                        val keyNorm = normalizeToken(key)
+                        val exactIdx = values.indexOfFirst { v ->
                             val norm = normalizeToken(v?.toString().orEmpty())
-                            norm.isNotEmpty() && norm in aliases
+                            norm.isNotEmpty() && norm == keyNorm
+                        }
+                        val idx = if (exactIdx >= 0) {
+                            exactIdx
+                        } else {
+                            values.indexOfFirst { v ->
+                                val norm = normalizeToken(v?.toString().orEmpty())
+                                norm.isNotEmpty() && norm in aliases
+                            }
                         }
                         if (idx >= 0) {
                             item.state = idx

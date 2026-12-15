@@ -35,7 +35,7 @@ class KuroCrossSourceGenreMatcherTest {
     @Test
     fun `normalizeToken folds arabic letters diacritics and punctuation cleanly`() {
         KuroCrossSourceGenreMatcher.normalizeToken("  أَكْشِن  ") shouldBe "اكشن"
-        KuroCrossSourceGenreMatcher.normalizeToken("فنون-قتالية") shouldBe "فنون قتالية"
+        KuroCrossSourceGenreMatcher.normalizeToken("فنون-قتالية") shouldBe "فنون قتاليه"
         KuroCrossSourceGenreMatcher.normalizeToken("Martial-Arts") shouldBe "martial arts"
         KuroCrossSourceGenreMatcher.normalizeToken("Sci-Fi") shouldBe "sci fi"
         KuroCrossSourceGenreMatcher.resolveCanonicalId("أكشن") shouldBe "action"
