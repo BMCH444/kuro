@@ -289,6 +289,18 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         }
     }
 
+    override fun refreshPages(chapterId: Long?, pageIndex: Int?) {
+        pager.children
+            .filterIsInstance<PagerPageHolder>()
+            .forEach { holder ->
+                val matchesChapter = chapterId == null || holder.page.chapter.chapter.id == chapterId
+                val matchesPage = pageIndex == null || holder.page.index == pageIndex
+                if (matchesChapter && matchesPage) {
+                    holder.reloadTranslationImage()
+                }
+            }
+    }
+
     /**
      * Resets the adapter in order to recreate all the views. Used when a image configuration is
      * changed.

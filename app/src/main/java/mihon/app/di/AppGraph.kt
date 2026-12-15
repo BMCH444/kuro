@@ -12,6 +12,9 @@ import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsPreferences
+import eu.kanade.domain.kuro.KuroTranslationCache
+import eu.kanade.domain.kuro.KuroTranslationPreferences
+import eu.kanade.domain.kuro.KuroTranslationUsageStore
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
@@ -31,6 +34,8 @@ import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.translation.KuroMangaTranslator
+import eu.kanade.tachiyomi.data.translation.KuroTranslationManager
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallActivity
@@ -93,6 +98,11 @@ interface AppGraph : ViewModelGraph {
     val kuroReadingSessionStore: KuroReadingSessionStore
     val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences
     val kuroSmartDownloadManager: KuroSmartDownloadManager
+    val kuroTranslationPreferences: KuroTranslationPreferences
+    val kuroTranslationUsageStore: KuroTranslationUsageStore
+    val kuroTranslationCache: KuroTranslationCache
+    val kuroMangaTranslator: KuroMangaTranslator
+    val kuroTranslationManager: KuroTranslationManager
     val readerPreferences: ReaderPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences

@@ -68,6 +68,11 @@ interface Viewer {
      * Scrolls by [distance] pixels, at once, if [isScrollable].
      */
     fun scrollBy(distance: Float) {}
+
+    /**
+     * Reloads rendered page images when translation overlays or styles change.
+     */
+    fun refreshPages(chapterId: Long? = null, pageIndex: Int? = null) {}
 }
 
 /**

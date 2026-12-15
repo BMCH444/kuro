@@ -53,6 +53,7 @@ class PagerPageHolder(
      * Job for loading the page and processing changes to the page's status.
      */
     private var loadJob: Job? = null
+    private var reloadJob: Job? = null
 
     init {
         pageColorFilter = viewer.pageColorFilter
@@ -67,6 +68,16 @@ class PagerPageHolder(
         super.onDetachedFromWindow()
         loadJob?.cancel()
         loadJob = null
+        reloadJob?.cancel()
+        reloadJob = null
+    }
+
+    fun reloadTranslationImage() {
+        if (page.status != Page.State.Ready) return
+        reloadJob?.cancel()
+        reloadJob = scope.launch {
+            setImage()
+        }
     }
 
     private fun initProgressIndicator() {
@@ -146,10 +157,20 @@ class PagerPageHolder(
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting, merging and sampling the background decode the image, which is CPU work
             val (source, isAnimated, background) = withContext(Dispatchers.Default) {
-                val source = viewer.simplePaged.processPagedImage(item, buffer, viewer is L2RPagerViewer) {
+                val rawAnimated = ImageUtil.isAnimatedAndSupported(buffer)
+                val effectiveBuffer = if (rawAnimated) {
+                    buffer
+                } else {
+                    viewer.graph.kuroTranslationManager.resolvePageBuffer(
+                        chapterId = item.chapter.chapter.id,
+                        pageIndex = item.index,
+                        originalBuffer = buffer,
+                    )
+                }
+                val source = viewer.simplePaged.processPagedImage(item, effectiveBuffer, viewer is L2RPagerViewer) {
                     viewer.onPageSplit(item, it)
                 }
-                val isAnimated = ImageUtil.isAnimatedAndSupported(source)
+                val isAnimated = rawAnimated || ImageUtil.isAnimatedAndSupported(source)
                 val background = if (!isAnimated && viewer.general.automaticBackground) {
                     ImageUtil.chooseBackground(context, source.peek().inputStream())
                 } else {

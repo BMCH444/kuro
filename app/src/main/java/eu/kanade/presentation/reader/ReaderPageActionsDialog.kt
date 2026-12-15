@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -19,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.tachiyomi.R
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
@@ -42,6 +45,8 @@ fun ReaderPageActionsDialog(
     pageNumber: Int = 0,
     isPageBookmarked: Boolean = false,
     onTogglePageBookmark: (() -> Unit)? = null,
+    isPageTranslated: Boolean = false,
+    onTranslatePage: (() -> Unit)? = null,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
 
@@ -111,6 +116,36 @@ fun ReaderPageActionsDialog(
                                 MR.strings.kuro_reader_remove_page_bookmark
                             } else {
                                 MR.strings.kuro_reader_bookmark_page
+                            },
+                            pageNumber,
+                        ),
+                    )
+                }
+            }
+
+            if (onTranslatePage != null && pageNumber > 0) {
+                FilledTonalButton(
+                    onClick = {
+                        onTranslatePage()
+                        onDismissRequest()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_kuro_translate),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (isPageTranslated) {
+                                MR.strings.kuro_ai_retranslate_page
+                            } else {
+                                MR.strings.kuro_ai_translate_page
                             },
                             pageNumber,
                         ),

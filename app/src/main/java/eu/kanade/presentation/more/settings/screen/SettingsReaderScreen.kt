@@ -1,16 +1,37 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import eu.kanade.domain.kuro.KuroBubbleBgColor
+import eu.kanade.domain.kuro.KuroBubbleFont
+import eu.kanade.domain.kuro.KuroBubbleTextColor
+import eu.kanade.domain.kuro.KuroTranslationCostEstimator
+import eu.kanade.domain.kuro.KuroTranslationDisplayMode
+import eu.kanade.domain.kuro.KuroTranslationPreferences
+import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
+import eu.kanade.presentation.kuro.KuroTranslationFormatters
+import eu.kanade.presentation.kuro.providerEntriesMap
+import eu.kanade.presentation.kuro.sourceLangEntriesMap
+import eu.kanade.presentation.kuro.targetLangEntriesMap
+import eu.kanade.presentation.kuro.titleRes
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
@@ -30,6 +51,7 @@ data object SettingsReaderScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val readerPref = remember { context.appGraph.readerPreferences }
+        val kuroTranslationPref = remember { context.appGraph.kuroTranslationPreferences }
 
         return listOf(
             Preference.PreferenceItem.ListPreference(
@@ -75,6 +97,7 @@ data object SettingsReaderScreen : SearchableSettings {
             getNavigationGroup(readerPreferences = readerPref),
             getActionsGroup(readerPreferences = readerPref),
             getKuroReaderGroup(readerPreferences = readerPref),
+            getKuroAiTranslationGroup(translationPreferences = kuroTranslationPref),
         )
     }
 
@@ -485,6 +508,201 @@ data object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.kuroSkipBlankPages,
                     title = stringResource(MR.strings.kuro_reader_skip_blank_pages),
                     subtitle = stringResource(MR.strings.kuro_reader_skip_blank_pages_summary),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroAiTranslationGroup(
+        translationPreferences: KuroTranslationPreferences,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val translationManager = remember { context.appGraph.kuroTranslationManager }
+        val translationCache = remember { context.appGraph.kuroTranslationCache }
+        val usageStore = remember { context.appGraph.kuroTranslationUsageStore }
+        val translator = remember { context.appGraph.kuroMangaTranslator }
+
+        val enabled by translationPreferences.translationEnabled.collectAsState()
+        val provider by translationPreferences.provider.collectAsState()
+        val apiKey by translationPreferences.apiKey.collectAsState()
+        val baseUrl by translationPreferences.customBaseUrl.collectAsState()
+        val customModel by translationPreferences.customModel.collectAsState()
+        val costSaving by translationPreferences.costSavingMode.collectAsState()
+        val usage by usageStore.usage.collectAsState()
+
+        var cacheVersion by remember { mutableIntStateOf(0) }
+        val cacheStats = remember(cacheVersion) { translationCache.cacheStats() }
+        var showConfigSheet by rememberSaveable { mutableStateOf(false) }
+        var showResetUsageDialog by remember { mutableStateOf(false) }
+
+        if (showResetUsageDialog) {
+            AlertDialog(
+                onDismissRequest = { showResetUsageDialog = false },
+                title = { Text(stringResource(MR.strings.kuro_ai_usage_reset)) },
+                text = {
+                    Text(
+                        stringResource(
+                            MR.strings.kuro_ai_usage_tokens,
+                            KuroTranslationFormatters.formatTokens(usage.totalInputTokens),
+                            KuroTranslationFormatters.formatTokens(usage.totalOutputTokens),
+                            usage.skippedBlankPages,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            usageStore.reset()
+                            showResetUsageDialog = false
+                            context.toast(MR.strings.kuro_ai_usage_reset_done)
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_reset))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showResetUsageDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        if (showConfigSheet) {
+            KuroTranslationConfigSheet(
+                initialProvider = provider,
+                initialApiKey = apiKey,
+                initialBaseUrl = baseUrl,
+                initialModel = customModel,
+                costSavingMode = costSaving,
+                onTestConnection = { prov, key, base ->
+                    translator.testConnection(prov, key, base)
+                },
+                onSave = { prov, key, base, model ->
+                    translationPreferences.provider.set(prov)
+                    translationPreferences.apiKey.set(key)
+                    if (base.isNotBlank()) {
+                        translationPreferences.customBaseUrl.set(base)
+                    }
+                    translationPreferences.customModel.set(model)
+                },
+                onDismissRequest = { showConfigSheet = false },
+            )
+        }
+
+        val maskedKey = KuroTranslationCostEstimator.maskApiKey(apiKey)
+        val keyStatusText = when {
+            maskedKey.isNotEmpty() -> "${stringResource(provider.titleRes())} • $maskedKey"
+            !provider.requiresApiKey -> stringResource(MR.strings.kuro_ai_api_key_optional_set)
+            else -> stringResource(MR.strings.kuro_ai_api_key_not_set)
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_ai_pref_group),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.translationEnabled,
+                    title = stringResource(MR.strings.kuro_ai_enable),
+                    subtitle = stringResource(MR.strings.kuro_ai_enable_summary),
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_ai_api_key_config),
+                    subtitle = keyStatusText,
+                    visible = enabled,
+                    onClick = { showConfigSheet = true },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.provider,
+                    entries = providerEntriesMap(),
+                    title = stringResource(MR.strings.kuro_ai_provider),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.sourceLanguage,
+                    entries = sourceLangEntriesMap(),
+                    title = stringResource(MR.strings.kuro_ai_source_lang),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.targetLanguage,
+                    entries = targetLangEntriesMap(),
+                    title = stringResource(MR.strings.kuro_ai_target_lang),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.displayMode,
+                    entries = KuroTranslationDisplayMode.entries.associateWith { stringResource(it.titleRes()) },
+                    title = stringResource(MR.strings.kuro_ai_display_mode),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.bubbleFont,
+                    entries = KuroBubbleFont.entries.associateWith { stringResource(it.titleRes()) },
+                    title = stringResource(MR.strings.kuro_ai_bubble_font),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    preference = translationPreferences.fontScalePercent,
+                    valueRange = 70..150,
+                    steps = 7,
+                    title = stringResource(MR.strings.kuro_ai_font_size),
+                    valueText = { "$it%" },
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.textColor,
+                    entries = KuroBubbleTextColor.entries.associateWith { stringResource(it.titleRes()) },
+                    title = stringResource(MR.strings.kuro_ai_text_color),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = translationPreferences.bubbleBgColor,
+                    entries = KuroBubbleBgColor.entries.associateWith { stringResource(it.titleRes()) },
+                    title = stringResource(MR.strings.kuro_ai_bubble_bg),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.SliderPreference(
+                    preference = translationPreferences.bubbleOpacityPercent,
+                    valueRange = 50..100,
+                    steps = 9,
+                    title = stringResource(MR.strings.kuro_ai_bubble_opacity),
+                    valueText = { "$it%" },
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = translationPreferences.costSavingMode,
+                    title = stringResource(MR.strings.kuro_ai_cost_saving),
+                    subtitle = stringResource(MR.strings.kuro_ai_cost_saving_summary),
+                    visible = enabled,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_ai_usage_title),
+                    subtitle = stringResource(
+                        MR.strings.kuro_ai_usage_summary,
+                        usage.totalRequests,
+                        usage.cacheHits,
+                        KuroTranslationFormatters.formatUsd(usage.estimatedCostUsd),
+                    ),
+                    visible = enabled,
+                    onClick = { showResetUsageDialog = true },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_ai_clear_cache),
+                    subtitle = stringResource(
+                        MR.strings.kuro_ai_cache_summary,
+                        cacheStats.first,
+                        KuroTranslationFormatters.formatBytes(cacheStats.second),
+                    ),
+                    visible = enabled,
+                    onClick = {
+                        translationManager.clearCache()
+                        cacheVersion++
+                        context.toast(MR.strings.kuro_ai_cache_cleared)
+                    },
+                ),
+                Preference.PreferenceItem.InfoPreference(
+                    title = stringResource(MR.strings.kuro_ai_inpainting_note),
                 ),
             ),
         )

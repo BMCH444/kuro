@@ -90,6 +90,10 @@ fun ReaderAppBars(
     currentPageBookmarked: Boolean = false,
     pageBookmarksCount: Int = 0,
     onClickPageBookmarks: () -> Unit = {},
+    showTranslation: Boolean = false,
+    isTranslationActive: Boolean = false,
+    isTranslating: Boolean = false,
+    onClickTranslation: () -> Unit = {},
 ) {
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
@@ -229,6 +233,10 @@ fun ReaderAppBars(
                     currentPageBookmarked = currentPageBookmarked,
                     pageBookmarksCount = pageBookmarksCount,
                     onClickPageBookmarks = onClickPageBookmarks,
+                    showTranslation = showTranslation,
+                    isTranslationActive = isTranslationActive,
+                    isTranslating = isTranslating,
+                    onClickTranslation = onClickTranslation,
                 )
             }
         }
