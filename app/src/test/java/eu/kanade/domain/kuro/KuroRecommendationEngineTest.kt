@@ -311,6 +311,8 @@ class KuroRecommendationEngineTest {
             store.resetAll()
             store.state.value shouldBe KuroRecommendationUserData()
             file.exists() shouldBe false
+            Thread.sleep(50)
+            file.exists() shouldBe false
         } finally {
             scope.cancel()
         }

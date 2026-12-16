@@ -53,6 +53,7 @@ class KuroRecommendationFeedbackStore private constructor(
     )
 
     private val lock = Any()
+    private var mutationGen = 0L
     private val _state = MutableStateFlow(loadFromDisk())
     val state: StateFlow<KuroRecommendationUserData> = _state.asStateFlow()
 
@@ -118,8 +119,9 @@ class KuroRecommendationFeedbackStore private constructor(
 
     fun resetAll() {
         synchronized(lock) {
-            val clean = KuroRecommendationUserData()
-            _state.value = clean
+            // Invalidate any queued async persistence coroutines before deleting the file.
+            mutationGen++
+            _state.value = KuroRecommendationUserData()
             fileProvider().delete()
         }
     }
@@ -131,12 +133,14 @@ class KuroRecommendationFeedbackStore private constructor(
     }
 
     private fun updateState(transform: (KuroRecommendationUserData) -> KuroRecommendationUserData) {
-        synchronized(lock) {
+        val targetGen = synchronized(lock) {
             _state.value = transform(_state.value)
+            ++mutationGen
         }
         scope.launch(Dispatchers.IO) {
             synchronized(lock) {
-                // Always persist the newest state so a slower earlier write can't overwrite it.
+                if (mutationGen != targetGen) return@synchronized
+                // Persist only if no newer mutation or resetAll() invalidated this snapshot.
                 writeToDiskLocked(_state.value)
             }
         }
