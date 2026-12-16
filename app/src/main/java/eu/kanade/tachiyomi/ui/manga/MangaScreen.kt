@@ -101,7 +101,7 @@ fun MangaScreen(
     val uiPreferences = remember { context.appGraph.uiPreferences }
     val dynamicCoverTheme by uiPreferences.kuroDynamicCoverTheme.collectAsState()
     val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
-    val upNextIds by upNextQueueStore.queueIds.collectAsState()
+    val upNextIds by upNextQueueStore.queueIds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     if (state is MangaViewModel.State.Loading) {
