@@ -134,4 +134,17 @@ class KuroSourcePriorityEngineTest {
         pinnedKey shouldBe (2 to 0)
         otherKey shouldBe (3 to 0)
     }
+
+    @Test
+    fun `switcher language keys never collide when sources report lang all`() {
+        val languages = KuroSourcePriorityEngine.extractSwitcherLanguages(
+            listOf("en", "all", "ar", " all ", "", "en"),
+        )
+
+        languages shouldContainExactly listOf("", "all", "ar", "en")
+
+        val itemKeys = languages.map { KuroSourcePriorityEngine.switcherLanguageItemKey(it) }
+        itemKeys.distinct().size shouldBe itemKeys.size
+        itemKeys.none { it == KuroSourcePriorityEngine.SWITCHER_ALL_LANGUAGES_KEY } shouldBe true
+    }
 }

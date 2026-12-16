@@ -6,6 +6,21 @@ package eu.kanade.domain.kuro
  */
 object KuroSourcePriorityEngine {
 
+    const val SWITCHER_ALL_LANGUAGES_KEY = "__kuro_switcher_filter_all__"
+
+    /**
+     * Builds a LazyRow item key for a source language filter chip that cannot collide with
+     * [SWITCHER_ALL_LANGUAGES_KEY] even when extensions report `lang = "all"`.
+     */
+    fun switcherLanguageItemKey(lang: String): String = "kuro_switcher_lang_item_$lang"
+
+    /**
+     * Extracts normalized, distinct, sorted language codes from installed sources.
+     */
+    fun extractSwitcherLanguages(sourceLangs: Iterable<String>): List<String> {
+        return sourceLangs.map { it.trim() }.distinct().sorted()
+    }
+
     /**
      * Resolves which source should be displayed on the Browse storefront:
      * 1. Saved primary Browse source (if still installed/enabled)

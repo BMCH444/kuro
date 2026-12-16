@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.presentation.browse.components.InLibraryBadge
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.DropdownMenu
@@ -826,10 +827,10 @@ private fun KuroPrioritySearchResultCard(
                             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = st.mangas,
-                                key = { item -> "res_${entry.sourceId}_${item.url}" },
-                            ) { rawManga ->
+                                key = { index, item -> "res_${entry.sourceId}_${item.url}_$index" },
+                            ) { _, rawManga ->
                                 val liveManga by observeManga(rawManga)
                                 KuroStorefrontMiniCard(
                                     manga = liveManga,
@@ -1372,10 +1373,10 @@ private fun KuroStorefrontLatestRail(
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(
+                    itemsIndexed(
                         items = items.take(15),
-                        key = { item -> "latest_rail_${item.url}" },
-                    ) { rawManga ->
+                        key = { index, item -> "latest_rail_${item.url}_$index" },
+                    ) { _, rawManga ->
                         val liveManga by observeManga(rawManga)
                         KuroStorefrontMiniCard(
                             manga = liveManga,
@@ -1543,33 +1544,41 @@ private fun KuroSourceSwitcherSheet(
                 )
 
                 val languages = remember(state.availableSources) {
-                    state.availableSources.map { it.lang }.distinct().sorted()
+                    KuroSourcePriorityEngine.extractSwitcherLanguages(
+                        state.availableSources.map { it.lang },
+                    )
                 }
+                val activeLang = selectedLang?.takeIf { it in languages }
                 if (languages.size > 1) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item(key = "lang_all") {
+                        item(key = KuroSourcePriorityEngine.SWITCHER_ALL_LANGUAGES_KEY) {
                             FilterChip(
-                                selected = selectedLang == null,
+                                selected = activeLang == null,
                                 onClick = { selectedLang = null },
                                 label = { Text(stringResource(MR.strings.kuro_browse_all_languages)) },
                             )
                         }
-                        items(languages, key = { "lang_$it" }) { lang ->
+                        items(
+                            items = languages,
+                            key = { lang -> KuroSourcePriorityEngine.switcherLanguageItemKey(lang) },
+                        ) { lang ->
                             FilterChip(
-                                selected = selectedLang == lang,
-                                onClick = { selectedLang = if (selectedLang == lang) null else lang },
+                                selected = activeLang == lang,
+                                onClick = { selectedLang = if (activeLang == lang) null else lang },
                                 label = { Text(LocaleHelper.getSourceDisplayName(lang, context)) },
                             )
                         }
                     }
                 }
 
-                val filteredSources = remember(state.availableSources, siteFilter, selectedLang) {
+                val filteredSources = remember(state.availableSources, siteFilter, activeLang) {
                     val needle = siteFilter.trim().lowercase()
-                    state.availableSources.filter { src ->
-                        (selectedLang == null || src.lang == selectedLang) &&
-                            (needle.isEmpty() || src.name.lowercase().contains(needle))
-                    }
+                    state.availableSources
+                        .distinctBy { it.id }
+                        .filter { src ->
+                            (activeLang == null || src.lang.trim() == activeLang) &&
+                                (needle.isEmpty() || src.name.lowercase().contains(needle))
+                        }
                 }
 
                 LazyColumn(
@@ -1707,6 +1716,9 @@ private fun KuroSourceSwitcherSheet(
                     }
                 }
 
+                val orderedSources = remember(state.priorityOrderedSources) {
+                    state.priorityOrderedSources.distinctBy { it.id }
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1714,7 +1726,7 @@ private fun KuroSourceSwitcherSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     itemsIndexed(
-                        items = state.priorityOrderedSources,
+                        items = orderedSources,
                         key = { _, src -> "prio_${src.id}" },
                     ) { index, source ->
                         val isPrimary = index == 0
@@ -1814,7 +1826,7 @@ private fun KuroSourceSwitcherSheet(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(CircleShape)
-                                        .clickable(enabled = index < state.priorityOrderedSources.lastIndex) {
+                                        .clickable(enabled = index < orderedSources.lastIndex) {
                                             onMovePriority(source.id, +1)
                                         },
                                     contentAlignment = Alignment.Center,
@@ -1822,7 +1834,7 @@ private fun KuroSourceSwitcherSheet(
                                     Icon(
                                         imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
-                                        tint = if (index < state.priorityOrderedSources.lastIndex) {
+                                        tint = if (index < orderedSources.lastIndex) {
                                             MaterialTheme.colorScheme.onSurface
                                         } else {
                                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
