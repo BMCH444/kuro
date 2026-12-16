@@ -3,11 +3,15 @@ package eu.kanade.domain.kuro
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.PreferenceStore
 
 @Serializable
@@ -19,12 +23,23 @@ data class KuroPageBookmark(
     val createdAt: Long,
 )
 
-@Inject
 @SingleIn(AppScope::class)
-class KuroPageBookmarkStore(
+class KuroPageBookmarkStore private constructor(
     preferenceStore: PreferenceStore,
     private val json: Json,
+    scope: CoroutineScope?,
 ) {
+    @Inject
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+        @AppCoroutineScope scope: CoroutineScope,
+    ) : this(preferenceStore, json, scope as CoroutineScope?)
+
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+    ) : this(preferenceStore, json, null)
 
     private val preference = preferenceStore.getString(
         key = "kuro_reader_page_bookmarks_v1",
@@ -33,6 +48,14 @@ class KuroPageBookmarkStore(
 
     private val _bookmarks = MutableStateFlow(decode(json, preference.get()))
     val bookmarks: StateFlow<List<KuroPageBookmark>> = _bookmarks.asStateFlow()
+
+    init {
+        scope?.launch {
+            preference.changes()
+                .drop(1)
+                .collect { raw -> _bookmarks.value = decode(json, raw) }
+        }
+    }
 
     fun isBookmarked(mangaId: Long, chapterId: Long, pageIndex: Int): Boolean {
         return _bookmarks.value.any {

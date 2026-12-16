@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.translation
 
+import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -17,10 +18,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
 
 @Inject
 @SingleIn(AppScope::class)
 class KuroTranslationManager(
+    private val context: Context,
     @AppCoroutineScope private val appScope: CoroutineScope,
     private val preferences: KuroTranslationPreferences,
     private val cache: KuroTranslationCache,
@@ -68,8 +72,6 @@ class KuroTranslationManager(
                 _activeResult.value = cached
                 return
             }
-        } else {
-            cache.removeByKey(imageHash, sourceLang.code, targetLang.code)
         }
 
         _lastError.value = null
@@ -78,6 +80,9 @@ class KuroTranslationManager(
 
         activeJob = appScope.launch(Dispatchers.IO) {
             try {
+                if (forceRefresh) {
+                    cache.removeByKey(imageHash, sourceLang.code, targetLang.code)
+                }
                 val provider = preferences.provider.get()
                 val apiKey = preferences.apiKey.get()
                 val customBaseUrl = preferences.customBaseUrl.get()
@@ -130,7 +135,9 @@ class KuroTranslationManager(
                 throw e
             } catch (e: Throwable) {
                 if (requestId == requestCounter) {
-                    _lastError.value = e.message ?: "Translation failed"
+                    _lastError.value = e.message
+                        ?.takeIf { it.isNotBlank() }
+                        ?: context.stringResource(MR.strings.kuro_ai_error_translation_failed)
                 }
             } finally {
                 if (requestId == requestCounter) {

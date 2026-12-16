@@ -107,11 +107,13 @@ class KuroReadingSessionStore(
     private fun ensureLoadedLocked() {
         if (loaded) return
         loaded = true
-        if (!sessionsFile.exists()) return
+        // No exists() pre-check: AtomicFile also recovers from its backup/new files after an interrupted write.
         val raw = runCatching {
             AtomicFile(sessionsFile).openRead().use { it.readBytes().decodeToString() }
         }.getOrElse { e ->
-            logcat(LogPriority.ERROR, e) { "Failed to read Kuro reading sessions" }
+            if (e !is java.io.FileNotFoundException) {
+                logcat(LogPriority.ERROR, e) { "Failed to read Kuro reading sessions" }
+            }
             ""
         }
         _sessions.value = decode(json, raw)

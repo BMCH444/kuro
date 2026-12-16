@@ -114,10 +114,11 @@ class KuroTranslationUsageStore(
     }
 
     private fun readFromDisk(): KuroTranslationUsage {
-        if (!usageFile.exists()) return KuroTranslationUsage()
         return try {
-            val raw = usageFile.readText(Charsets.UTF_8)
+            val raw = AtomicFile(usageFile).openRead().use { it.readBytes().toString(Charsets.UTF_8) }
             decode(json, raw)
+        } catch (e: java.io.FileNotFoundException) {
+            KuroTranslationUsage()
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Failed to read Kuro translation usage" }
             KuroTranslationUsage()

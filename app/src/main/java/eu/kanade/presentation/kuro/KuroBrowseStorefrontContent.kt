@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -76,6 +75,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +83,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.browse.components.InLibraryBadge
@@ -96,6 +97,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.ui.kuro.KuroBrowseSearchScope
 import eu.kanade.tachiyomi.ui.kuro.KuroBrowseStorefrontState
+import eu.kanade.tachiyomi.ui.kuro.KuroFeedError
 import eu.kanade.tachiyomi.ui.kuro.KuroPrioritySearchEntry
 import eu.kanade.tachiyomi.ui.kuro.KuroPrioritySearchStatus
 import eu.kanade.tachiyomi.ui.kuro.KuroStorefrontFeedMode
@@ -147,6 +149,7 @@ fun KuroBrowseStorefrontContent(
     onSelectFeedMode: (KuroStorefrontFeedMode) -> Unit,
     onRefreshPrimary: () -> Unit,
     onRetryFeed: () -> Unit,
+    onRetryLatest: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenFilterSheet: () -> Unit,
     onToggleDisplayMode: () -> Unit,
@@ -230,6 +233,7 @@ fun KuroBrowseStorefrontContent(
                 onOpenWebView = onOpenWebView,
                 onSelectFeedMode = onSelectFeedMode,
                 onRetryFeed = onRetryFeed,
+                onRetryLatest = onRetryLatest,
                 onRefreshPrimary = onRefreshPrimary,
                 onLoadMore = onLoadMore,
                 onOpenFilterSheet = onOpenFilterSheet,
@@ -329,7 +333,7 @@ private fun KuroBrowseStorefrontHeader(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 176.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Icon(
                         imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
@@ -511,6 +515,7 @@ private fun KuroBrowseStorefrontHeader(
                         keyboardActions = KeyboardActions(
                             onSearch = {
                                 keyboardController?.hide()
+                                focusManager.clearFocus()
                                 onExecuteSearch()
                             },
                         ),
@@ -533,6 +538,7 @@ private fun KuroBrowseStorefrontHeader(
                             .clip(CircleShape)
                             .clickable {
                                 keyboardController?.hide()
+                                focusManager.clearFocus()
                                 onExecuteSearch()
                             },
                     ) {
@@ -799,7 +805,7 @@ private fun KuroPrioritySearchResultCard(
                 }
                 is KuroPrioritySearchStatus.Error -> {
                     Text(
-                        text = st.message ?: stringResource(MR.strings.unknown_error),
+                        text = st.error.asText(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,
@@ -852,6 +858,7 @@ private fun KuroStorefrontFeedView(
     onOpenWebView: () -> Unit,
     onSelectFeedMode: (KuroStorefrontFeedMode) -> Unit,
     onRetryFeed: () -> Unit,
+    onRetryLatest: () -> Unit,
     onRefreshPrimary: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenFilterSheet: () -> Unit,
@@ -935,17 +942,34 @@ private fun KuroStorefrontFeedView(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = state.activeFeedError ?: stringResource(MR.strings.no_results_found),
+                        text = state.activeFeedError?.asText() ?: stringResource(MR.strings.no_results_found),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onOpenSwitcher) {
-                            Text(stringResource(MR.strings.kuro_browse_switch_site))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenSwitcher,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(MR.strings.kuro_browse_switch_site),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         if (state.primaryHomeUrl != null) {
-                            OutlinedButton(onClick = onOpenWebView) {
-                                Text(stringResource(MR.strings.action_open_in_web_view))
+                            OutlinedButton(
+                                onClick = onOpenWebView,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = stringResource(MR.strings.action_open_in_web_view),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -1012,7 +1036,7 @@ private fun KuroStorefrontFeedView(
                     error = state.latestError,
                     observeManga = observeManga,
                     onSeeAll = { onSelectFeedMode(KuroStorefrontFeedMode.LATEST) },
-                    onRetry = { onSelectFeedMode(KuroStorefrontFeedMode.LATEST) },
+                    onRetry = onRetryLatest,
                     onClickManga = onClickManga,
                     onLongClickManga = onLongClickManga,
                 )
@@ -1114,18 +1138,20 @@ private fun KuroStorefrontHeroCard(
                     .fillMaxSize()
                     .alpha(0.24f),
             )
+            val heroGradientStops = listOf(
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
+                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f),
+                Color.Transparent,
+            )
+            val orientedStops = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+                heroGradientStops.asReversed()
+            } else {
+                heroGradientStops
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
-                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    ),
+                    .background(Brush.horizontalGradient(orientedStops)),
             )
             Row(
                 modifier = Modifier
@@ -1281,7 +1307,7 @@ private fun KuroStorefrontLatestRail(
     sourceName: String,
     items: List<Manga>,
     isLoading: Boolean,
-    error: String?,
+    error: KuroFeedError?,
     observeManga: @Composable (Manga) -> State<Manga>,
     onSeeAll: () -> Unit,
     onRetry: () -> Unit,
@@ -1747,30 +1773,61 @@ private fun KuroSourceSwitcherSheet(
                                     )
                                 }
                                 if (!isPrimary) {
-                                    TextButton(onClick = { onSelectPrimary(source.id) }) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { onSelectPrimary(source.id) },
+                                    ) {
                                         Text(
                                             text = stringResource(MR.strings.kuro_browse_make_primary),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                                             maxLines = 1,
                                             softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
-                                IconButton(
-                                    onClick = { onMovePriority(source.id, -1) },
-                                    enabled = index > 0,
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .clickable(enabled = index > 0) {
+                                            onMovePriority(source.id, -1)
+                                        },
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = MaterialSymbols.Rounded.KeyboardArrowUp,
                                         contentDescription = null,
+                                        tint = if (index > 0) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                        },
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
-                                IconButton(
-                                    onClick = { onMovePriority(source.id, +1) },
-                                    enabled = index < state.priorityOrderedSources.lastIndex,
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .clickable(enabled = index < state.priorityOrderedSources.lastIndex) {
+                                            onMovePriority(source.id, +1)
+                                        },
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
+                                        tint = if (index < state.priorityOrderedSources.lastIndex) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                        },
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
@@ -1810,4 +1867,12 @@ private fun KuroCompactSourceIcon(
                 .clip(iconShape),
         )
     }
+}
+
+@Composable
+private fun KuroFeedError.asText(): String = when (this) {
+    KuroFeedError.SourceNotInstalled -> stringResource(MR.strings.kuro_browse_source_not_installed)
+    KuroFeedError.TimedOut -> stringResource(MR.strings.kuro_browse_request_timed_out)
+    KuroFeedError.FailedToLoad -> stringResource(MR.strings.kuro_browse_failed_to_load)
+    is KuroFeedError.Custom -> message
 }

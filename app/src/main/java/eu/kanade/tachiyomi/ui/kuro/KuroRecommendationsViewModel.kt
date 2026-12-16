@@ -174,14 +174,17 @@ class KuroRecommendationsViewModel(
         if (discoveringState.value) return
         discoveringState.value = true
         viewModelScope.launch {
-            val nextPage = discoverPageCounter.value
-            val result = discoverer.discoverLocalCandidates(pageOffset = nextPage)
-            discoverPageCounter.value = nextPage + 1
-            if (result.getOrDefault(0) > 0) {
-                localMangaPool.value = runCatching { getAllManga.await() }.getOrDefault(emptyList())
+            try {
+                val nextPage = discoverPageCounter.value
+                val result = discoverer.discoverLocalCandidates(pageOffset = nextPage)
+                discoverPageCounter.value = nextPage + 1
+                if (result.getOrDefault(0) > 0) {
+                    localMangaPool.value = runCatching { getAllManga.await() }.getOrDefault(emptyList())
+                }
+                onFinished(result)
+            } finally {
+                discoveringState.value = false
             }
-            discoveringState.value = false
-            onFinished(result)
         }
     }
 

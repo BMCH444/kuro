@@ -3,11 +3,15 @@ package eu.kanade.domain.kuro
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.PreferenceStore
 
 @Serializable
@@ -23,12 +27,24 @@ data class KuroSavedGenreSearch(
     val createdAt: Long = 0L,
 )
 
-@Inject
 @SingleIn(AppScope::class)
-class KuroSavedGenreSearchStore(
+class KuroSavedGenreSearchStore private constructor(
     preferenceStore: PreferenceStore,
     private val json: Json,
+    scope: CoroutineScope?,
 ) {
+    @Inject
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+        @AppCoroutineScope scope: CoroutineScope,
+    ) : this(preferenceStore, json, scope as CoroutineScope?)
+
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+    ) : this(preferenceStore, json, null)
+
     private val preference = preferenceStore.getString(
         key = "kuro_saved_genre_searches_v1",
         defaultValue = "[]",
@@ -36,6 +52,14 @@ class KuroSavedGenreSearchStore(
 
     private val _savedSearches = MutableStateFlow(decode(json, preference.get()))
     val savedSearches: StateFlow<List<KuroSavedGenreSearch>> = _savedSearches.asStateFlow()
+
+    init {
+        scope?.launch {
+            preference.changes()
+                .drop(1)
+                .collect { raw -> _savedSearches.value = decode(json, raw) }
+        }
+    }
 
     fun save(
         name: String,

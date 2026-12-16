@@ -319,7 +319,7 @@ private fun KuroReaderDockButton(
         Color.Transparent
     }
     val contentColor = if (active) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurface
     }

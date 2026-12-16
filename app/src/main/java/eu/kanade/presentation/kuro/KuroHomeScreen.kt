@@ -1,5 +1,6 @@
 package eu.kanade.presentation.kuro
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -128,6 +129,16 @@ fun KuroHomeScreen(
     onClickCustomize: () -> Unit,
 ) {
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = state.searchQuery != null || filtersExpanded || state.activeFilterCount > 0) {
+        if (state.searchQuery != null) {
+            onSearchQueryChange(null)
+        }
+        if (filtersExpanded || state.activeFilterCount > 0) {
+            filtersExpanded = false
+            onClearFilters()
+        }
+    }
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -707,6 +718,9 @@ private fun KuroSearchResultsHeader(
             text = stringResource(MR.strings.kuro_home_results_count, count),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
         if (!query.isNullOrBlank()) {
             TextButton(onClick = { onGlobalSearch(query) }) {

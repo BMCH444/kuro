@@ -247,7 +247,11 @@ fun KuroMomentsContent(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${moment.chapterName} • p.${moment.pageNumber}",
+                                        text = stringResource(
+                                            MR.strings.kuro_moments_chapter_page,
+                                            moment.chapterName,
+                                            moment.pageNumber,
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
@@ -369,7 +373,11 @@ private fun KuroMomentViewerDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${moment.chapterName} • p.${moment.pageNumber}",
+                            text = stringResource(
+                                MR.strings.kuro_moments_chapter_page,
+                                moment.chapterName,
+                                moment.pageNumber,
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,

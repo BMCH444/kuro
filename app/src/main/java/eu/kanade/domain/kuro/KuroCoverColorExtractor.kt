@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.size.Size
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.domain.manga.model.Manga
@@ -40,31 +42,42 @@ object KuroCoverColorExtractor {
             }
         }
 
-        val extracted = withContext(Dispatchers.IO) {
-            runCatching {
+        val result = withContext(Dispatchers.IO) {
+            try {
                 val request = ImageRequest.Builder(context)
                     .data(manga)
                     .size(Size(64, 96))
                     .build()
-                val drawable = context.imageLoader.execute(request).image?.asDrawable(context.resources)
-                val rawBitmap = drawable?.getBitmapOrNull() ?: return@runCatching null
+                val imageResult = context.imageLoader.execute(request)
+                if (imageResult !is SuccessResult) {
+                    return@withContext null to false
+                }
+                val drawable = imageResult.image.asDrawable(context.resources)
+                val rawBitmap = drawable.getBitmapOrNull() ?: return@withContext null to false
                 val softBitmap = if (rawBitmap.config == Bitmap.Config.HARDWARE) {
                     rawBitmap.copy(Bitmap.Config.ARGB_8888, false)
                 } else {
                     rawBitmap
-                } ?: return@runCatching null
+                } ?: return@withContext null to false
 
                 val pixels = IntArray(softBitmap.width * softBitmap.height)
                 softBitmap.getPixels(pixels, 0, softBitmap.width, 0, 0, softBitmap.width, softBitmap.height)
                 if (softBitmap !== rawBitmap && !softBitmap.isRecycled) {
                     softBitmap.recycle()
                 }
-                extractVibrantAccentColor(pixels)
-            }.getOrNull()
+                extractVibrantAccentColor(pixels) to true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null to false
+            }
         }
 
-        synchronized(cacheLock) {
-            cache[cacheKey] = extracted
+        val (extracted, shouldCache) = result
+        if (shouldCache) {
+            synchronized(cacheLock) {
+                cache[cacheKey] = extracted
+            }
         }
         return extracted
     }

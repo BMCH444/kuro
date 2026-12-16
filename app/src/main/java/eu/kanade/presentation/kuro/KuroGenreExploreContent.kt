@@ -741,7 +741,11 @@ private fun SourceGenreResultCard(
                 }
                 is KuroGenreSourceStatus.Error -> {
                     Text(
-                        text = status.message,
+                        text = when {
+                            status.isTimeout -> stringResource(MR.strings.kuro_browse_request_timed_out)
+                            !status.message.isNullOrBlank() -> status.message
+                            else -> stringResource(MR.strings.unknown_error)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         maxLines = 2,

@@ -1690,4 +1690,10 @@
     <string name="kuro_browse_view_grid">Grid</string>
     <string name="kuro_browse_view_list">List</string>
     <string name="kuro_browse_rank_badge">#%1$d</string>
+    <string name="kuro_browse_source_not_installed">Source not installed</string>
+    <string name="kuro_browse_request_timed_out">Request timed out</string>
+    <string name="kuro_browse_failed_to_load">Failed to load</string>
+    <string name="kuro_moments_chapter_page">%1$s • p.%2$d</string>
+    <string name="kuro_ai_error_ocr_failed">OCR processing failed</string>
+    <string name="kuro_ai_error_translation_failed">Translation failed</string>
 </resources>

@@ -907,6 +907,7 @@ private fun KuroCinematicMangaInfoBox(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -929,6 +930,8 @@ private fun KuroCinematicMangaInfoBox(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             )
                         }
@@ -940,7 +943,9 @@ private fun KuroCinematicMangaInfoBox(
                                 1.dp,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                             ),
-                            modifier = Modifier.clickableNoIndication { doSearch(source.query(), false) },
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .clickableNoIndication { doSearch(source.query(), false) },
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1118,7 +1123,7 @@ private fun KuroCinematicActionDock(
                         },
                         contentDescription = null,
                         tint = if (favorite) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
@@ -1162,7 +1167,7 @@ private fun KuroCinematicActionDock(
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     },
                     contentColor = if (trackingCount > 0) {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onPrimaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -1179,33 +1184,35 @@ private fun KuroCinematicActionDock(
                 )
             }
 
-            FilledTonalIconButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onEditIntervalClicked?.invoke()
-                },
-                interactionSource = intervalInteraction,
-                modifier = Modifier
-                    .size(44.dp)
-                    .kuroSpringPress(intervalInteraction),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = if (isUserIntervalMode) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+            if (onEditIntervalClicked != null) {
+                FilledTonalIconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onEditIntervalClicked()
                     },
-                    contentColor = if (isUserIntervalMode) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                ),
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.HourglassEmpty,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
+                    interactionSource = intervalInteraction,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .kuroSpringPress(intervalInteraction),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = if (isUserIntervalMode) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        contentColor = if (isUserIntervalMode) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    ),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.HourglassEmpty,
+                        contentDescription = stringResource(MR.strings.manga_interval_custom_amount),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
 
             if (onWebViewClicked != null) {

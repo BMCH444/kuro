@@ -597,9 +597,7 @@ data object SettingsReaderScreen : SearchableSettings {
                 onSave = { prov, key, base, model ->
                     translationPreferences.provider.set(prov)
                     translationPreferences.apiKey.set(key)
-                    if (base.isNotBlank()) {
-                        translationPreferences.customBaseUrl.set(base)
-                    }
+                    translationPreferences.customBaseUrl.set(base.trim())
                     translationPreferences.customModel.set(model)
                 },
                 onDismissRequest = { showConfigSheet = false },

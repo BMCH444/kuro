@@ -4,11 +4,15 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.PreferenceStore
 
 @Serializable
@@ -112,12 +116,24 @@ data class KuroReaderPreset(
     }
 }
 
-@Inject
 @SingleIn(AppScope::class)
-class KuroReaderPresetStore(
+class KuroReaderPresetStore private constructor(
     preferenceStore: PreferenceStore,
     private val json: Json,
+    scope: CoroutineScope?,
 ) {
+    @Inject
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+        @AppCoroutineScope scope: CoroutineScope,
+    ) : this(preferenceStore, json, scope as CoroutineScope?)
+
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+    ) : this(preferenceStore, json, null)
+
     private val preference = preferenceStore.getString(
         key = "kuro_reader_custom_presets_v1",
         defaultValue = "[]",
@@ -165,6 +181,14 @@ class KuroReaderPresetStore(
 
     private val _customPresets = MutableStateFlow(decode(json, preference.get()))
     val customPresets: StateFlow<List<KuroReaderPreset>> = _customPresets.asStateFlow()
+
+    init {
+        scope?.launch {
+            preference.changes()
+                .drop(1)
+                .collect { raw -> _customPresets.value = decode(json, raw) }
+        }
+    }
 
     fun saveCustomPreset(
         name: String,

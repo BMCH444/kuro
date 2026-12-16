@@ -121,9 +121,9 @@ private fun KuroSegmentedDialogTabs(
 ) {
     val haptic = LocalHapticFeedback.current
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val primary = MaterialTheme.colorScheme.primary
-    val selectedBrush = remember(primaryContainer, primary) {
-        Brush.horizontalGradient(listOf(primaryContainer, primary.copy(alpha = 0.85f)))
+    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+    val selectedBrush = remember(primaryContainer, secondaryContainer) {
+        Brush.horizontalGradient(listOf(primaryContainer, secondaryContainer))
     }
     val transparentBrush = remember {
         Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))

@@ -215,9 +215,9 @@ fun KuroGradientPillButton(
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val primary = MaterialTheme.colorScheme.primary
-    val gradient = remember(primaryContainer, primary) {
-        Brush.horizontalGradient(listOf(primaryContainer, primary))
+    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+    val gradient = remember(primaryContainer, secondaryContainer) {
+        Brush.horizontalGradient(listOf(primaryContainer, secondaryContainer))
     }
 
     Box(

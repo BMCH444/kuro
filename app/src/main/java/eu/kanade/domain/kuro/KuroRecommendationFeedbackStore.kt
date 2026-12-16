@@ -131,14 +131,13 @@ class KuroRecommendationFeedbackStore private constructor(
     }
 
     private fun updateState(transform: (KuroRecommendationUserData) -> KuroRecommendationUserData) {
-        val next = synchronized(lock) {
-            val updated = transform(_state.value)
-            _state.value = updated
-            updated
+        synchronized(lock) {
+            _state.value = transform(_state.value)
         }
         scope.launch(Dispatchers.IO) {
             synchronized(lock) {
-                writeToDiskLocked(next)
+                // Always persist the newest state so a slower earlier write can't overwrite it.
+                writeToDiskLocked(_state.value)
             }
         }
     }
@@ -157,12 +156,19 @@ class KuroRecommendationFeedbackStore private constructor(
         val temp = File(target.parentFile, "${target.name}.tmp")
         runCatching {
             temp.writeText(encode(json, value), Charsets.UTF_8)
-            if (target.exists()) {
-                target.delete()
-            }
-            if (!temp.renameTo(target)) {
-                target.writeText(temp.readText(Charsets.UTF_8), Charsets.UTF_8)
-                temp.delete()
+            try {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
             }
         }.onFailure {
             temp.delete()

@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.math.min
 
 enum class KuroTranslationProvider(
@@ -19,7 +20,7 @@ enum class KuroTranslationProvider(
 ) {
     GEMINI(
         id = "gemini",
-        defaultModel = "gemini-2.5-flash",
+        defaultModel = "gemini-3.5-flash-lite",
         costSavingModel = "gemini-3.5-flash-lite",
         defaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta",
     ),
@@ -283,6 +284,6 @@ object KuroSnippetResponseParser {
 
     private fun JsonObject.stringField(key: String): String? {
         val elem: JsonElement = this[key] ?: return null
-        return (elem as? JsonPrimitive)?.content
+        return (elem as? JsonPrimitive)?.contentOrNull
     }
 }

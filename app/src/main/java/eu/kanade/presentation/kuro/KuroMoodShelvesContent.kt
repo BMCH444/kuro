@@ -100,7 +100,7 @@ fun KuroMoodShelvesContent(
                                     Icon(
                                         imageVector = MaterialSymbols.Rounded.CollectionsBookmark,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(28.dp),
                                     )
                                 }

@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "app.kuro.reader"
 
-        versionCode = 12
-        versionName = "0.12.0"
+        versionCode = 100
+        versionName = "1.0.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")

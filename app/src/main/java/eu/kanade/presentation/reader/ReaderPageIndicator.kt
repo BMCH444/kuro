@@ -2,20 +2,25 @@ package eu.kanade.presentation.reader
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.theme.LocalKuroCinematicUi
@@ -31,38 +36,35 @@ fun ReaderPageIndicator(
     if (currentPage <= 0 || totalPages <= 0) return
 
     if (LocalKuroCinematicUi.current) {
+        val currentPageColor = MaterialTheme.colorScheme.primary
+        val totalColor = MaterialTheme.colorScheme.onSurface
+        val etaColor = MaterialTheme.colorScheme.onSurfaceVariant
+        val annotated = buildAnnotatedString {
+            withStyle(SpanStyle(color = currentPageColor, fontWeight = FontWeight.Bold)) {
+                append(currentPage.toString())
+            }
+            withStyle(SpanStyle(color = totalColor, fontWeight = FontWeight.Medium)) {
+                append(" / $totalPages")
+            }
+            if (!etaText.isNullOrBlank()) {
+                withStyle(SpanStyle(color = etaColor, fontWeight = FontWeight.Medium)) {
+                    append(" • $etaText")
+                }
+            }
+        }
         Surface(
             modifier = modifier.padding(bottom = 8.dp),
             shape = CircleShape,
-            color = Color(0xB80C0A14),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.90f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
-                    text = currentPage.toString(),
+                    text = annotated,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
                     letterSpacing = 0.6.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
-                Text(
-                    text = " / $totalPages",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFFEAE6F7),
-                    letterSpacing = 0.8.sp,
-                )
-                if (!etaText.isNullOrBlank()) {
-                    Text(
-                        text = " • $etaText",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFFCBB8FF),
-                    )
-                }
             }
         }
         return

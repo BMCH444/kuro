@@ -22,6 +22,7 @@ import eu.kanade.domain.kuro.KuroReadingSession
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsCalculator
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
+import eu.kanade.domain.kuro.hiddenMangaIds
 import eu.kanade.presentation.kuro.KuroHubStats
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -215,13 +216,26 @@ class MoreViewModel(
         val features: FeatureFlagsSnapshot,
     )
 
+    private val visibleDownloadQueueSizeFlow = combine(
+        downloadManager.queueState,
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        kuroSecretShelfManager.filterState,
+    ) { queue, library, stealth ->
+        if (!stealth.isActive) {
+            queue.size
+        } else {
+            val hiddenIds = stealth.hiddenMangaIds(library)
+            queue.count { it.manga.id !in hiddenIds }
+        }
+    }
+
     init {
         // Handle running/paused status change and queue progress updating
         viewModelScope.launch {
             combine(
                 downloadManager.isDownloaderRunning,
-                downloadManager.queueState,
-            ) { isRunning, downloadQueue -> Pair(isRunning, downloadQueue.size) }
+                visibleDownloadQueueSizeFlow,
+            ) { isRunning, downloadQueueSize -> Pair(isRunning, downloadQueueSize) }
                 .collectLatest { (isDownloading, downloadQueueSize) ->
                     val pendingDownloadExists = downloadQueueSize != 0
                     _downloadQueueState.value = when {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,6 +106,7 @@ fun KuroTranslationQuickSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f, fill = false),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -430,7 +432,8 @@ fun KuroTranslationConfigSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 14.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
@@ -516,17 +519,18 @@ fun KuroTranslationConfigSheet(
 
             if (testMessage != null) {
                 val bannerColor = if (testSuccess) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
                 } else {
-                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
                 }
-                val iconTint = if (testSuccess) {
-                    MaterialTheme.colorScheme.primary
+                val bannerContentColor = if (testSuccess) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
-                    MaterialTheme.colorScheme.error
+                    MaterialTheme.colorScheme.onErrorContainer
                 }
                 Surface(
                     color = bannerColor,
+                    contentColor = bannerContentColor,
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Row(
@@ -543,7 +547,7 @@ fun KuroTranslationConfigSheet(
                                 MaterialSymbols.Rounded.Error
                             },
                             contentDescription = null,
-                            tint = iconTint,
+                            tint = bannerContentColor,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
@@ -559,6 +563,7 @@ fun KuroTranslationConfigSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val fallbackError = stringResource(MR.strings.unknown_error)
                 OutlinedButton(
                     onClick = {
                         if (isTesting) return@OutlinedButton
@@ -568,7 +573,7 @@ fun KuroTranslationConfigSheet(
                             val res = onTestConnection(provider, apiKey, baseUrl)
                             isTesting = false
                             testSuccess = res.isSuccess
-                            testMessage = res.getOrElse { it.message ?: "Error" }
+                            testMessage = res.getOrElse { it.message ?: fallbackError }
                         }
                     },
                     enabled = !isTesting,

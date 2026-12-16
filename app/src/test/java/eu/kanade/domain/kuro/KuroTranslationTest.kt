@@ -77,6 +77,27 @@ class KuroTranslationTest {
     }
 
     @Test
+    fun `snippet parser ignores JsonNull fields cleanly`() {
+        val raw = """
+            {
+              "original": null,
+              "translation": "مرحباً",
+              "vocab": [
+                { "word": null, "meaning": "ignored" },
+                { "word": "hello", "meaning": "مرحباً" }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = KuroSnippetResponseParser.parseSnippet(raw, KuroTargetLanguage.ARABIC, json)
+        parsed.shouldNotBeNull()
+        parsed.originalText shouldBe ""
+        parsed.translatedText shouldBe "مرحباً"
+        parsed.vocabulary shouldHaveSize 1
+        parsed.vocabulary.first() shouldBe KuroVocabItem(word = "hello", meaning = "مرحباً")
+    }
+
+    @Test
     fun `cost estimator uses updated default models handles free endpoints and masks keys`() {
         KuroTranslationCostEstimator.resolveEffectiveModel(
             provider = KuroTranslationProvider.GEMINI,

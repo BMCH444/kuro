@@ -4,14 +4,24 @@ import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
+import java.io.File
+import java.nio.file.Path
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -229,11 +239,14 @@ class KuroWave2FeaturesTest {
     @Test
     fun `kuro vault encode and decode preserves complete personalization payload`() {
         KuroVaultManager.decode(json, "{invalid") shouldBe null
+        KuroVaultManager.decode(json, "{}") shouldBe null
+        KuroVaultManager.decode(json, """{"format":"wrong","schemaVersion":1}""") shouldBe null
 
         val payload = KuroVaultPayload(
+            format = KuroVaultManager.FORMAT_MARKER,
             schemaVersion = KuroVaultManager.CURRENT_SCHEMA_VERSION,
             exportedAt = 123456L,
-            appVersion = "0.11.0",
+            appVersion = "1.0.0",
             homeLayout = KuroVaultHomeLayout(
                 sectionOrder = listOf("HERO_WIDGET", "CONTINUE_READING"),
                 hiddenSections = listOf("FAVORITES"),
@@ -281,4 +294,105 @@ class KuroWave2FeaturesTest {
         val decoded = KuroVaultManager.decode(json, encoded)
         decoded shouldBe payload
     }
+
+    @Test
+    fun `kuro vault strips hidden secret shelf data on public export and guards restore`(@TempDir tempDir: Path) =
+        runTest {
+            val prefs = InMemoryPreferenceStore()
+            val securityPrefs = SecurityPreferences(prefs)
+            securityPrefs.kuroStealthShelfEnabled.set(false)
+            val secretManager = KuroSecretShelfManager(securityPrefs)
+            secretManager.setSecretMangaIds(setOf(10L))
+            secretManager.setSecretCategoryIds(setOf(99L))
+
+            val upNextStore = KuroUpNextQueueStore(prefs, json).apply {
+                replaceAll(listOf(10L, 20L, 30L))
+            }
+            val bookmarkStore = KuroPageBookmarkStore(prefs, json).apply {
+                replaceAll(
+                    listOf(
+                        KuroPageBookmark(10L, 100L, "Ch 1", 1, 100L),
+                        KuroPageBookmark(20L, 200L, "Ch 2", 2, 200L),
+                        KuroPageBookmark(30L, 300L, "Ch 3", 3, 300L),
+                    ),
+                )
+            }
+            val momentsStore = KuroMomentsStore(prefs, json).apply {
+                replaceAll(
+                    listOf(
+                        KuroMoment("m10", 10L, "S1", 1L, "C1", 1, 2, "a.jpg", "", "", 1L),
+                        KuroMoment("m20", 20L, "S2", 2L, "C2", 1, 2, "b.jpg", "", "", 2L),
+                        KuroMoment("m30", 30L, "Pub", 3L, "C3", 1, 2, "c.jpg", "", "", 3L),
+                    ),
+                )
+            }
+            val feedbackStore = KuroRecommendationFeedbackStore(File(tempDir.toFile(), "fb.json"), this, json).apply {
+                replaceAll(
+                    KuroRecommendationUserData(
+                        likedMangaIds = setOf(10L, 20L, 30L),
+                        userRatings = mapOf(10L to 5, 20L to 4, 30L to 5),
+                    ),
+                )
+            }
+            val sessionStore = mockk<KuroReadingSessionStore> {
+                every { getAllSnapshot() } returns listOf(
+                    KuroReadingSession(10L, 1L, 100L, 10_000L, true),
+                    KuroReadingSession(20L, 2L, 200L, 10_000L, true),
+                    KuroReadingSession(30L, 3L, 300L, 10_000L, true),
+                )
+                coEvery { replaceAll(any()) } just runs
+            }
+            val getLibraryManga = mockk<GetLibraryManga> {
+                coEvery { await() } returns listOf(
+                    fakeLibraryManga(id = 10L, title = "Direct Secret", categories = listOf(1L)),
+                    fakeLibraryManga(id = 20L, title = "Cat Secret", categories = listOf(99L)),
+                    fakeLibraryManga(id = 30L, title = "Public", categories = listOf(1L)),
+                )
+            }
+
+            val vault = KuroVaultManager(
+                kuroHomePreferences = KuroHomePreferences(prefs),
+                kuroReaderPresetStore = KuroReaderPresetStore(prefs, json),
+                kuroSavedGenreSearchStore = KuroSavedGenreSearchStore(prefs, json),
+                kuroUpNextQueueStore = upNextStore,
+                kuroPageBookmarkStore = bookmarkStore,
+                kuroReadingSessionStore = sessionStore,
+                kuroStatsPreferences = KuroStatsPreferences(prefs),
+                kuroRecommendationFeedbackStore = feedbackStore,
+                kuroMomentsStore = momentsStore,
+                kuroFeaturePreferences = KuroFeaturePreferences(prefs),
+                kuroSecretShelfManager = secretManager,
+                securityPreferences = securityPrefs,
+                getLibraryManga = getLibraryManga,
+                json = json,
+            )
+
+            val publicPayload = vault.buildPayload(includeSecretShelf = false, appVersion = "1.0.0")
+            publicPayload.upNextQueueIds shouldBe listOf(30L)
+            publicPayload.pageBookmarks?.map { it.mangaId } shouldBe listOf(30L)
+            publicPayload.readingSessions?.map { it.mangaId } shouldBe listOf(30L)
+            publicPayload.moments?.map { it.mangaId } shouldBe listOf(30L)
+            publicPayload.recommendationFeedback?.likedMangaIds shouldBe setOf(30L)
+            publicPayload.secretMangaIds shouldBe emptyList()
+            publicPayload.secretCategoryIds shouldBe emptyList()
+
+            val incomingSecretPayload = KuroVaultPayload(
+                format = KuroVaultManager.FORMAT_MARKER,
+                schemaVersion = KuroVaultManager.CURRENT_SCHEMA_VERSION,
+                includeSecretShelf = true,
+                secretMangaIds = listOf(777L),
+                secretCategoryIds = listOf(888L),
+            )
+
+            vault.applyPayload(incomingSecretPayload, allowSecretShelfRestore = false)
+            secretManager.getSecretMangaIdsSnapshot() shouldBe setOf(10L)
+            secretManager.getSecretCategoryIdsSnapshot() shouldBe setOf(99L)
+            securityPrefs.kuroStealthShelfEnabled.get() shouldBe false
+
+            val summary = vault.applyPayload(incomingSecretPayload, allowSecretShelfRestore = true)
+            summary.restoredSecretShelf shouldBe true
+            secretManager.getSecretMangaIdsSnapshot() shouldBe setOf(777L)
+            secretManager.getSecretCategoryIdsSnapshot() shouldBe setOf(888L)
+            securityPrefs.kuroStealthShelfEnabled.get() shouldBe true
+        }
 }

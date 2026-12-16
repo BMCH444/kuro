@@ -16,8 +16,11 @@ import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
+import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.source.Source
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mihon.domain.manga.model.toDomainManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
@@ -45,6 +49,8 @@ class KuroGenreExploreViewModel(
     private val sourceManager: SourceManager,
     private val networkToLocalManga: NetworkToLocalManga,
     private val savedGenreSearchStore: KuroSavedGenreSearchStore,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val getLibraryManga: GetLibraryManga,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -312,7 +318,7 @@ class KuroGenreExploreViewModel(
                 withContext(searchDispatcher) {
                     source.getSearchManga(1, textQuery, filters)
                 }
-            } ?: return KuroGenreSourceStatus.Error("Timeout")
+            } ?: return KuroGenreSourceStatus.Error(isTimeout = true)
 
             val persisted = page.mangas
                 .map { it.toDomainManga(source.id) }
@@ -320,17 +326,25 @@ class KuroGenreExploreViewModel(
                 .let { list ->
                     if (list.isEmpty()) emptyList() else networkToLocalManga(list)
                 }
+            val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+            val masked = if (hiddenIds.isEmpty()) {
+                persisted
+            } else {
+                persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+            }
 
-            if (persisted.isEmpty()) {
+            if (masked.isEmpty()) {
                 KuroGenreSourceStatus.Empty(matchResult.displayMatchedLabels)
             } else {
                 KuroGenreSourceStatus.Success(
-                    mangas = persisted,
+                    mangas = masked,
                     matchedLabels = matchResult.displayMatchedLabels,
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            KuroGenreSourceStatus.Error(e.message ?: "Error")
+            KuroGenreSourceStatus.Error(message = e.message)
         }
     }
 
@@ -375,7 +389,10 @@ sealed interface KuroGenreSourceStatus {
     data object Loading : KuroGenreSourceStatus
     data object Unsupported : KuroGenreSourceStatus
     data class Empty(val matchedLabels: List<String>) : KuroGenreSourceStatus
-    data class Error(val message: String) : KuroGenreSourceStatus
+    data class Error(
+        val message: String? = null,
+        val isTimeout: Boolean = false,
+    ) : KuroGenreSourceStatus
     data class Success(
         val mangas: List<Manga>,
         val matchedLabels: List<String>,

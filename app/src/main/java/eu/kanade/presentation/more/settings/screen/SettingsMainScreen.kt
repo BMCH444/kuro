@@ -208,7 +208,7 @@ data object SettingsMainScreen : NavKey {
                                             Icon(
                                                 imageVector = item.icon,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.size(22.dp),
                                             )
                                         }

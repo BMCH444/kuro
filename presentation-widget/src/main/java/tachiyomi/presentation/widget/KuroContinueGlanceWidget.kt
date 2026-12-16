@@ -89,7 +89,7 @@ class KuroContinueGlanceWidget : GlanceAppWidget() {
     @SuppressLint("RestrictedApi")
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         context.metroGraph<PresentationWidgetGraph>().inject(this)
-        val locked = preferences.useAuthenticator.get()
+        val initialLocked = preferences.useAuthenticator.get()
         val foreground = ColorProvider(R.color.kuro_widget_text_primary)
         val containerModifier = GlanceModifier
             .fillMaxSize()
@@ -99,6 +99,7 @@ class KuroContinueGlanceWidget : GlanceAppWidget() {
             .padding(12.dp)
 
         provideContent {
+            val locked by preferences.useAuthenticator.changes().collectAsState(initial = initialLocked)
             if (locked) {
                 LockedWidget(
                     foreground = foreground,

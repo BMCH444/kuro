@@ -1,12 +1,14 @@
 package eu.kanade.presentation.kuro
 
 import android.graphics.Rect
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,6 +202,7 @@ fun KuroRegionSelectionOverlay(
             },
     ) {
         if (!isCapturing) {
+            BackHandler(onBack = onCancel)
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -253,6 +256,9 @@ fun KuroRegionSelectionOverlay(
                     Text(
                         text = stringResource(MR.strings.kuro_ai_drag_to_select),
                         style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     IconButton(
                         onClick = onOpenSettings,
@@ -294,11 +300,19 @@ fun KuroTranslationResultPopup(
 ) {
     if (!isTranslating && result == null && error == null) return
 
+    BackHandler(onBack = onDismiss)
+
+    val scrimInteraction = remember { MutableInteractionSource() }
+    val cardInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.28f))
-            .clickable(onClick = onDismiss),
+            .clickable(
+                interactionSource = scrimInteraction,
+                indication = null,
+                onClick = onDismiss,
+            ),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Surface(
@@ -306,7 +320,11 @@ fun KuroTranslationResultPopup(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 18.dp)
-                .clickable(enabled = false) {},
+                .clickable(
+                    interactionSource = cardInteraction,
+                    indication = null,
+                    onClick = {},
+                ),
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 8.dp,
@@ -487,12 +505,14 @@ fun KuroTranslationResultPopup(
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.weight(0.42f, fill = false),
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = item.meaning,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
                                         )
                                     }
                                 }

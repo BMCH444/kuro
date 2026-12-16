@@ -19,12 +19,14 @@ import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
+import mihon.icons.materialsymbols.rounded.TravelExplore
 import mihon.icons.materialsymbols.rounded.VerifiedUser
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
@@ -149,6 +151,22 @@ fun MoreScreen(
                     title = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onPreferenceClick = onClickCategories,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.kuro_rec_title),
+                    subtitle = stringResource(MR.strings.kuro_hub_rec_desc),
+                    icon = MaterialSymbols.Rounded.Explore,
+                    onPreferenceClick = onClickRecommendations,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.kuro_genre_explorer_title),
+                    subtitle = stringResource(MR.strings.kuro_hub_explore_genres_desc),
+                    icon = MaterialSymbols.Rounded.TravelExplore,
+                    onPreferenceClick = onClickGenreExplorer,
                 )
             }
             item {

@@ -253,7 +253,7 @@ fun KuroRouletteContent(
                                         Icon(
                                             imageVector = MaterialSymbols.Rounded.Autorenew,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(34.dp),
                                         )
                                     }

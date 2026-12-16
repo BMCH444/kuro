@@ -12,27 +12,34 @@ import eu.kanade.domain.kuro.KuroTranslationCostEstimator
 import eu.kanade.domain.kuro.KuroTranslationProvider
 import eu.kanade.domain.kuro.KuroVocabItem
 import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class KuroSnippetApiResult(
     val originalText: String,
@@ -153,7 +160,10 @@ class KuroMangaTranslator(
                 KuroTranslationProvider.CUSTOM_OPENAI,
                 -> {
                     val base = if (provider == KuroTranslationProvider.CUSTOM_OPENAI) {
-                        customBaseUrl.trim().trimEnd('/').ifEmpty { provider.defaultBaseUrl }
+                        customBaseUrl.trim()
+                            .trimEnd('/')
+                            .removeSuffix("/chat/completions")
+                            .ifEmpty { provider.defaultBaseUrl }
                     } else {
                         provider.defaultBaseUrl
                     }
@@ -183,7 +193,7 @@ class KuroMangaTranslator(
                         .url(provider.defaultBaseUrl)
                         .post(body)
                         .build()
-                    aiHttpClient.newCall(req).execute().use { resp ->
+                    executeAwait(req).use { resp ->
                         if (resp.code == 401 || resp.code == 403) {
                             error(context.stringResource(MR.strings.kuro_ai_error_invalid_key))
                         }
@@ -195,10 +205,11 @@ class KuroMangaTranslator(
             }
             context.stringResource(MR.strings.kuro_ai_test_success)
         }
+            .onFailure { if (it is CancellationException) throw it }
     }
 
-    private fun executeForStatus(request: Request) {
-        aiHttpClient.newCall(request).execute().use { response ->
+    private suspend fun executeForStatus(request: Request) {
+        executeAwait(request).use { response ->
             if (!response.isSuccessful) {
                 val errBody = response.body.string()
                 throw buildHttpException(response.code, errBody)
@@ -206,7 +217,7 @@ class KuroMangaTranslator(
         }
     }
 
-    private fun translateWithGemini(
+    private suspend fun translateWithGemini(
         jpegBytes: ByteArray,
         apiKey: String,
         model: String,
@@ -261,25 +272,25 @@ class KuroMangaTranslator(
             .build()
 
         val bodyText = executeJsonCall(request)
-        val root = json.parseToJsonElement(bodyText).jsonObject
-        val text = root["candidates"]
-            ?.jsonArray
-            ?.firstOrNull()
-            ?.jsonObject
-            ?.get("content")
-            ?.jsonObject
-            ?.get("parts")
-            ?.jsonArray
-            ?.joinToString("\n") { part -> part.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }
+        val root = json.parseToJsonElement(bodyText) as? JsonObject
+        val candidates = root?.get("candidates") as? JsonArray
+        val firstCandidate = candidates?.firstOrNull() as? JsonObject
+        val content = firstCandidate?.get("content") as? JsonObject
+        val parts = content?.get("parts") as? JsonArray
+        val text = parts
+            ?.joinToString("\n") { part ->
+                val partObj = part as? JsonObject
+                (partObj?.get("text") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            }
             .orEmpty()
 
-        val usage = root["usageMetadata"]?.jsonObject
-        val inTokens = usage?.get("promptTokenCount")?.jsonPrimitive?.intOrNull ?: 0
-        val outTokens = usage?.get("candidatesTokenCount")?.jsonPrimitive?.intOrNull ?: 0
+        val usage = root?.get("usageMetadata") as? JsonObject
+        val inTokens = (usage?.get("promptTokenCount") as? JsonPrimitive)?.intOrNull ?: 0
+        val outTokens = (usage?.get("candidatesTokenCount") as? JsonPrimitive)?.intOrNull ?: 0
         return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
-    private fun translateWithOpenAiCompatible(
+    private suspend fun translateWithOpenAiCompatible(
         jpegBytes: ByteArray,
         provider: KuroTranslationProvider,
         apiKey: String,
@@ -345,28 +356,26 @@ class KuroMangaTranslator(
         }
 
         val bodyText = executeJsonCall(reqBuilder.build())
-        val root = json.parseToJsonElement(bodyText).jsonObject
-        val contentElem = root["choices"]
-            ?.jsonArray
-            ?.firstOrNull()
-            ?.jsonObject
-            ?.get("message")
-            ?.jsonObject
-            ?.get("content")
+        val root = json.parseToJsonElement(bodyText) as? JsonObject
+        val choices = root?.get("choices") as? JsonArray
+        val message = (choices?.firstOrNull() as? JsonObject)?.get("message") as? JsonObject
+        val contentElem = message?.get("content")
         val text = when (contentElem) {
             is JsonArray -> contentElem.mapNotNull { item ->
-                (item as? JsonObject)?.get("text")?.jsonPrimitive?.content
+                val textElem = (item as? JsonObject)?.get("text")
+                (textElem as? JsonPrimitive)?.contentOrNull
             }.joinToString("\n")
-            else -> runCatching { contentElem?.jsonPrimitive?.content }.getOrNull().orEmpty()
+            is JsonPrimitive -> contentElem.contentOrNull.orEmpty()
+            else -> ""
         }
 
-        val usage = root["usage"]?.jsonObject
-        val inTokens = usage?.get("prompt_tokens")?.jsonPrimitive?.intOrNull ?: 0
-        val outTokens = usage?.get("completion_tokens")?.jsonPrimitive?.intOrNull ?: 0
+        val usage = root?.get("usage") as? JsonObject
+        val inTokens = (usage?.get("prompt_tokens") as? JsonPrimitive)?.intOrNull ?: 0
+        val outTokens = (usage?.get("completion_tokens") as? JsonPrimitive)?.intOrNull ?: 0
         return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
-    private fun translateWithClaude(
+    private suspend fun translateWithClaude(
         jpegBytes: ByteArray,
         apiKey: String,
         model: String,
@@ -424,13 +433,14 @@ class KuroMangaTranslator(
             .build()
 
         val bodyText = executeJsonCall(request)
-        val root = json.parseToJsonElement(bodyText).jsonObject
-        val text = root["content"]
-            ?.jsonArray
+        val root = json.parseToJsonElement(bodyText) as? JsonObject
+        val blocks = root?.get("content") as? JsonArray
+        val text = blocks
             ?.mapNotNull { block ->
-                val obj = block as? JsonObject
-                if (obj?.get("type")?.jsonPrimitive?.content == "text") {
-                    obj["text"]?.jsonPrimitive?.content
+                val obj = block as? JsonObject ?: return@mapNotNull null
+                val blockType = (obj["type"] as? JsonPrimitive)?.contentOrNull
+                if (blockType == "text") {
+                    (obj["text"] as? JsonPrimitive)?.contentOrNull
                 } else {
                     null
                 }
@@ -438,13 +448,13 @@ class KuroMangaTranslator(
             ?.joinToString("\n")
             .orEmpty()
 
-        val usage = root["usage"]?.jsonObject
-        val inTokens = usage?.get("input_tokens")?.jsonPrimitive?.intOrNull ?: 0
-        val outTokens = usage?.get("output_tokens")?.jsonPrimitive?.intOrNull ?: 0
+        val usage = root?.get("usage") as? JsonObject
+        val inTokens = (usage?.get("input_tokens") as? JsonPrimitive)?.intOrNull ?: 0
+        val outTokens = (usage?.get("output_tokens") as? JsonPrimitive)?.intOrNull ?: 0
         return toApiResult(text, targetLang, inTokens, outTokens, model)
     }
 
-    private fun translateWithOcrSpace(
+    private suspend fun translateWithOcrSpace(
         jpegBytes: ByteArray,
         apiKey: String,
         sourceLang: KuroSourceLanguage,
@@ -466,17 +476,24 @@ class KuroMangaTranslator(
             .build()
 
         val bodyText = executeJsonCall(ocrRequest)
-        val root = json.parseToJsonElement(bodyText).jsonObject
-        val isError = root["IsErroredOnProcessing"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false
+        val root = json.parseToJsonElement(bodyText) as? JsonObject
+        val isError = (root?.get("IsErroredOnProcessing") as? JsonPrimitive)
+            ?.contentOrNull
+            ?.toBooleanStrictOrNull()
+            ?: false
         if (isError) {
-            val errMsg = root["ErrorMessage"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.content
-                ?: "OCR processing failed"
+            val errorArray = root?.get("ErrorMessage") as? JsonArray
+            val errMsg = (errorArray?.firstOrNull() as? JsonPrimitive)?.contentOrNull
+                ?: context.stringResource(MR.strings.kuro_ai_error_ocr_failed)
             throw IllegalStateException(errMsg)
         }
 
-        val original = root["ParsedResults"]
-            ?.jsonArray
-            ?.mapNotNull { it.jsonObject["ParsedText"]?.jsonPrimitive?.content?.trim() }
+        val parsedResults = root?.get("ParsedResults") as? JsonArray
+        val original = parsedResults
+            ?.mapNotNull { entry ->
+                val parsedObj = entry as? JsonObject
+                (parsedObj?.get("ParsedText") as? JsonPrimitive)?.contentOrNull?.trim()
+            }
             ?.filter { it.isNotEmpty() }
             ?.joinToString(" ")
             .orEmpty()
@@ -485,9 +502,14 @@ class KuroMangaTranslator(
             throw IllegalStateException(context.stringResource(MR.strings.kuro_ai_no_text_detected))
         }
 
+        val resolvedSource = if (sourceLang == KuroSourceLanguage.AUTO) {
+            inferOcrScriptLanguage(original)
+        } else {
+            sourceLang.code
+        }
         val translated = translateViaMyMemory(
             text = original,
-            sourceCode = if (sourceLang == KuroSourceLanguage.AUTO) "en" else sourceLang.code,
+            sourceCode = resolvedSource,
             targetCode = targetLang.code,
         )
 
@@ -502,7 +524,29 @@ class KuroMangaTranslator(
         )
     }
 
-    private fun translateViaMyMemory(
+    private fun inferOcrScriptLanguage(text: String): String {
+        var hasKana = false
+        var hasHangul = false
+        var hasHan = false
+        var hasCyrillic = false
+        for (ch in text) {
+            when (ch) {
+                in '\u3040'..'\u30FF' -> hasKana = true
+                in '\uAC00'..'\uD7AF', in '\u1100'..'\u11FF' -> hasHangul = true
+                in '\u4E00'..'\u9FFF' -> hasHan = true
+                in '\u0400'..'\u04FF' -> hasCyrillic = true
+            }
+        }
+        return when {
+            hasKana -> "ja"
+            hasHangul -> "ko"
+            hasHan -> "zh-CN"
+            hasCyrillic -> "ru"
+            else -> "en"
+        }
+    }
+
+    private suspend fun translateViaMyMemory(
         text: String,
         sourceCode: String,
         targetCode: String,
@@ -514,12 +558,20 @@ class KuroMangaTranslator(
             .url("https://api.mymemory.translated.net/get?q=$q&langpair=$langPair")
             .get()
             .build()
-        return runCatching {
-            val raw = executeJsonCall(req)
-            val root = json.parseToJsonElement(raw).jsonObject
-            root["responseData"]?.jsonObject?.get("translatedText")?.jsonPrimitive?.content?.trim()
-                ?.takeIf { it.isNotEmpty() } ?: text
-        }.getOrDefault(text)
+        val raw = executeJsonCall(req)
+        val root = json.parseToJsonElement(raw) as? JsonObject
+        val statusCode = (root?.get("responseStatus") as? JsonPrimitive)?.intOrNull
+        if (statusCode != null && statusCode != 200) {
+            val detail = (root["responseDetails"] as? JsonPrimitive)?.contentOrNull
+                ?: context.stringResource(MR.strings.kuro_ai_error_translation_failed)
+            throw IllegalStateException(detail)
+        }
+        val responseData = root?.get("responseData") as? JsonObject
+        return (responseData?.get("translatedText") as? JsonPrimitive)
+            ?.contentOrNull
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: throw IllegalStateException(context.stringResource(MR.strings.kuro_ai_error_translation_failed))
     }
 
     private fun toApiResult(
@@ -542,13 +594,37 @@ class KuroMangaTranslator(
         )
     }
 
-    private fun executeJsonCall(request: Request): String {
-        aiHttpClient.newCall(request).execute().use { response ->
+    private suspend fun executeJsonCall(request: Request): String {
+        executeAwait(request).use { response ->
             val bodyText = response.body.string()
             if (!response.isSuccessful) {
                 throw buildHttpException(response.code, bodyText)
             }
             return bodyText
+        }
+    }
+
+    private suspend fun executeAwait(request: Request): Response {
+        val call = aiHttpClient.newCall(request)
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(e)
+                        }
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        if (continuation.isActive) {
+                            continuation.resume(response)
+                        } else {
+                            response.close()
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -570,8 +646,8 @@ class KuroMangaTranslator(
         val root = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
             ?: return trimmed.take(160)
         val errObj = root["error"] as? JsonObject
-        val msg = errObj?.get("message")?.jsonPrimitive?.content
-            ?: root["message"]?.jsonPrimitive?.content
+        val msg = (errObj?.get("message") as? JsonPrimitive)?.contentOrNull
+            ?: (root["message"] as? JsonPrimitive)?.contentOrNull
             ?: trimmed.take(160)
         return msg.take(160)
     }

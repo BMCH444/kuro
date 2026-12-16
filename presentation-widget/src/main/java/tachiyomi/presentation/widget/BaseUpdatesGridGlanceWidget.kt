@@ -7,6 +7,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -34,6 +36,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.dpToPx
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -74,7 +77,7 @@ abstract class BaseUpdatesGridGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         context.metroGraph<PresentationWidgetGraph>().inject(this)
-        val locked = preferences.useAuthenticator.get()
+        val initialLocked = preferences.useAuthenticator.get()
         val containerModifier = GlanceModifier
             .fillMaxSize()
             .background(background)
@@ -86,10 +89,12 @@ abstract class BaseUpdatesGridGlanceWidget : GlanceAppWidget() {
         val ids = manager.getGlanceIds(javaClass)
         val (rowCount, columnCount) = ids
             .flatMap { manager.getAppWidgetSizes(it) }
-            .maxBy { it.height.value * it.width.value }
-            .calculateRowAndColumnCount(topPadding, bottomPadding)
+            .maxByOrNull { it.height.value * it.width.value }
+            ?.calculateRowAndColumnCount(topPadding, bottomPadding)
+            ?: DpSize(240.dp, 80.dp).calculateRowAndColumnCount(topPadding, bottomPadding)
 
         provideContent {
+            val locked by preferences.useAuthenticator.changes().collectAsState(initial = initialLocked)
             // If app lock enabled, don't do anything
             if (locked) {
                 LockedWidget(
@@ -169,10 +174,16 @@ abstract class BaseUpdatesGridGlanceWidget : GlanceAppWidget() {
                             }
                         }
                         .build()
-                    val bitmap = context.imageLoader.execute(request)
-                        .image
-                        ?.asDrawable(context.resources)
-                        ?.toBitmap()
+                    val bitmap = try {
+                        context.imageLoader.execute(request)
+                            .image
+                            ?.asDrawable(context.resources)
+                            ?.toBitmap()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        null
+                    }
                     Pair(updatesView.mangaId, bitmap)
                 }
         }

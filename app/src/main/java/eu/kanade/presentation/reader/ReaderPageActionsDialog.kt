@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,7 +62,11 @@ fun ReaderPageActionsDialog(
     val cinematic = LocalKuroCinematicUi.current
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
-        Column(modifier = Modifier.padding(bottom = 16.dp, top = if (cinematic) 0.dp else 16.dp)) {
+        Column(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp, top = if (cinematic) 0.dp else 16.dp),
+        ) {
             if (cinematic) {
                 KuroSheetDragHandle()
                 KuroGlassCard(

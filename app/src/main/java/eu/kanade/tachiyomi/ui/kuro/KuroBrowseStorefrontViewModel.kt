@@ -14,6 +14,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
+import eu.kanade.domain.kuro.currentHiddenMangaIds
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.interactor.GetEnabledSources
 import eu.kanade.domain.source.interactor.GetIncognitoState
@@ -21,6 +23,7 @@ import eu.kanade.domain.source.interactor.ToggleSource
 import eu.kanade.domain.source.interactor.ToggleSourcePin
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -33,6 +36,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -40,6 +44,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -56,6 +61,7 @@ import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -86,10 +92,29 @@ enum class KuroSwitcherTab {
     PRIORITY,
 }
 
+sealed interface KuroFeedError {
+    data object SourceNotInstalled : KuroFeedError
+    data object TimedOut : KuroFeedError
+    data object FailedToLoad : KuroFeedError
+    data class Custom(val message: String) : KuroFeedError
+
+    companion object {
+        fun fromThrowable(error: Throwable): KuroFeedError {
+            return if (error is StorefrontTimeoutException) {
+                TimedOut
+            } else {
+                error.message?.takeIf { it.isNotBlank() }?.let(::Custom) ?: FailedToLoad
+            }
+        }
+    }
+}
+
+private class StorefrontTimeoutException : IllegalStateException()
+
 sealed interface KuroPrioritySearchStatus {
     data object Loading : KuroPrioritySearchStatus
     data class Success(val mangas: List<Manga>) : KuroPrioritySearchStatus
-    data class Error(val message: String?) : KuroPrioritySearchStatus
+    data class Error(val error: KuroFeedError) : KuroPrioritySearchStatus
 
     fun isVisible(onlyWithResults: Boolean): Boolean {
         return !onlyWithResults || (this is Success && mangas.isNotEmpty())
@@ -139,15 +164,15 @@ data class KuroBrowseStorefrontState(
     val feedMode: KuroStorefrontFeedMode = KuroStorefrontFeedMode.POPULAR,
     val popularItems: List<Manga> = emptyList(),
     val popularLoading: Boolean = false,
-    val popularError: String? = null,
+    val popularError: KuroFeedError? = null,
     val popularHasNext: Boolean = false,
     val latestItems: List<Manga> = emptyList(),
     val latestLoading: Boolean = false,
-    val latestError: String? = null,
+    val latestError: KuroFeedError? = null,
     val latestHasNext: Boolean = false,
     val filteredItems: List<Manga> = emptyList(),
     val filteredLoading: Boolean = false,
-    val filteredError: String? = null,
+    val filteredError: KuroFeedError? = null,
     val filteredHasNext: Boolean = false,
     val isLoadingMore: Boolean = false,
     val filters: FilterList = FilterList(),
@@ -183,7 +208,7 @@ data class KuroBrowseStorefrontState(
             KuroStorefrontFeedMode.FILTERED -> filteredLoading
         }
 
-    val activeFeedError: String?
+    val activeFeedError: KuroFeedError?
         get() = when (feedMode) {
             KuroStorefrontFeedMode.POPULAR -> popularError
             KuroStorefrontFeedMode.LATEST -> latestError
@@ -232,8 +257,13 @@ class KuroBrowseStorefrontViewModel(
     private val toggleSourcePin: ToggleSourcePin,
     private val toggleSource: ToggleSource,
     private val getIncognitoState: GetIncognitoState,
+    private val getLibraryManga: GetLibraryManga,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
+
+    private val hiddenIdsFlow = kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     private val _state = MutableStateFlow(KuroBrowseStorefrontState())
     val state: StateFlow<KuroBrowseStorefrontState> = _state.asStateFlow()
@@ -362,8 +392,12 @@ class KuroBrowseStorefrontViewModel(
     @Composable
     fun observeManga(manga: Manga): androidx.compose.runtime.State<Manga> {
         return produceState(initialValue = manga, manga.id, manga.url, manga.source) {
-            getManga.subscribe(manga.url, manga.source)
-                .filterNotNull()
+            combine(
+                getManga.subscribe(manga.url, manga.source).filterNotNull(),
+                hiddenIdsFlow,
+            ) { resolved, hiddenIds ->
+                if (resolved.id in hiddenIds) resolved.copy(favorite = false) else resolved
+            }
                 .collectLatest { value = it }
         }
     }
@@ -409,7 +443,7 @@ class KuroBrowseStorefrontViewModel(
                     it.copy(
                         popularLoading = false,
                         latestLoading = false,
-                        popularError = "Source not installed",
+                        popularError = KuroFeedError.SourceNotInstalled,
                     )
                 }
                 return@launch
@@ -449,7 +483,7 @@ class KuroBrowseStorefrontViewModel(
         try {
             val result = withTimeoutOrNull(25_000L) {
                 withContext(Dispatchers.IO) { catalogue.getPopularManga(page) }
-            } ?: throw IllegalStateException("Request timed out")
+            } ?: throw StorefrontTimeoutException()
 
             val converted = convertMangas(catalogue.id, result.mangas)
             val hideInLib = sourcePreferences.hideInLibraryItems.get()
@@ -488,7 +522,7 @@ class KuroBrowseStorefrontViewModel(
                 _state.update {
                     it.copy(
                         popularLoading = false,
-                        popularError = e.message ?: "Failed to load",
+                        popularError = KuroFeedError.fromThrowable(e),
                         isLoadingMore = false,
                     )
                 }
@@ -504,7 +538,7 @@ class KuroBrowseStorefrontViewModel(
         try {
             val result = withTimeoutOrNull(25_000L) {
                 withContext(Dispatchers.IO) { catalogue.getLatestUpdates(page) }
-            } ?: throw IllegalStateException("Request timed out")
+            } ?: throw StorefrontTimeoutException()
 
             val converted = convertMangas(catalogue.id, result.mangas)
             val hideInLib = sourcePreferences.hideInLibraryItems.get()
@@ -543,7 +577,7 @@ class KuroBrowseStorefrontViewModel(
                 _state.update {
                     it.copy(
                         latestLoading = false,
-                        latestError = e.message ?: "Failed to load",
+                        latestError = KuroFeedError.fromThrowable(e),
                         isLoadingMore = false,
                     )
                 }
@@ -560,7 +594,7 @@ class KuroBrowseStorefrontViewModel(
         try {
             val result = withTimeoutOrNull(25_000L) {
                 withContext(Dispatchers.IO) { catalogue.getSearchManga(page, "", filters) }
-            } ?: throw IllegalStateException("Request timed out")
+            } ?: throw StorefrontTimeoutException()
 
             val converted = convertMangas(catalogue.id, result.mangas)
             val hideInLib = sourcePreferences.hideInLibraryItems.get()
@@ -600,7 +634,7 @@ class KuroBrowseStorefrontViewModel(
                 _state.update {
                     it.copy(
                         filteredLoading = false,
-                        filteredError = e.message ?: "Failed to load",
+                        filteredError = KuroFeedError.fromThrowable(e),
                         isLoadingMore = false,
                     )
                 }
@@ -613,7 +647,14 @@ class KuroBrowseStorefrontViewModel(
         raw: List<eu.kanade.tachiyomi.source.model.SManga>,
     ): List<Manga> {
         val distinct = raw.map { it.toDomainManga(sourceId) }.distinctBy { it.url }
-        return if (distinct.isEmpty()) emptyList() else networkToLocalManga(distinct)
+        if (distinct.isEmpty()) return emptyList()
+        val persisted = networkToLocalManga(distinct)
+        val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+        return if (hiddenIds.isEmpty()) {
+            persisted
+        } else {
+            persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+        }
     }
 
     fun selectFeedMode(mode: KuroStorefrontFeedMode) {
@@ -662,6 +703,16 @@ class KuroBrowseStorefrontViewModel(
                     fetchFilteredPage(catalogue, current.filters, page = 1, append = false)
                 }
             }
+        }
+    }
+
+    /** Retries the inline Latest rail without switching the active storefront feed away from Popular. */
+    fun retryLatestFeed() {
+        val primaryId = _state.value.primarySource?.id ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val catalogue = sourceManager.getOrStub(primaryId)
+            _state.update { it.copy(latestLoading = true, latestError = null) }
+            fetchLatestPage(catalogue, page = 1, append = false)
         }
     }
 
@@ -1008,14 +1059,14 @@ class KuroBrowseStorefrontViewModel(
                 withContext(searchDispatcher) {
                     source.getSearchManga(1, query, source.getFilterList())
                 }
-            } ?: return KuroPrioritySearchStatus.Error("Request timed out")
+            } ?: return KuroPrioritySearchStatus.Error(KuroFeedError.TimedOut)
 
             val converted = convertMangas(source.id, page.mangas)
             KuroPrioritySearchStatus.Success(converted)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            KuroPrioritySearchStatus.Error(e.message)
+            KuroPrioritySearchStatus.Error(KuroFeedError.fromThrowable(e))
         }
     }
 
@@ -1106,7 +1157,7 @@ class KuroBrowseStorefrontViewModel(
 
     fun onMangaLongClick(manga: Manga, onHaptic: () -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
-            val duplicates = getDuplicateLibraryManga.invoke(manga)
+            val duplicates = getVisibleDuplicates(manga)
             when {
                 manga.favorite -> setDialog(KuroStorefrontDialog.RemoveManga(manga))
                 duplicates.isNotEmpty() -> {
@@ -1114,8 +1165,16 @@ class KuroBrowseStorefrontViewModel(
                 }
                 else -> addFavorite(manga)
             }
-            onHaptic()
+            withContext(Dispatchers.Main) {
+                onHaptic()
+            }
         }
+    }
+
+    private suspend fun getVisibleDuplicates(manga: Manga): List<MangaWithChapterCount> {
+        val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+        val duplicates = getDuplicateLibraryManga.invoke(manga)
+        return if (hiddenIds.isEmpty()) duplicates else duplicates.filterNot { it.manga.id in hiddenIds }
     }
 
     fun changeMangaFavorite(manga: Manga) {
@@ -1161,17 +1220,26 @@ class KuroBrowseStorefrontViewModel(
     }
 
     private suspend fun getAvailableCategories(): List<Category> {
+        val stealth = kuroSecretShelfManager.currentFilterState()
         return getCategories.subscribe()
             .firstOrNull()
-            ?.filterNot { it.isSystemCategory }
+            ?.filterNot { it.isSystemCategory || stealth.isCategoryHidden(it.id) }
             .orEmpty()
     }
 
     fun moveMangaToCategories(manga: Manga, categoryIds: List<Long>) {
         viewModelScope.launch(Dispatchers.IO) {
+            val stealth = kuroSecretShelfManager.currentFilterState()
+            val preservedSecret = if (stealth.isActive && stealth.secretCategoryIds.isNotEmpty()) {
+                getCategories.await(manga.id)
+                    .map { it.id }
+                    .filter { it in stealth.secretCategoryIds }
+            } else {
+                emptyList()
+            }
             setMangaCategories.await(
                 mangaId = manga.id,
-                categoryIds = categoryIds.filter { it != 0L },
+                categoryIds = (categoryIds.filter { it != 0L } + preservedSecret).distinct(),
             )
         }
     }

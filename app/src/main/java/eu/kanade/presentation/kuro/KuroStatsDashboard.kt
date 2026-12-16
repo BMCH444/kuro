@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -421,7 +422,7 @@ private fun KuroActivityChartCard(stats: KuroReadingStats) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ActivityPeriod.entries.forEach { p ->
                         val label = when (p) {
                             ActivityPeriod.DAILY -> stringResource(MR.strings.kuro_stats_period_daily)
@@ -437,7 +438,7 @@ private fun KuroActivityChartCard(stats: KuroReadingStats) {
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = metric == ActivityMetric.CHAPTERS,
                     onClick = { metric = ActivityMetric.CHAPTERS },

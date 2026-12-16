@@ -22,10 +22,13 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
+import eu.kanade.domain.kuro.currentHiddenMangaIds
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -54,6 +58,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -82,8 +87,13 @@ class BrowseSourceViewModel(
     private val getManga: GetManga,
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val getLibraryManga: GetLibraryManga,
     getIncognitoState: GetIncognitoState,
 ) : ViewModel() {
+
+    private val hiddenIdsFlow = kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val state: StateFlow<BrowseSourceViewModel.State>
         field = MutableStateFlow<BrowseSourceViewModel.State>(State(Listing.valueOf(listingQuery)))
@@ -137,8 +147,12 @@ class BrowseSourceViewModel(
             getRemoteManga(sourceId, listing.query ?: "", listing.filters)
         }.flow.map { pagingData ->
             pagingData.map { manga ->
-                getManga.subscribe(manga.url, manga.source)
-                    .map { it ?: manga }
+                combine(
+                    getManga.subscribe(manga.url, manga.source).map { it ?: manga },
+                    hiddenIdsFlow,
+                ) { resolved, hiddenIds ->
+                    if (resolved.id in hiddenIds) resolved.copy(favorite = false) else resolved
+                }
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga)
             }
                 .filter { !hideInLibraryItems || !it.value.favorite }
@@ -306,14 +320,17 @@ class BrowseSourceViewModel(
      * @return List of categories, not including the default category
      */
     suspend fun getCategories(): List<Category> {
+        val stealth = kuroSecretShelfManager.currentFilterState()
         return getCategories.subscribe()
             .firstOrNull()
-            ?.filterNot { it.isSystemCategory }
+            ?.filterNot { it.isSystemCategory || stealth.isCategoryHidden(it.id) }
             .orEmpty()
     }
 
     suspend fun getDuplicateLibraryManga(manga: Manga): List<MangaWithChapterCount> {
-        return getDuplicateLibraryManga.invoke(manga)
+        val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+        val duplicates = getDuplicateLibraryManga.invoke(manga)
+        return if (hiddenIds.isEmpty()) duplicates else duplicates.filterNot { it.manga.id in hiddenIds }
     }
 
     private fun moveMangaToCategories(manga: Manga, vararg categories: Category) {
@@ -322,9 +339,17 @@ class BrowseSourceViewModel(
 
     fun moveMangaToCategories(manga: Manga, categoryIds: List<Long>) {
         viewModelScope.launch(Dispatchers.IO) {
+            val stealth = kuroSecretShelfManager.currentFilterState()
+            val preservedSecret = if (stealth.isActive && stealth.secretCategoryIds.isNotEmpty()) {
+                getCategories.await(manga.id)
+                    .map { it.id }
+                    .filter { it in stealth.secretCategoryIds }
+            } else {
+                emptyList()
+            }
             setMangaCategories.await(
                 mangaId = manga.id,
-                categoryIds = categoryIds.toList(),
+                categoryIds = (categoryIds + preservedSecret).distinct(),
             )
         }
     }

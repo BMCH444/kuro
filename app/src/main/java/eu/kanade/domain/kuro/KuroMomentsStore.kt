@@ -4,11 +4,15 @@ import androidx.compose.runtime.Immutable
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.PreferenceStore
 
 @Immutable
@@ -37,12 +41,24 @@ object KuroMomentTag {
     val all = listOf(EPIC, FUNNY, ART, EMOTIONAL, QUOTE)
 }
 
-@Inject
 @SingleIn(AppScope::class)
-class KuroMomentsStore(
+class KuroMomentsStore private constructor(
     preferenceStore: PreferenceStore,
     private val json: Json,
+    scope: CoroutineScope?,
 ) {
+    @Inject
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+        @AppCoroutineScope scope: CoroutineScope,
+    ) : this(preferenceStore, json, scope as CoroutineScope?)
+
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+    ) : this(preferenceStore, json, null)
+
     private val preference = preferenceStore.getString(
         key = "kuro_moments_v1",
         defaultValue = "[]",
@@ -50,6 +66,14 @@ class KuroMomentsStore(
 
     private val _moments = MutableStateFlow(decode(json, preference.get()))
     val moments: StateFlow<List<KuroMoment>> = _moments.asStateFlow()
+
+    init {
+        scope?.launch {
+            preference.changes()
+                .drop(1)
+                .collect { raw -> _moments.value = decode(json, raw) }
+        }
+    }
 
     fun getAllSnapshot(): List<KuroMoment> = _moments.value
 

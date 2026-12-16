@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -26,6 +27,10 @@ fun BrowseExtensionsScreen() {
     val searchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
     val tab = extensionsTab(extensionsViewModel)
     val snackbarHostState = remember { SnackbarHostState() }
+
+    BackHandler(enabled = searchQuery != null) {
+        extensionsViewModel.search(null)
+    }
 
     Scaffold(
         topBar = { scrollBehavior ->

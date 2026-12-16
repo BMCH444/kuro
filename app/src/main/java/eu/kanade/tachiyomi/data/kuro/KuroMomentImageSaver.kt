@@ -4,10 +4,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.core.graphics.scale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -66,6 +71,7 @@ object KuroMomentImageSaver {
                 decoded
             }
 
+            ensureActive()
             val fileName = "moment_${momentId.replace(Regex("[^A-Za-z0-9_-]"), "_")}.jpg"
             val dir = momentsDir(context)
             val dest = File(dir, fileName)
@@ -76,12 +82,23 @@ object KuroMomentImageSaver {
                     return@withContext null
                 }
             }
-            if (dest.exists()) dest.delete()
-            if (!tmp.renameTo(dest)) {
-                tmp.copyTo(dest, overwrite = true)
-                tmp.delete()
+            try {
+                Files.move(
+                    tmp.toPath(),
+                    dest.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    tmp.toPath(),
+                    dest.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
             fileName
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             null
         } finally {

@@ -60,6 +60,7 @@ fun KuroFloatingNavBar(
     val haptic = LocalHapticFeedback.current
     val primary = MaterialTheme.colorScheme.primary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
     val tertiary = MaterialTheme.colorScheme.tertiary
     val outlineVariant = MaterialTheme.colorScheme.outlineVariant
 
@@ -72,8 +73,8 @@ fun KuroFloatingNavBar(
             ),
         )
     }
-    val activePillBrush = remember(primaryContainer, primary) {
-        Brush.horizontalGradient(listOf(primaryContainer, primary.copy(alpha = 0.85f)))
+    val activePillBrush = remember(primaryContainer, secondaryContainer) {
+        Brush.horizontalGradient(listOf(primaryContainer, secondaryContainer))
     }
     val transparentBrush = remember { Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)) }
 
@@ -200,6 +201,7 @@ fun KuroFloatingNavBar(
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
                                     if (badgeCount > 0) {
                                         Spacer(modifier = Modifier.width(4.dp))

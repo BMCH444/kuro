@@ -11,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.interactor.GetSourcesWithFavoriteCount
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import logcat.LogPriority
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.source.model.Source
 import kotlin.time.Duration.Companion.seconds
 
@@ -33,10 +35,28 @@ import kotlin.time.Duration.Companion.seconds
 class MigrateSourceViewModel(
     private val preferences: SourcePreferences,
     private val getSourcesWithFavoriteCount: GetSourcesWithFavoriteCount,
+    getLibraryManga: GetLibraryManga,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val _channel = Channel<Event>(Int.MAX_VALUE)
     val channel = _channel.receiveAsFlow()
+
+    private val hiddenCountsBySourceFlow = combine(
+        getLibraryManga.subscribe(),
+        kuroSecretShelfManager.filterState,
+    ) { library, stealth ->
+        if (!stealth.isActive) {
+            emptyMap()
+        } else {
+            library
+                .asSequence()
+                .distinctBy { it.id }
+                .filter { stealth.isHidden(it.id, it.categories) }
+                .groupingBy { it.manga.source }
+                .eachCount()
+        }
+    }
 
     val state: StateFlow<State> = combine(
         getSourcesWithFavoriteCount.subscribe()
@@ -44,12 +64,21 @@ class MigrateSourceViewModel(
                 logcat(LogPriority.ERROR, it)
                 _channel.send(Event.FailedFetchingSourcesWithCount)
             },
+        hiddenCountsBySourceFlow,
         preferences.migrationSortingMode.changes(),
         preferences.migrationSortingDirection.changes(),
-    ) { sources, sortingMode, sortingDirection ->
+    ) { sources, hiddenCounts, sortingMode, sortingDirection ->
+        val visibleSources = if (hiddenCounts.isEmpty()) {
+            sources
+        } else {
+            sources.mapNotNull { (source, count) ->
+                val remaining = count - (hiddenCounts[source.id] ?: 0)
+                if (remaining > 0L) source to remaining else null
+            }
+        }
         State(
             isLoading = false,
-            items = sources,
+            items = visibleSources,
             sortingMode = sortingMode,
             sortingDirection = sortingDirection,
         )

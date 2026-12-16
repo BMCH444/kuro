@@ -52,7 +52,11 @@ fun Scaffold(
         modifier = modifier.nestedScroll(topBarScrollBehavior.nestedScrollConnection),
         topBar = { topBar(topBarScrollBehavior) },
         bottomBar = bottomBar,
-        snackbarHost = snackbarHost,
+        snackbarHost = {
+            Box(modifier = Modifier.padding(bottom = extraNavBottom)) {
+                snackbarHost()
+            }
+        },
         floatingActionButton = {
             Box(
                 Modifier

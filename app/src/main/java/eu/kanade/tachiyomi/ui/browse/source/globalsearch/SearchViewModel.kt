@@ -6,23 +6,31 @@ import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
+import eu.kanade.domain.kuro.currentHiddenMangaIds
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -38,7 +46,12 @@ abstract class SearchViewModel(
     private val networkToLocalManga: NetworkToLocalManga,
     private val getManga: GetManga,
     private val preferences: SourcePreferences,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val getLibraryManga: GetLibraryManga,
 ) : ViewModel() {
+
+    private val hiddenIdsFlow = kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val state: StateFlow<State>
         field = MutableStateFlow<State>(initialState)
@@ -83,9 +96,13 @@ abstract class SearchViewModel(
 
     @Composable
     fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
-        return produceState(initialValue = initialManga) {
-            getManga.subscribe(initialManga.url, initialManga.source)
-                .filterNotNull()
+        return produceState(initialValue = initialManga, initialManga.id, initialManga.url, initialManga.source) {
+            combine(
+                getManga.subscribe(initialManga.url, initialManga.source).filterNotNull(),
+                hiddenIdsFlow,
+            ) { manga, hiddenIds ->
+                if (manga.id in hiddenIds) manga.copy(favorite = false) else manga
+            }
                 .collectLatest { manga ->
                     value = manga
                 }
@@ -174,14 +191,22 @@ abstract class SearchViewModel(
                             source.getSearchManga(1, query, source.getFilterList())
                         }
 
-                        val titles = page.mangas
+                        val persisted = page.mangas
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
                             .let { networkToLocalManga(it) }
+                        val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+                        val titles = if (hiddenIds.isEmpty()) {
+                            persisted
+                        } else {
+                            persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+                        }
 
                         if (isActive) {
                             updateItem(source, SearchItemResult.Success(titles))
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         if (isActive) {
                             updateItem(source, SearchItemResult.Error(e))

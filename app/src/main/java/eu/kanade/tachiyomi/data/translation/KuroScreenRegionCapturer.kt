@@ -40,33 +40,50 @@ object KuroScreenRegionCapturer {
         }
 
         val bitmap = createBitmap(clamped.width(), clamped.height(), Bitmap.Config.ARGB_8888)
+        var pixelCopyFinished = false
         val success = suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation {
+                if (pixelCopyFinished && !bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+            }
             try {
                 PixelCopy.request(
                     window,
                     clamped,
                     bitmap,
                     { result ->
+                        pixelCopyFinished = true
                         if (continuation.isActive) {
                             continuation.resume(result == PixelCopy.SUCCESS)
+                        } else if (!bitmap.isRecycled) {
+                            bitmap.recycle()
                         }
                     },
                     Handler(Looper.getMainLooper()),
                 )
             } catch (_: Throwable) {
+                pixelCopyFinished = true
                 if (continuation.isActive) {
                     continuation.resume(false)
+                } else if (!bitmap.isRecycled) {
+                    bitmap.recycle()
                 }
             }
         }
 
         if (!success) {
-            bitmap.recycle()
+            if (!bitmap.isRecycled) bitmap.recycle()
             return null
         }
 
-        return withContext(Dispatchers.Default) {
-            encodeScaledJpeg(bitmap, maxDim = maxDim, jpegQuality = jpegQuality)
+        return try {
+            withContext(Dispatchers.Default) {
+                encodeScaledJpeg(bitmap, maxDim = maxDim, jpegQuality = jpegQuality)
+            }
+        } catch (t: Throwable) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            throw t
         }
     }
 

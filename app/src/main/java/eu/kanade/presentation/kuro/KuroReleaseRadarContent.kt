@@ -154,7 +154,7 @@ fun KuroReleaseRadarContent(
                                         Icon(
                                             imageVector = MaterialSymbols.Rounded.CalendarMonth,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(28.dp),
                                         )
                                     }

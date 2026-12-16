@@ -1444,4 +1444,10 @@
     <string name="kuro_browse_view_grid">شبكة</string>
     <string name="kuro_browse_view_list">قائمة</string>
     <string name="kuro_browse_rank_badge">#%1$d</string>
+    <string name="kuro_browse_source_not_installed">المصدر غير مثبت</string>
+    <string name="kuro_browse_request_timed_out">انتهت مهلة الطلب</string>
+    <string name="kuro_browse_failed_to_load">فشل التحميل</string>
+    <string name="kuro_moments_chapter_page">%1$s • ص.%2$d</string>
+    <string name="kuro_ai_error_ocr_failed">فشلت معالجة قراءة النص (OCR)</string>
+    <string name="kuro_ai_error_translation_failed">فشلت الترجمة</string>
 </resources>

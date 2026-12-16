@@ -50,6 +50,7 @@ fun KuroBrowseStorefrontScreen(
         onSelectFeedMode = viewModel::selectFeedMode,
         onRefreshPrimary = viewModel::refreshPrimarySource,
         onRetryFeed = viewModel::retryActiveFeed,
+        onRetryLatest = viewModel::retryLatestFeed,
         onLoadMore = viewModel::loadMore,
         onOpenFilterSheet = viewModel::openFilterSheet,
         onToggleDisplayMode = viewModel::toggleDisplayMode,

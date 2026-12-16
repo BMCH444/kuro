@@ -120,7 +120,7 @@ fun KuroUpNextContent(
                                     Icon(
                                         imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(28.dp),
                                     )
                                 }
@@ -285,7 +285,7 @@ private fun KuroUpNextRowCard(
                     onClick = onClickReadNow,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
                     modifier = Modifier.size(38.dp),
                 ) {

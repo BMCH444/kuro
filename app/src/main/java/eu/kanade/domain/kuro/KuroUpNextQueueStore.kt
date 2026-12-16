@@ -3,18 +3,34 @@ package eu.kanade.domain.kuro
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.PreferenceStore
 
-@Inject
 @SingleIn(AppScope::class)
-class KuroUpNextQueueStore(
+class KuroUpNextQueueStore private constructor(
     preferenceStore: PreferenceStore,
     private val json: Json,
+    scope: CoroutineScope?,
 ) {
+    @Inject
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+        @AppCoroutineScope scope: CoroutineScope,
+    ) : this(preferenceStore, json, scope as CoroutineScope?)
+
+    constructor(
+        preferenceStore: PreferenceStore,
+        json: Json,
+    ) : this(preferenceStore, json, null)
+
     private val preference = preferenceStore.getString(
         key = "kuro_up_next_queue_v1",
         defaultValue = "[]",
@@ -22,6 +38,14 @@ class KuroUpNextQueueStore(
 
     private val _queueIds = MutableStateFlow(decode(json, preference.get()))
     val queueIds: StateFlow<List<Long>> = _queueIds.asStateFlow()
+
+    init {
+        scope?.launch {
+            preference.changes()
+                .drop(1)
+                .collect { raw -> _queueIds.value = decode(json, raw) }
+        }
+    }
 
     fun contains(mangaId: Long): Boolean = mangaId in _queueIds.value
 

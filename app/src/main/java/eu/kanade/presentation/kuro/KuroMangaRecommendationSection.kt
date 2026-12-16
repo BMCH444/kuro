@@ -133,7 +133,7 @@ fun KuroLikeDislikeRow(
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 contentColor = if (isLiked) {
-                    MaterialTheme.colorScheme.primary
+                    MaterialTheme.colorScheme.onPrimaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -164,7 +164,7 @@ fun KuroLikeDislikeRow(
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 contentColor = if (isDisliked) {
-                    MaterialTheme.colorScheme.error
+                    MaterialTheme.colorScheme.onErrorContainer
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
