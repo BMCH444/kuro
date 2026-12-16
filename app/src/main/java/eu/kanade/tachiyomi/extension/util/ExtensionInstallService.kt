@@ -66,6 +66,11 @@ class ExtensionInstallService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    // shortService foreground services must stop when the system timeout fires (Android 15+).
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopSelf(startId)
+    }
+
     companion object {
         private const val EXTRA_INSTALLER = "EXTRA_INSTALLER"
 

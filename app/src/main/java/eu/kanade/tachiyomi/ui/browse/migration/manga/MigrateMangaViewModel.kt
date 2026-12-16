@@ -10,6 +10,8 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -30,6 +32,7 @@ import logcat.LogPriority
 import mihon.core.common.utils.mutate
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetFavorites
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import kotlin.time.Duration.Companion.seconds
@@ -39,6 +42,8 @@ class MigrateMangaViewModel(
     @Assisted private val sourceId: Long,
     private val sourceManager: SourceManager,
     private val getFavorites: GetFavorites,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val getLibraryManga: GetLibraryManga,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -55,7 +60,12 @@ class MigrateMangaViewModel(
 
     private val selection = MutableStateFlow(emptySet<Long>())
 
-    private val favorites = getFavorites.subscribe(sourceId)
+    private val favorites = combine(
+        getFavorites.subscribe(sourceId),
+        kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga),
+    ) { manga, hiddenIds ->
+        if (hiddenIds.isEmpty()) manga else manga.filterNot { it.id in hiddenIds }
+    }
         .catch {
             logcat(LogPriority.ERROR, it)
             _events.send(MigrationMangaEvent.FailedFetchingFavorites)

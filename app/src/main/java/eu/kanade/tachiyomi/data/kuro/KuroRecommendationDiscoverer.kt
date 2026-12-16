@@ -3,12 +3,16 @@ package eu.kanade.tachiyomi.data.kuro
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.kuro.currentHiddenMangaIds
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetFavorites
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
@@ -22,6 +26,8 @@ class KuroRecommendationDiscoverer(
     private val getFavorites: GetFavorites,
     private val getAllManga: GetAllManga,
     private val networkToLocalManga: NetworkToLocalManga,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val getLibraryManga: GetLibraryManga,
 ) {
 
     /**
@@ -30,7 +36,8 @@ class KuroRecommendationDiscoverer(
      */
     suspend fun discoverLocalCandidates(pageOffset: Int = 1): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
-            val favorites = getFavorites.await()
+            val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
+            val favorites = getFavorites.await().filterNot { it.id in hiddenIds }
             val existingLocal = getAllManga.await()
             val existingKeys = existingLocal.mapTo(HashSet()) { it.source to it.url }
 
@@ -86,5 +93,6 @@ class KuroRecommendationDiscoverer(
             }
             discoveredCount
         }
+            .onFailure { if (it is CancellationException) throw it }
     }
 }

@@ -5,6 +5,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.getAndSet
@@ -18,7 +21,16 @@ import tachiyomi.domain.updates.service.UpdatesPreferences
 class UpdatesSettingsViewModel(
     val updatesPreferences: UpdatesPreferences,
     val getCategories: GetCategories,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
+
+    /** Categories without Secret Shelf entries while the shelf is locked. */
+    val visibleCategories: Flow<List<Category>> = combine(
+        getCategories.subscribe(),
+        kuroSecretShelfManager.filterState,
+    ) { categories, stealth ->
+        if (stealth.isActive) categories.filterNot { stealth.isCategoryHidden(it.id) } else categories
+    }
 
     val includedCategories = updatesPreferences.filterIncludedCategories
     val excludedCategories = updatesPreferences.filterExcludedCategories

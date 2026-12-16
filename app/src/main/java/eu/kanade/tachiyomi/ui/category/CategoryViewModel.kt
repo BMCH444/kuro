@@ -9,6 +9,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -36,6 +37,7 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class CategoryViewModel(
     @AppCoroutineScope private val appScope: CoroutineScope,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val getCategories: GetCategories,
     private val createCategoryWithName: CreateCategoryWithName,
     private val deleteCategory: DeleteCategory,
@@ -51,9 +53,12 @@ class CategoryViewModel(
     val state: StateFlow<CategoryScreenState> = combine(
         getCategories.subscribe(),
         dialog,
-    ) { categories, dialog ->
+        kuroSecretShelfManager.filterState,
+    ) { categories, dialog, stealth ->
         CategoryScreenState.Success(
-            categories = categories.filterNot(Category::isSystemCategory),
+            categories = categories
+                .filterNot(Category::isSystemCategory)
+                .filterNot { stealth.isCategoryHidden(it.id) },
             dialog = dialog,
         )
     }

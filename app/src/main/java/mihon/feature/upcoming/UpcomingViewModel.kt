@@ -11,6 +11,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.util.insertSeparatorsReversed
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.SubscriberGate
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.upcoming.service.UpcomingPreferences
 import kotlin.time.Clock
@@ -46,7 +49,17 @@ class UpcomingViewModel(
     private val getUpcomingManga: GetUpcomingManga,
     val getCategories: GetCategories,
     val upcomingPreferences: UpcomingPreferences,
+    kuroSecretShelfManager: KuroSecretShelfManager,
+    getLibraryManga: GetLibraryManga,
 ) : ViewModel() {
+
+    /** Categories without Secret Shelf entries while the shelf is locked. */
+    val visibleCategories: Flow<List<Category>> = combine(
+        getCategories.subscribe(),
+        kuroSecretShelfManager.filterState,
+    ) { categories, stealth ->
+        if (stealth.isActive) categories.filterNot { stealth.isCategoryHidden(it.id) } else categories
+    }
 
     private val subscriberGate = SubscriberGate()
 
@@ -72,14 +85,19 @@ class UpcomingViewModel(
         }
         .distinctUntilChanged()
 
-    private val upcoming = getUpcomingItemPreferenceFlow()
-        .distinctUntilChanged()
-        .flatMapLatest {
-            getUpcomingManga.subscribe(
-                excludedCategories = it.filterExcludedCategories,
-                includedCategories = it.filterIncludedCategories,
-            )
-        }
+    private val upcoming = combine(
+        getUpcomingItemPreferenceFlow()
+            .distinctUntilChanged()
+            .flatMapLatest {
+                getUpcomingManga.subscribe(
+                    excludedCategories = it.filterExcludedCategories,
+                    includedCategories = it.filterIncludedCategories,
+                )
+            },
+        kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga),
+    ) { list, hiddenIds ->
+        if (hiddenIds.isEmpty()) list else list.filterNot { it.id in hiddenIds }
+    }
         .distinctUntilChanged()
         .map { it.toUpcomingUIModels() }
         .flowOn(Dispatchers.Default)

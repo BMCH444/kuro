@@ -7,6 +7,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.kuro.hiddenMangaIdsFlow
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.KuroDownloadMetricsSnapshot
 import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tachiyomi.domain.download.service.KuroDownloadSchedule
 import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -33,9 +36,16 @@ class DownloadQueueViewModel(
     private val downloadManager: DownloadManager,
     private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
     private val smartDownloadManager: KuroSmartDownloadManager,
+    kuroSecretShelfManager: KuroSecretShelfManager,
+    getLibraryManga: GetLibraryManga,
 ) : ViewModel() {
 
-    val state: StateFlow<List<DownloadQueueSection>> = downloadManager.queueState
+    val state: StateFlow<List<DownloadQueueSection>> = combine(
+        downloadManager.queueState,
+        kuroSecretShelfManager.hiddenMangaIdsFlow(getLibraryManga),
+    ) { queue, hiddenIds ->
+        if (hiddenIds.isEmpty()) queue else queue.filterNot { it.manga.id in hiddenIds }
+    }
         .map { downloads ->
             downloads
                 .groupBy { it.source.id }

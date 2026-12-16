@@ -20,7 +20,6 @@ import eu.kanade.tachiyomi.data.download.KuroDownloadMetrics
 import eu.kanade.tachiyomi.data.download.KuroDownloadTriggerWorker
 import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
 import eu.kanade.tachiyomi.util.system.toast
-import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

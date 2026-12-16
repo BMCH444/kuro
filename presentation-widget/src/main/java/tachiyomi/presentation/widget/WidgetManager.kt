@@ -6,6 +6,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,8 @@ class WidgetManager(
             .onEach {
                 try {
                     widgets.forEach { it.updateAll(context) }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     this.logcat(LogPriority.ERROR, e) { "Failed to update widget" }
                 }

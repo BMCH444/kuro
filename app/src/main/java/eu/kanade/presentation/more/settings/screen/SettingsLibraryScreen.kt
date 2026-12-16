@@ -54,7 +54,12 @@ data object SettingsLibraryScreen : SearchableSettings {
         val context = LocalContext.current
         val getCategories = remember { context.appGraph.getCategories }
         val libraryPreferences = remember { context.appGraph.libraryPreferences }
-        val allCategories by getCategories.subscribe().collectAsState(initial = emptyList())
+        val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
+        val rawCategories by getCategories.subscribe().collectAsState(initial = emptyList())
+        val stealth by secretShelfManager.filterState.collectAsState(initial = secretShelfManager.currentFilterState())
+        val allCategories = remember(rawCategories, stealth) {
+            rawCategories.filterNot { stealth.isCategoryHidden(it.id) }
+        }
 
         return listOf(
             getCategoriesGroup(allCategories, libraryPreferences),
