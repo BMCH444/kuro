@@ -1423,9 +1423,9 @@
     <string name="kuro_hub_section_app">Kuro &amp; Settings</string>
     <string name="kuro_manga_progress">Reading Progress: %1$d / %2$d</string>
     <string name="kuro_genre_search_all_sources">Filter this genre across all sources</string>
-    <string name="kuro_genre_explorer_title">Cross-Source Genre Explorer</string>
+    <string name="kuro_genre_explorer_title">Genre Explorer</string>
     <string name="kuro_genre_explorer_short">Genres</string>
-    <string name="kuro_genre_search_field_hint">Filter genres or enter optional title…</string>
+    <string name="kuro_genre_search_field_hint">Filter genres or title…</string>
     <string name="kuro_genre_add_custom">Add "%1$s"</string>
     <string name="kuro_genre_tap_hint">Tap once to include • Tap again to exclude</string>
     <string name="kuro_genre_status_any">Any Status</string>
@@ -1468,8 +1468,8 @@
     <string name="kuro_genre_tag_magic">Magic</string>
     <string name="kuro_genre_tag_manhwa">Manhwa</string>
     <string name="kuro_browse_discover_genres">Explore Genres</string>
-    <string name="kuro_browse_discover_genres_sub">Filter across all installed sites</string>
-    <string name="kuro_browse_global_search_sub">Search by title everywhere</string>
+    <string name="kuro_browse_discover_genres_sub">All sites by genre</string>
+    <string name="kuro_browse_global_search_sub">All sites by title</string>
     <string name="kuro_pref_dynamic_cover_theme">Dynamic Cover-Art Theme</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">Adapt manga detail screen accent colors from the cover artwork</string>
     <string name="kuro_reader_presets_title">Reader Presets</string>
@@ -1657,4 +1657,37 @@
     <string name="kuro_vault_import_done_title">Kuro Vault Restored</string>
     <string name="kuro_vault_import_done_msg">Restored %1$d presets, %2$d filters, %3$d Up Next items, %4$d moments, %5$d sessions, and %6$d bookmarks.</string>
     <string name="kuro_vault_import_error">Invalid or unreadable Kuro Vault file</string>
+
+    <!-- Kuro Browse Storefront & Priority Search -->
+    <string name="kuro_pref_browse_storefront">Kuro Storefront Browse</string>
+    <string name="kuro_pref_browse_storefront_summary">Showcase content from your primary site directly in Browse and search all extensions by priority</string>
+    <string name="kuro_browse_search_all_hint">Search all extensions…</string>
+    <string name="kuro_browse_choose_site">Choose Site</string>
+    <string name="kuro_browse_search_priority">Search Priority</string>
+    <string name="kuro_browse_priority_hint">Your Browse storefront site is always #1. Move sites up or down to set search result order.</string>
+    <string name="kuro_browse_active_site">Active #1</string>
+    <string name="kuro_browse_make_primary">Set #1</string>
+    <string name="kuro_browse_reset_priority">Reset Order</string>
+    <string name="kuro_browse_filter_sites_hint">Filter installed sites…</string>
+    <string name="kuro_browse_all_languages">All</string>
+    <string name="kuro_browse_all_sources_item">All Sources &amp; Catalogs</string>
+    <string name="kuro_browse_classic_mode_item">Classic Sources View</string>
+    <string name="kuro_browse_manage_extensions">Manage Extensions</string>
+    <string name="kuro_browse_open_btn">Open</string>
+    <string name="kuro_browse_featured_label">Featured • #1 %1$s</string>
+    <string name="kuro_browse_see_all">See all</string>
+    <string name="kuro_browse_popular_on">Popular on %1$s</string>
+    <string name="kuro_browse_latest_on">Latest on %1$s</string>
+    <string name="kuro_browse_filtered_on">Filtered on %1$s</string>
+    <string name="kuro_browse_scope_all_priority">All (Priority)</string>
+    <string name="kuro_browse_scope_primary_only">Only %1$s</string>
+    <string name="kuro_browse_searching_progress">Searching %1$d / %2$d sites by priority…</string>
+    <string name="kuro_browse_load_more">Load more</string>
+    <string name="kuro_browse_no_sources_title">No sources installed yet</string>
+    <string name="kuro_browse_no_sources_sub">Install manga extensions or pick a repository to turn Browse into your live manga storefront.</string>
+    <string name="kuro_browse_install_extensions">Browse Extensions</string>
+    <string name="kuro_browse_switch_site">Switch Site</string>
+    <string name="kuro_browse_view_grid">Grid</string>
+    <string name="kuro_browse_view_list">List</string>
+    <string name="kuro_browse_rank_badge">#%1$d</string>
 </resources>

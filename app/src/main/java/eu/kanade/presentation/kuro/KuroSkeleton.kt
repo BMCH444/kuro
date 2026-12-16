@@ -139,3 +139,148 @@ fun KuroHomeSkeleton(
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
+
+@Composable
+fun KuroBrowseGridSkeleton(
+    contentPadding: PaddingValues,
+    columns: Int = 2,
+    modifier: Modifier = Modifier,
+) {
+    val brush = rememberKuroShimmerBrush()
+    val safeColumns = columns.coerceIn(2, 4)
+    val rows = 3
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(start = 10.dp, top = 12.dp, end = 10.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        repeat(rows) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                repeat(safeColumns) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        KuroSkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f),
+                            shape = RoundedCornerShape(14.dp),
+                            brush = brush,
+                        )
+                        KuroSkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .height(12.dp),
+                            shape = RoundedCornerShape(4.dp),
+                            brush = brush,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun KuroBrowseStorefrontSkeleton(
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val brush = rememberKuroShimmerBrush()
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        KuroSkeletonBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+            shape = RoundedCornerShape(24.dp),
+            brush = brush,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            repeat(3) {
+                KuroSkeletonBox(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp),
+                    shape = RoundedCornerShape(17.dp),
+                    brush = brush,
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            KuroSkeletonBox(
+                modifier = Modifier
+                    .width(136.dp)
+                    .height(18.dp),
+                shape = RoundedCornerShape(6.dp),
+                brush = brush,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                repeat(3) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        KuroSkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(2f / 3f),
+                            shape = RoundedCornerShape(14.dp),
+                            brush = brush,
+                        )
+                        KuroSkeletonBox(
+                            modifier = Modifier
+                                .fillMaxWidth(0.78f)
+                                .height(11.dp),
+                            shape = RoundedCornerShape(4.dp),
+                            brush = brush,
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            KuroSkeletonBox(
+                modifier = Modifier
+                    .width(150.dp)
+                    .height(18.dp),
+                shape = RoundedCornerShape(6.dp),
+                brush = brush,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                repeat(2) {
+                    KuroSkeletonBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(2f / 3f),
+                        shape = RoundedCornerShape(14.dp),
+                        brush = brush,
+                    )
+                }
+            }
+        }
+    }
+}

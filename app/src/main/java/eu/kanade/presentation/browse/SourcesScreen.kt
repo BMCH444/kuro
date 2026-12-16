@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.components.BaseSourceItem
 import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.kuro.KuroSectionDividerHeader
@@ -284,8 +285,9 @@ private fun KuroBrowseQuickActionsRow(
                         Text(
                             text = stringResource(MR.strings.kuro_browse_discover_genres_sub),
                             style = MaterialTheme.typography.labelSmall,
+                            lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -327,8 +329,9 @@ private fun KuroBrowseQuickActionsRow(
                         Text(
                             text = stringResource(MR.strings.kuro_browse_global_search_sub),
                             style = MaterialTheme.typography.labelSmall,
+                            lineHeight = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

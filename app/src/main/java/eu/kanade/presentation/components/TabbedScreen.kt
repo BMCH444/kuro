@@ -175,6 +175,7 @@ private fun KuroSegmentedBrowseTabs(
                     ) {
                         Text(
                             text = stringResource(tab.titleRes),
+                            modifier = Modifier.weight(1f, fill = false),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) {
@@ -187,6 +188,7 @@ private fun KuroSegmentedBrowseTabs(
                         )
                         val count = tab.badgeNumber ?: 0
                         if (count > 0) {
+                            val badgeText = if (count > 99) "99+" else count.toString()
                             Surface(
                                 shape = CircleShape,
                                 color = if (selected) {
@@ -196,7 +198,7 @@ private fun KuroSegmentedBrowseTabs(
                                 },
                             ) {
                                 Text(
-                                    text = count.toString(),
+                                    text = badgeText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (selected) {
@@ -204,7 +206,10 @@ private fun KuroSegmentedBrowseTabs(
                                     } else {
                                         MaterialTheme.colorScheme.onPrimary
                                     },
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                 )
                             }
                         }

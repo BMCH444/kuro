@@ -15,6 +15,7 @@ import eu.kanade.domain.kuro.KuroGenreChipState
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
+import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.Dispatchers
@@ -214,21 +215,24 @@ class KuroGenreExploreViewModel(
             val enabledLanguages = sourcePreferences.enabledLanguages.get()
             val disabledSources = sourcePreferences.disabledSources.get()
             val pinnedSources = sourcePreferences.pinnedSources.get()
+            val primaryId = sourcePreferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L }
+            val priorityOrder = sourcePreferences.kuroSourcePriorityOrder.get()
 
-            val targetSources = sourceManager.getAll()
-                .filter { src ->
-                    !src.isLocal() &&
-                        src !is StubSource &&
-                        src.legacyLang in enabledLanguages &&
-                        "${src.id}" !in disabledSources &&
-                        (!snapshot.pinnedOnly || "${src.id}" in pinnedSources)
-                }
-                .sortedWith(
-                    compareBy(
-                        { "${it.id}" !in pinnedSources },
-                        { it.name.lowercase() },
-                    ),
-                )
+            val targetSources = KuroSourcePriorityEngine.sortByPriority(
+                items = sourceManager.getAll()
+                    .filter { src ->
+                        !src.isLocal() &&
+                            src !is StubSource &&
+                            src.legacyLang in enabledLanguages &&
+                            "${src.id}" !in disabledSources &&
+                            (!snapshot.pinnedOnly || "${src.id}" in pinnedSources)
+                    },
+                idSelector = { it.id },
+                nameSelector = { it.name },
+                primarySourceId = primaryId,
+                customOrder = priorityOrder,
+                pinnedIds = pinnedSources,
+            )
 
             if (targetSources.isEmpty()) {
                 _state.update {
@@ -266,7 +270,13 @@ class KuroGenreExploreViewModel(
                         statusFilter = snapshot.statusFilter,
                     )
                     if (isActive) {
-                        updateEntry(source.id, outcome, pinnedSources)
+                        updateEntry(
+                            sourceId = source.id,
+                            status = outcome,
+                            pinnedSources = pinnedSources,
+                            primarySourceId = primaryId,
+                            priorityOrder = priorityOrder,
+                        )
                     }
                 }
             }.awaitAll()
@@ -328,6 +338,8 @@ class KuroGenreExploreViewModel(
         sourceId: Long,
         status: KuroGenreSourceStatus,
         pinnedSources: Set<String>,
+        primarySourceId: Long?,
+        priorityOrder: List<Long>,
     ) {
         _state.update { current ->
             val updated = current.entries.map { entry ->
@@ -335,7 +347,22 @@ class KuroGenreExploreViewModel(
             }.sortedWith(
                 compareBy<KuroGenreSourceEntry>(
                     { it.status.sortBucket() },
-                    { "${it.source.id}" !in pinnedSources },
+                    { entry ->
+                        KuroSourcePriorityEngine.rankKey(
+                            entry.source.id,
+                            primarySourceId,
+                            priorityOrder,
+                            pinnedSources,
+                        ).first
+                    },
+                    { entry ->
+                        KuroSourcePriorityEngine.rankKey(
+                            entry.source.id,
+                            primarySourceId,
+                            priorityOrder,
+                            pinnedSources,
+                        ).second
+                    },
                     { it.source.name.lowercase() },
                 ),
             )

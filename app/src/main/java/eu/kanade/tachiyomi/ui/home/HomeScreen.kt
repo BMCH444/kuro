@@ -246,7 +246,11 @@ fun HomeScreen() {
                             .height(104.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, navScrimColor.copy(alpha = 0.88f)),
+                                    listOf(
+                                        Color.Transparent,
+                                        navScrimColor.copy(alpha = 0.85f),
+                                        navScrimColor,
+                                    ),
                                 ),
                             ),
                     )
@@ -264,6 +268,7 @@ fun HomeScreen() {
                             }
                         },
                         badgeProvider = { tab -> tabBadge(tab) },
+                        badgeCountProvider = { tab -> tabBadgeCount(tab) },
                     )
                 }
             }
@@ -388,7 +393,7 @@ private fun NavigationSuiteItem(
 }
 
 @Composable
-private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
+private fun tabBadgeCount(tab: TopLevelRoute): Int {
     val context = LocalContext.current
     val count by produceState(initialValue = 0, tab) {
         val graph = context.appGraph
@@ -411,7 +416,14 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
             else -> value = 0
         }
     }
+    return count
+}
+
+@Composable
+private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
+    val count = tabBadgeCount(tab)
     if (count <= 0) return null
+    val badgeText = if (count > 99) "99+" else count.toString()
     return {
         Badge {
             val desc = when (tab) {
@@ -430,7 +442,10 @@ private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
                 else -> null
             }
             Text(
-                text = count.toString(),
+                text = badgeText,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
                 modifier = Modifier.semantics {
                     if (desc != null) contentDescription = desc
                 },

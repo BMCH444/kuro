@@ -9,6 +9,7 @@ import eu.kanade.presentation.browse.SourceOptionsDialog
 import eu.kanade.presentation.browse.SourcesScreen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mihon.core.navigation.BrowseSourceRoute
@@ -28,10 +29,18 @@ fun sourcesTab(): TabContent {
     val navigator = LocalNavigator.current
     val viewModel = metroViewModel<SourcesViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cinematic = LocalKuroCinematicUi.current
 
-    return TabContent(
-        titleRes = MR.strings.label_sources,
-        actions = listOf(
+    val actions = if (cinematic) {
+        listOf(
+            AppBar.Action(
+                title = stringResource(MR.strings.action_filter),
+                icon = MaterialSymbols.Rounded.FilterList,
+                onClick = { navigator.push(SourcesFilterRoute) },
+            ),
+        )
+    } else {
+        listOf(
             AppBar.Action(
                 title = stringResource(MR.strings.kuro_genre_explorer_title),
                 icon = MaterialSymbols.Rounded.Explore,
@@ -47,7 +56,12 @@ fun sourcesTab(): TabContent {
                 icon = MaterialSymbols.Rounded.FilterList,
                 onClick = { navigator.push(SourcesFilterRoute) },
             ),
-        ),
+        )
+    }
+
+    return TabContent(
+        titleRes = MR.strings.label_sources,
+        actions = actions,
         content = { contentPadding, snackbarHostState ->
             SourcesScreen(
                 state = state,

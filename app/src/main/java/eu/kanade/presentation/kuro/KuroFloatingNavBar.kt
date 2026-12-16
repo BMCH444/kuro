@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ fun KuroFloatingNavBar(
     onSelectTab: (TopLevelRoute) -> Unit,
     badgeProvider: @Composable (TopLevelRoute) -> (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    badgeCountProvider: @Composable (TopLevelRoute) -> Int = { 0 },
 ) {
     val motion = LocalKuroMotionEnabled.current
     val haptic = LocalHapticFeedback.current
@@ -78,7 +81,7 @@ fun KuroFloatingNavBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -98,11 +101,12 @@ fun KuroFloatingNavBar(
                 tabs.forEach { tab ->
                     val selected = selectedTab == tab
                     val options = tab.options(selected)
-                    val badge = badgeProvider(tab)
+                    val badgeCount = badgeCountProvider(tab)
+                    val badge = if (badgeCount == 0) badgeProvider(tab) else null
                     val interactionSource = remember(tab) { MutableInteractionSource() }
 
                     val weight by animateFloatAsState(
-                        targetValue = if (selected) 1.55f else 1f,
+                        targetValue = if (selected) 2.15f else 1f,
                         animationSpec = if (motion) {
                             spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -114,7 +118,7 @@ fun KuroFloatingNavBar(
                         label = "nav_pill_weight",
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 0.96f,
+                        targetValue = if (selected) 1.06f else 0.96f,
                         animationSpec = if (motion) spring(Spring.DampingRatioMediumBouncy) else snap(),
                         label = "nav_icon_scale",
                     )
@@ -139,7 +143,7 @@ fun KuroFloatingNavBar(
                                     onSelectTab(tab)
                                 },
                             )
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(
@@ -152,14 +156,30 @@ fun KuroFloatingNavBar(
                                     contentDescription = options.title,
                                     tint = contentColor,
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(20.dp)
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
                                         },
                                 )
                             }
-                            if (badge != null) {
+                            if (!selected && badgeCount > 0) {
+                                val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text(
+                                                text = badgeText,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Clip,
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    iconComposable()
+                                }
+                            } else if (!selected && badge != null) {
                                 BadgedBox(badge = { badge() }) { iconComposable() }
                             } else {
                                 iconComposable()
@@ -171,15 +191,38 @@ fun KuroFloatingNavBar(
                                 exit = if (motion) fadeOut() + shrinkHorizontally() else fadeOut(),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = options.title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
                                         color = contentColor,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                    if (badgeCount > 0) {
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.error,
+                                        ) {
+                                            Text(
+                                                text = badgeText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onError,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Clip,
+                                                modifier = Modifier.padding(
+                                                    horizontal = 4.dp,
+                                                    vertical = 1.dp,
+                                                ),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

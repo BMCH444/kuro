@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
@@ -51,9 +52,9 @@ abstract class SearchViewModel(
     private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
     private var searchJob: Job? = null
 
-    private val enabledLanguages = sourcePreferences.enabledLanguages.get()
-    private val disabledSources = sourcePreferences.disabledSources.get()
-    protected val pinnedSources = sourcePreferences.pinnedSources.get()
+    private val enabledLanguages get() = sourcePreferences.enabledLanguages.get()
+    private val disabledSources get() = sourcePreferences.disabledSources.get()
+    protected val pinnedSources get() = sourcePreferences.pinnedSources.get()
 
     private var lastQuery: String? = null
     private var lastSourceFilter: SourceFilter? = null
@@ -61,9 +62,13 @@ abstract class SearchViewModel(
     protected var extensionFilter: String? = null
 
     open val sortComparator = { map: Map<Source, SearchItemResult> ->
+        val primaryId = preferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L }
+        val customOrder = preferences.kuroSourcePriorityOrder.get()
+        val currentPinned = pinnedSources
         compareBy<Source>(
             { (map[it] as? SearchItemResult.Success)?.isEmpty ?: true },
-            { "${it.id}" !in pinnedSources },
+            { KuroSourcePriorityEngine.rankKey(it.id, primaryId, customOrder, currentPinned).first },
+            { KuroSourcePriorityEngine.rankKey(it.id, primaryId, customOrder, currentPinned).second },
             { "${it.name.lowercase()} (${it.legacyLang})" },
         )
     }
@@ -88,14 +93,16 @@ abstract class SearchViewModel(
     }
 
     open suspend fun getEnabledSources(): List<Source> {
-        return sourceManager.getAll()
+        val sources = sourceManager.getAll()
             .filter { (it.legacyLang in enabledLanguages || it.isLocal()) && "${it.id}" !in disabledSources }
-            .sortedWith(
-                compareBy(
-                    { "${it.id}" !in pinnedSources },
-                    { "${it.name.lowercase()} (${it.legacyLang})" },
-                ),
-            )
+        return KuroSourcePriorityEngine.sortByPriority(
+            items = sources,
+            idSelector = { it.id },
+            nameSelector = { "${it.name} (${it.legacyLang})" },
+            primarySourceId = preferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L },
+            customOrder = preferences.kuroSourcePriorityOrder.get(),
+            pinnedIds = pinnedSources,
+        )
     }
 
     private suspend fun getSelectedSources(): List<Source> {

@@ -1177,9 +1177,9 @@
     <string name="kuro_hub_section_app">التطبيق والإعدادات</string>
     <string name="kuro_manga_progress">تقدم القراءة: %1$d / %2$d</string>
     <string name="kuro_genre_search_all_sources">ابحث بهذا التصنيف في كل المواقع</string>
-    <string name="kuro_genre_explorer_title">مستكشف التصنيفات الشامل</string>
+    <string name="kuro_genre_explorer_title">استكشاف التصنيفات</string>
     <string name="kuro_genre_explorer_short">التصنيفات</string>
-    <string name="kuro_genre_search_field_hint">تصفية التصنيفات أو كتابة اسم مانغا (اختياري)…</string>
+    <string name="kuro_genre_search_field_hint">ابحث عن تصنيف أو عنوان…</string>
     <string name="kuro_genre_add_custom">إضافة «%1$s»</string>
     <string name="kuro_genre_tap_hint">اضغط مرة للتضمين • ومرتين للاستبعاد</string>
     <string name="kuro_genre_status_any">كل الحالات</string>
@@ -1222,8 +1222,8 @@
     <string name="kuro_genre_tag_magic">سحر</string>
     <string name="kuro_genre_tag_manhwa">مانهوا</string>
     <string name="kuro_browse_discover_genres">استكشاف التصنيفات</string>
-    <string name="kuro_browse_discover_genres_sub">فلترة عبر كل المواقع المثبتة</string>
-    <string name="kuro_browse_global_search_sub">بحث شامل بالاسم في كل المواقع</string>
+    <string name="kuro_browse_discover_genres_sub">فلترة كل المواقع</string>
+    <string name="kuro_browse_global_search_sub">بحث في كل المواقع</string>
     <string name="kuro_pref_dynamic_cover_theme">تلوين ديناميكي من الغلاف</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">استخراج لون صفحة المانغا وأزرارها تلقائياً من ألوان غلافها</string>
     <string name="kuro_reader_presets_title">بروفيلات القراءة السريعة</string>
@@ -1411,4 +1411,37 @@
     <string name="kuro_vault_import_done_title">تمت استعادة خزنة Kuro</string>
     <string name="kuro_vault_import_done_msg">تمت استعادة %1$d بروفيل، %2$d فلتر، %3$d في قائمة التالي، %4$d لحظة، %5$d جلسة قراءة، و%6$d إشارة صفحة.</string>
     <string name="kuro_vault_import_error">ملف خزنة Kuro غير صالح أو تعذرت قراءته</string>
+
+    <!-- Kuro Browse Storefront & Priority Search -->
+    <string name="kuro_pref_browse_storefront">واجهة Kuro لمتجر المواقع في التصفح</string>
+    <string name="kuro_pref_browse_storefront_summary">عرض محتوى موقعك الرئيسي مباشرة في التصفح مع البحث الشامل في الإضافات حسب الأولوية</string>
+    <string name="kuro_browse_search_all_hint">ابحث في كل إضافاتك…</string>
+    <string name="kuro_browse_choose_site">اختيار الموقع</string>
+    <string name="kuro_browse_search_priority">أولوية البحث</string>
+    <string name="kuro_browse_priority_hint">موقع التصفح الرئيسي يكون دائماً #1. ارفع أو نزّل المواقع لتحديد ترتيب ظهورها في البحث.</string>
+    <string name="kuro_browse_active_site">الرئيسي #1</string>
+    <string name="kuro_browse_make_primary">تعيين #1</string>
+    <string name="kuro_browse_reset_priority">إعادة الترتيب</string>
+    <string name="kuro_browse_filter_sites_hint">ابحث في المواقع المثبتة…</string>
+    <string name="kuro_browse_all_languages">الكل</string>
+    <string name="kuro_browse_all_sources_item">قائمة كل المصادر</string>
+    <string name="kuro_browse_classic_mode_item">التصفح الكلاسيكي</string>
+    <string name="kuro_browse_manage_extensions">إدارة الإضافات</string>
+    <string name="kuro_browse_open_btn">افتح</string>
+    <string name="kuro_browse_featured_label">الأبرز • #1 %1$s</string>
+    <string name="kuro_browse_see_all">عرض الكل</string>
+    <string name="kuro_browse_popular_on">الأكثر شهرة في %1$s</string>
+    <string name="kuro_browse_latest_on">الأحدث في %1$s</string>
+    <string name="kuro_browse_filtered_on">نتائج الفلتر في %1$s</string>
+    <string name="kuro_browse_scope_all_priority">الكل (حسب الأولوية)</string>
+    <string name="kuro_browse_scope_primary_only">%1$s فقط</string>
+    <string name="kuro_browse_searching_progress">جاري البحث في %1$d من %2$d موقع حسب الأولوية…</string>
+    <string name="kuro_browse_load_more">عرض المزيد</string>
+    <string name="kuro_browse_no_sources_title">لا توجد مصادر مثبتة بعد</string>
+    <string name="kuro_browse_no_sources_sub">ثبّت إضافات المانغا أولاً ليظهر لك محتواها مباشرة داخل شاشة التصفح.</string>
+    <string name="kuro_browse_install_extensions">تصفح الإضافات</string>
+    <string name="kuro_browse_switch_site">تبديل الموقع</string>
+    <string name="kuro_browse_view_grid">شبكة</string>
+    <string name="kuro_browse_view_list">قائمة</string>
+    <string name="kuro_browse_rank_badge">#%1$d</string>
 </resources>

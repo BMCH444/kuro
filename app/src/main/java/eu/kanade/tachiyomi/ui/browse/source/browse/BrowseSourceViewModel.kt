@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +60,7 @@ import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.service.SourceManager
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
@@ -127,22 +130,33 @@ class BrowseSourceViewModel(
      * Flow of Pager flow tied to [State.listing]
      */
     private val hideInLibraryItems = sourcePreferences.hideInLibraryItems.get()
+    private val listingPagerCache = ConcurrentHashMap<Listing, Flow<PagingData<StateFlow<Manga>>>>()
+
+    private fun buildPagerFlow(listing: Listing): Flow<PagingData<StateFlow<Manga>>> {
+        return Pager(PagingConfig(pageSize = 25)) {
+            getRemoteManga(sourceId, listing.query ?: "", listing.filters)
+        }.flow.map { pagingData ->
+            pagingData.map { manga ->
+                getManga.subscribe(manga.url, manga.source)
+                    .map { it ?: manga }
+                    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga)
+            }
+                .filter { !hideInLibraryItems || !it.value.favorite }
+        }
+            .cachedIn(viewModelScope)
+    }
+
     val mangaPagerFlowFlow = state.map { it.source to it.listing }
         .filter { (source, _) -> source != null }
         .map { (_, listing) -> listing }
         .distinctUntilChanged()
         .map { listing ->
-            Pager(PagingConfig(pageSize = 25)) {
-                getRemoteManga(sourceId, listing.query ?: "", listing.filters)
-            }.flow.map { pagingData ->
-                pagingData.map { manga ->
-                    getManga.subscribe(manga.url, manga.source)
-                        .map { it ?: manga }
-                        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga)
+            when (listing) {
+                Listing.Popular, Listing.Latest -> listingPagerCache.getOrPut(listing) {
+                    buildPagerFlow(listing)
                 }
-                    .filter { !hideInLibraryItems || !it.value.favorite }
+                is Listing.Search -> buildPagerFlow(listing)
             }
-                .cachedIn(viewModelScope)
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyFlow())
 

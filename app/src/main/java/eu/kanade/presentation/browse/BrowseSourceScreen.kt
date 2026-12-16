@@ -16,6 +16,8 @@ import eu.kanade.presentation.browse.components.BrowseSourceComfortableGrid
 import eu.kanade.presentation.browse.components.BrowseSourceCompactGrid
 import eu.kanade.presentation.browse.components.BrowseSourceList
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.kuro.KuroBrowseGridSkeleton
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +75,11 @@ fun BrowseSourceContent(
     }
 
     if (mangaList.itemCount == 0 && mangaList.loadState.refresh is LoadState.Loading) {
-        LoadingScreen(Modifier.padding(contentPadding))
+        if (LocalKuroCinematicUi.current) {
+            KuroBrowseGridSkeleton(contentPadding = contentPadding)
+        } else {
+            LoadingScreen(Modifier.padding(contentPadding))
+        }
         return
     }
 
