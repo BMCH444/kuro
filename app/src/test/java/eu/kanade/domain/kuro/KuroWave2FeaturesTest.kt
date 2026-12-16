@@ -5,7 +5,6 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
-import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
@@ -339,7 +338,7 @@ class KuroWave2FeaturesTest {
                 )
             }
             val sessionStore = mockk<KuroReadingSessionStore>()
-            every { sessionStore.getAllSnapshot() } returns listOf(
+            coEvery { sessionStore.getAllSnapshot() } returns listOf(
                 KuroReadingSession(10L, 1L, 100L, 10_000L, true),
                 KuroReadingSession(20L, 2L, 200L, 10_000L, true),
                 KuroReadingSession(30L, 3L, 300L, 10_000L, true),
