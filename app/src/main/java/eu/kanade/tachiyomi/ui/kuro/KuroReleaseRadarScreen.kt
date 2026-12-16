@@ -31,11 +31,14 @@ fun KuroReleaseRadarScreen() {
         onSelectBucket = viewModel::selectBucket,
         onToggleAllStatuses = viewModel::toggleIncludeAllStatuses,
         onRefresh = {
-            val started = viewModel.refreshNow()
-            if (started) {
-                scope.launch {
-                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.updating_library))
+            scope.launch {
+                val started = viewModel.refreshNow()
+                val msgRes = if (started) {
+                    MR.strings.updating_library
+                } else {
+                    MR.strings.update_already_running
                 }
+                snackbarHostState.showSnackbar(context.stringResource(msgRes))
             }
         },
         onClickManga = { mangaId ->

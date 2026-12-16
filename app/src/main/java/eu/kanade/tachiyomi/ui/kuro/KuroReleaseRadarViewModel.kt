@@ -134,7 +134,7 @@ class KuroReleaseRadarViewModel(
         includeAllStatuses.value = !includeAllStatuses.value
     }
 
-    fun refreshNow(): Boolean {
+    suspend fun refreshNow(): Boolean {
         refreshNonce.value++
         return LibraryUpdateWorker.startNow(context.workManager)
     }
