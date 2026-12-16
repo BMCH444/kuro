@@ -26,6 +26,7 @@ fun ReaderPageIndicator(
     currentPage: Int,
     totalPages: Int,
     modifier: Modifier = Modifier,
+    etaText: String? = null,
 ) {
     if (currentPage <= 0 || totalPages <= 0) return
 
@@ -54,12 +55,24 @@ fun ReaderPageIndicator(
                     color = Color(0xFFEAE6F7),
                     letterSpacing = 0.8.sp,
                 )
+                if (!etaText.isNullOrBlank()) {
+                    Text(
+                        text = " • $etaText",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFCBB8FF),
+                    )
+                }
             }
         }
         return
     }
 
-    val text = "$currentPage / $totalPages"
+    val text = if (!etaText.isNullOrBlank()) {
+        "$currentPage / $totalPages • $etaText"
+    } else {
+        "$currentPage / $totalPages"
+    }
 
     val style = TextStyle(
         color = Color(235, 235, 235),

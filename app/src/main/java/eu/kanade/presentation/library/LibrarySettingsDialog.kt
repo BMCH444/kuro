@@ -282,6 +282,10 @@ private fun ColumnScope.DisplayPage(
         pref = viewModel.libraryPreferences.languageBadge,
     )
     CheckboxItem(
+        label = stringResource(MR.strings.kuro_library_status_badge),
+        pref = viewModel.libraryPreferences.statusBadge,
+    )
+    CheckboxItem(
         label = stringResource(MR.strings.action_display_show_continue_reading_button),
         pref = viewModel.libraryPreferences.showContinueReadingButton,
     )

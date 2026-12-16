@@ -115,6 +115,9 @@ data class GenreExploreRoute(
 ) : NavKey
 
 @Serializable
+data object UpNextRoute : NavKey
+
+@Serializable
 data object SupportUsRoute : NavKey
 
 @Serializable

@@ -284,6 +284,14 @@ class ReaderPreferences(
 
     val kuroSkipBlankPages: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_skip_blank_pages", false)
 
+    val kuroScanEnhance: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_scan_enhance", false)
+
+    val kuroAmoledInkInvert: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_amoled_ink_invert", false)
+
+    val kuroChapterEta: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_chapter_eta", true)
+
+    val kuroNeonProgressBar: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_neon_progress_bar", true)
+
     // endregion
 
     enum class FlashColor {

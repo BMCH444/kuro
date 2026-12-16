@@ -39,6 +39,7 @@ import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreExploreScreen
 import eu.kanade.tachiyomi.ui.kuro.KuroRecommendationsScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroUpNextScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialog
@@ -156,6 +157,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<GenreExploreRoute> { route ->
         KuroGenreExploreScreen(initialGenre = route.initialGenre)
+    }
+    entry<UpNextRoute> {
+        KuroUpNextScreen()
     }
     entry<SupportUsRoute>(metadata = TwoPaneSettingsScene.fullScreen()) {
         SupportUsScreen()

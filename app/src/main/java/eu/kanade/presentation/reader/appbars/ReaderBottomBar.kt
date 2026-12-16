@@ -42,6 +42,7 @@ import mihon.icons.custommaterialsymbols.rounded.CropOff
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Crop
+import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import tachiyomi.i18n.MR
@@ -65,6 +66,9 @@ fun ReaderBottomBar(
     isTranslationActive: Boolean = false,
     isTranslating: Boolean = false,
     onClickTranslation: () -> Unit = {},
+    showPresets: Boolean = false,
+    hasActiveVisualPreset: Boolean = false,
+    onClickPresets: () -> Unit = {},
 ) {
     if (!LocalKuroCinematicUi.current) {
         Row(
@@ -145,6 +149,20 @@ fun ReaderBottomBar(
                             modifier = Modifier.size(22.dp),
                         )
                     }
+                }
+            }
+
+            if (showPresets) {
+                IconButton(onClick = onClickPresets) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Palette,
+                        contentDescription = stringResource(MR.strings.kuro_reader_presets_title),
+                        tint = if (hasActiveVisualPreset) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            LocalContentColor.current
+                        },
+                    )
                 }
             }
 
@@ -254,6 +272,20 @@ fun ReaderBottomBar(
                         modifier = Modifier.size(22.dp),
                     )
                 }
+            }
+        }
+
+        if (showPresets) {
+            val presetsLabel = stringResource(MR.strings.kuro_reader_presets_title)
+            KuroReaderDockButton(
+                onClick = onClickPresets,
+                active = hasActiveVisualPreset,
+                contentDescription = presetsLabel,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Palette,
+                    contentDescription = presetsLabel,
+                )
             }
         }
 

@@ -21,6 +21,7 @@ import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -39,6 +40,7 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickRecommendations: () -> Unit = {},
     onClickGenreExplorer: () -> Unit = {},
+    onClickUpNext: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -57,6 +59,7 @@ fun MoreScreen(
             onIncognitoModeChange = onIncognitoModeChange,
             onClickRecommendations = onClickRecommendations,
             onClickGenreExplorer = onClickGenreExplorer,
+            onClickUpNext = onClickUpNext,
             onClickDownloadQueue = onClickDownloadQueue,
             onClickCategories = onClickCategories,
             onClickStats = onClickStats,
@@ -131,6 +134,18 @@ fun MoreScreen(
                     title = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onPreferenceClick = onClickCategories,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.kuro_up_next_title),
+                    subtitle = if (hubStats.upNextCount > 0) {
+                        stringResource(MR.strings.kuro_up_next_count, hubStats.upNextCount)
+                    } else {
+                        null
+                    },
+                    icon = MaterialSymbols.RoundedFilled.PlayArrow,
+                    onPreferenceClick = onClickUpNext,
                 )
             }
             item {

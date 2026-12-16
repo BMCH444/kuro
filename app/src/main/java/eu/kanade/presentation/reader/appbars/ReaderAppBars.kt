@@ -101,6 +101,9 @@ fun ReaderAppBars(
     isTranslationActive: Boolean = false,
     isTranslating: Boolean = false,
     onClickTranslation: () -> Unit = {},
+    showPresets: Boolean = false,
+    hasActiveVisualPreset: Boolean = false,
+    onClickPresets: () -> Unit = {},
 ) {
     val cinematic = LocalKuroCinematicUi.current
     val motion = LocalKuroMotionEnabled.current
@@ -282,6 +285,9 @@ fun ReaderAppBars(
                             isTranslationActive = isTranslationActive,
                             isTranslating = isTranslating,
                             onClickTranslation = onClickTranslation,
+                            showPresets = showPresets,
+                            hasActiveVisualPreset = hasActiveVisualPreset,
+                            onClickPresets = onClickPresets,
                         )
                     }
                 } else {
@@ -306,6 +312,9 @@ fun ReaderAppBars(
                         isTranslationActive = isTranslationActive,
                         isTranslating = isTranslating,
                         onClickTranslation = onClickTranslation,
+                        showPresets = showPresets,
+                        hasActiveVisualPreset = hasActiveVisualPreset,
+                        onClickPresets = onClickPresets,
                     )
                 }
             }

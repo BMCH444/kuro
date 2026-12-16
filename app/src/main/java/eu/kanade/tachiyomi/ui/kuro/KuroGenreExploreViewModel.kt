@@ -13,6 +13,8 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreChipState
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
+import eu.kanade.domain.kuro.KuroSavedGenreSearch
+import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,7 @@ class KuroGenreExploreViewModel(
     private val sourcePreferences: SourcePreferences,
     private val sourceManager: SourceManager,
     private val networkToLocalManga: NetworkToLocalManga,
+    private val savedGenreSearchStore: KuroSavedGenreSearchStore,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -57,6 +60,11 @@ class KuroGenreExploreViewModel(
     val state: StateFlow<KuroGenreExploreState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            savedGenreSearchStore.savedSearches.collect { list ->
+                _state.update { it.copy(savedSearches = list) }
+            }
+        }
         if (!initialGenre.isNullOrBlank()) {
             executeSearch()
         }
@@ -142,6 +150,40 @@ class KuroGenreExploreViewModel(
 
     fun toggleViewMode() {
         _state.update { it.copy(unifiedGridMode = !it.unifiedGridMode) }
+    }
+
+    fun saveCurrentSearch(name: String): Boolean {
+        val snapshot = _state.value
+        return savedGenreSearchStore.save(
+            name = name,
+            searchQuery = snapshot.searchQuery,
+            includedGenres = snapshot.includedGenres,
+            excludedGenres = snapshot.excludedGenres,
+            customGenres = snapshot.customGenres,
+            statusFilterName = snapshot.statusFilter.name,
+            pinnedOnly = snapshot.pinnedOnly,
+        ) != null
+    }
+
+    fun applySavedSearch(saved: KuroSavedGenreSearch) {
+        val resolvedStatus = runCatching {
+            KuroGenreStatusFilter.valueOf(saved.statusFilterName)
+        }.getOrDefault(KuroGenreStatusFilter.ANY)
+        _state.update { current ->
+            current.copy(
+                searchQuery = saved.searchQuery,
+                customGenres = saved.customGenres,
+                includedGenres = saved.includedGenres.toSet(),
+                excludedGenres = saved.excludedGenres.toSet(),
+                statusFilter = resolvedStatus,
+                pinnedOnly = saved.pinnedOnly,
+            )
+        }
+        executeSearch()
+    }
+
+    fun deleteSavedSearch(id: String) {
+        savedGenreSearchStore.delete(id)
     }
 
     fun clearAll() {
@@ -340,6 +382,7 @@ data class KuroGenreExploreState(
     val isSearching: Boolean = false,
     val hasSearched: Boolean = false,
     val entries: List<KuroGenreSourceEntry> = emptyList(),
+    val savedSearches: List<KuroSavedGenreSearch> = emptyList(),
 ) {
     val activeSelectionCount: Int
         get() = includedGenres.size + excludedGenres.size + if (statusFilter != KuroGenreStatusFilter.ANY) 1 else 0

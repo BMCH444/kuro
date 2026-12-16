@@ -140,6 +140,11 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.kuro_pref_motion_enabled),
                     subtitle = stringResource(MR.strings.kuro_pref_motion_enabled_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.kuroDynamicCoverTheme,
+                    title = stringResource(MR.strings.kuro_pref_dynamic_cover_theme),
+                    subtitle = stringResource(MR.strings.kuro_pref_dynamic_cover_theme_summary),
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_app_language),
                     onClick = { navigator.push(AppLanguageRoute) },

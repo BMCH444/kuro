@@ -16,6 +16,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -26,12 +28,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -63,6 +77,8 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -73,16 +89,22 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.kuro.KuroChapterEtaTracker
 import eu.kanade.domain.kuro.KuroPageBookmark
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
+import eu.kanade.domain.kuro.KuroReaderPreset
+import eu.kanade.domain.kuro.KuroReaderPresetStore
 import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
+import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.presentation.kuro.KuroFloatingTranslateFab
 import eu.kanade.presentation.kuro.KuroGestureHudState
 import eu.kanade.presentation.kuro.KuroGestureHudType
+import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
 import eu.kanade.presentation.kuro.KuroReaderGestureHud
+import eu.kanade.presentation.kuro.KuroReaderPresetsSheet
 import eu.kanade.presentation.kuro.KuroRegionSelectionOverlay
 import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
 import eu.kanade.presentation.kuro.KuroTranslationQuickSheet
@@ -150,10 +172,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
@@ -190,6 +218,14 @@ class ReaderActivity : BaseActivity() {
     @Inject private lateinit var kuroMangaTranslator: KuroMangaTranslator
 
     @Inject private lateinit var kuroTranslationManager: KuroTranslationManager
+
+    @Inject private lateinit var kuroReaderPresetStore: KuroReaderPresetStore
+
+    @Inject private lateinit var kuroUpNextQueueStore: KuroUpNextQueueStore
+
+    @Inject private lateinit var getManga: GetManga
+
+    @Inject private lateinit var getNextChapters: GetNextChapters
 
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
     val settingsViewModel by viewModels<ReaderSettingsViewModel> {
@@ -267,6 +303,14 @@ class ReaderActivity : BaseActivity() {
             val allPageBookmarks by kuroPageBookmarkStore.bookmarks.collectAsState()
             var showPageBookmarksSheet by remember { mutableStateOf(false) }
 
+            val kuroScanEnhance by readerPreferences.kuroScanEnhance.collectAsState()
+            val kuroAmoledInkInvert by readerPreferences.kuroAmoledInkInvert.collectAsState()
+            val kuroChapterEta by readerPreferences.kuroChapterEta.collectAsState()
+            val kuroNeonProgressBar by readerPreferences.kuroNeonProgressBar.collectAsState()
+            val customPresets by kuroReaderPresetStore.customPresets.collectAsState()
+            val upNextIds by kuroUpNextQueueStore.queueIds.collectAsState()
+            var showPresetsSheet by remember { mutableStateOf(false) }
+
             val kuroTranslationEnabled by kuroTranslationPreferences.translationEnabled.collectAsState()
             val kuroShowFloatingBtn by kuroTranslationPreferences.showFloatingButton.collectAsState()
             val kuroShowVocab by kuroTranslationPreferences.showVocabBreakdown.collectAsState()
@@ -303,6 +347,43 @@ class ReaderActivity : BaseActivity() {
             val currentChapterId = state.currentChapter?.chapter?.id
             val currentChapterName = state.currentChapter?.chapter?.name.orEmpty()
             val currentPageIndex = (state.currentPage - 1).coerceAtLeast(0)
+
+            val etaTracker = remember { KuroChapterEtaTracker() }
+            var remainingEtaSec by remember { mutableStateOf<Int?>(null) }
+            LaunchedEffect(currentChapterId, state.currentPage, state.totalPages, kuroChapterEta) {
+                if (currentChapterId != null && kuroChapterEta && state.currentPage > 0) {
+                    etaTracker.onPageChanged(
+                        chapterId = currentChapterId,
+                        currentPage = state.currentPage,
+                        nowMillis = System.currentTimeMillis(),
+                    )
+                    remainingEtaSec = etaTracker.estimateRemainingSeconds(
+                        currentPage = state.currentPage,
+                        totalPages = state.totalPages,
+                    )
+                } else {
+                    remainingEtaSec = null
+                }
+            }
+            val etaText = remainingEtaSec?.let { secs ->
+                if (secs < 60) {
+                    stringResource(MR.strings.kuro_reader_eta_less_than_min)
+                } else {
+                    val mins = ((secs + 30) / 60).coerceAtLeast(1)
+                    stringResource(MR.strings.kuro_reader_eta_minutes, mins)
+                }
+            }
+
+            var nextQueuedManga by remember { mutableStateOf<Manga?>(null) }
+            LaunchedEffect(currentMangaId, upNextIds) {
+                val nextId = kuroUpNextQueueStore.nextAfter(currentMangaId)
+                nextQueuedManga = if (nextId != null) {
+                    withContext(Dispatchers.IO) { runCatching { getManga.await(nextId) }.getOrNull() }
+                } else {
+                    null
+                }
+            }
+            var dismissedUpNextBanner by remember(currentChapterId) { mutableStateOf(false) }
             val translationHistoryStats = remember(translationHistory) {
                 kuroTranslationCache.stats()
             }
@@ -498,8 +579,60 @@ class ReaderActivity : BaseActivity() {
                     ReaderPageIndicator(
                         currentPage = state.currentPage,
                         totalPages = state.totalPages,
+                        etaText = etaText,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            .navigationBarsPadding(),
+                    )
+                }
+
+                val targetNextManga = nextQueuedManga
+                val showUpNextJumpBanner = !state.menuVisible &&
+                    !dismissedUpNextBanner &&
+                    state.viewerChapters?.nextChapter == null &&
+                    state.totalPages > 0 &&
+                    state.currentPage == state.totalPages &&
+                    targetNextManga != null
+                if (showUpNextJumpBanner && targetNextManga != null) {
+                    KuroReaderUpNextBanner(
+                        mangaTitle = targetNextManga.title,
+                        onJump = {
+                            gestureScope.launch {
+                                val chapter = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        getNextChapters.await(targetNextManga.id, onlyUnread = true)
+                                            .ifEmpty {
+                                                getNextChapters.await(targetNextManga.id, onlyUnread = false)
+                                            }
+                                            .firstOrNull()
+                                    }.getOrNull()
+                                }
+                                if (chapter != null) {
+                                    currentMangaId?.let { kuroUpNextQueueStore.remove(it) }
+                                    startActivity(newIntent(this@ReaderActivity, targetNextManga.id, chapter.id))
+                                    finish()
+                                } else {
+                                    toast(MR.strings.no_next_chapter)
+                                }
+                            }
+                        },
+                        onDismiss = { dismissedUpNextBanner = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 48.dp),
+                    )
+                }
+
+                if (kuroNeonProgressBar && !state.menuVisible && state.totalPages > 1) {
+                    KuroReaderProgressHairline(
+                        progress = KuroChapterEtaTracker.progressFraction(
+                            currentPage = state.currentPage,
+                            totalPages = state.totalPages,
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
                             .navigationBarsPadding(),
                     )
                 }
@@ -520,6 +653,9 @@ class ReaderActivity : BaseActivity() {
                     isTranslationActive = isSelectingTranslationRegion || activeTranslationResult != null,
                     isTranslating = isTranslatingSnippet,
                     onClickTranslation = startSnipSelection,
+                    showPresets = true,
+                    hasActiveVisualPreset = kuroScanEnhance || kuroAmoledInkInvert || kuroScreenWarmth,
+                    onClickPresets = { showPresetsSheet = true },
                 )
 
                 val showFab = kuroTranslationEnabled &&
@@ -620,6 +756,64 @@ class ReaderActivity : BaseActivity() {
                         )
                     },
                     onDismissRequest = { showPageBookmarksSheet = false },
+                )
+            }
+
+            if (showPresetsSheet) {
+                KuroReaderPresetsSheet(
+                    builtInPresets = kuroReaderPresetStore.builtInPresets,
+                    customPresets = customPresets,
+                    scanEnhance = kuroScanEnhance,
+                    amoledInkInvert = kuroAmoledInkInvert,
+                    onToggleScanEnhance = { readerPreferences.kuroScanEnhance.set(it) },
+                    onToggleAmoledInk = {
+                        readerPreferences.kuroAmoledInkInvert.set(it)
+                        if (it && readerPreferences.invertedColors.get()) {
+                            readerPreferences.invertedColors.set(false)
+                        }
+                    },
+                    onResetVisualFilters = {
+                        readerPreferences.kuroScanEnhance.set(false)
+                        readerPreferences.kuroAmoledInkInvert.set(false)
+                        readerPreferences.kuroScreenWarmth.set(false)
+                        readerPreferences.grayscale.set(false)
+                        readerPreferences.invertedColors.set(false)
+                    },
+                    onApplyPreset = { preset, displayTitle ->
+                        preset.readingModeValue?.let { modeVal ->
+                            settingsViewModel.setReadingMode(ReadingMode.fromPreference(modeVal))
+                        }
+                        readerPreferences.cropBorders.set(preset.cropBorders)
+                        readerPreferences.cropBordersWebtoon.set(preset.cropBorders)
+                        readerPreferences.kuroScanEnhance.set(preset.scanEnhance)
+                        readerPreferences.kuroAmoledInkInvert.set(preset.amoledInkInvert)
+                        if (preset.amoledInkInvert && readerPreferences.invertedColors.get()) {
+                            readerPreferences.invertedColors.set(false)
+                        }
+                        readerPreferences.kuroScreenWarmth.set(preset.screenWarmth)
+                        readerPreferences.kuroScreenWarmthLevel.set(preset.screenWarmthLevel)
+                        readerPreferences.grayscale.set(preset.grayscale)
+                        showPresetsSheet = false
+                        menuToggleToast?.cancel()
+                        menuToggleToast = toast(stringResource(MR.strings.kuro_reader_preset_applied, displayTitle))
+                    },
+                    onSaveCustomPreset = { presetName ->
+                        val saved = kuroReaderPresetStore.saveCustomPreset(
+                            name = presetName,
+                            readingModeValue = viewModel.getMangaReadingMode(resolveDefault = false),
+                            cropBorders = readerPreferences.cropBorders.get(),
+                            scanEnhance = kuroScanEnhance,
+                            amoledInkInvert = kuroAmoledInkInvert,
+                            screenWarmth = kuroScreenWarmth,
+                            screenWarmthLevel = kuroScreenWarmthLevel,
+                            grayscale = general.grayscale,
+                        )
+                        if (saved != null) {
+                            toast(stringResource(MR.strings.kuro_reader_preset_saved, saved.name))
+                        }
+                    },
+                    onDeleteCustomPreset = kuroReaderPresetStore::deleteCustomPreset,
+                    onDismissRequest = { showPresetsSheet = false },
                 )
             }
 
@@ -900,13 +1094,25 @@ class ReaderActivity : BaseActivity() {
     private fun ReaderViewer() {
         val viewer by viewerFlow.collectAsState()
         val general by settingsViewModel.general.collectAsState()
+        val kuroScanEnhance by readerPreferences.kuroScanEnhance.collectAsState()
+        val kuroAmoledInkInvert by readerPreferences.kuroAmoledInkInvert.collectAsState()
         val insets = when {
             !general.fullscreen -> WindowInsets.systemBars
             !general.drawUnderCutout -> WindowInsets.displayCutout
             else -> WindowInsets(0)
         }
-        val colorFilter = remember(general.grayscale, general.invertedColors) {
-            viewerColorFilter(general.grayscale, general.invertedColors)
+        val colorFilter = remember(
+            general.grayscale,
+            general.invertedColors,
+            kuroScanEnhance,
+            kuroAmoledInkInvert,
+        ) {
+            KuroReaderPreset.buildViewerColorMatrixArray(
+                grayscale = general.grayscale,
+                invertedColors = general.invertedColors,
+                scanEnhance = kuroScanEnhance,
+                amoledInkInvert = kuroAmoledInkInvert,
+            )?.let { ColorFilter.colorMatrix(ColorMatrix(it)) }
         }
 
         // Each viewer filters its page images alone: transition, loading and error pages keep their colours.
@@ -1072,6 +1278,9 @@ class ReaderActivity : BaseActivity() {
         isTranslationActive: Boolean = false,
         isTranslating: Boolean = false,
         onClickTranslation: () -> Unit = {},
+        showPresets: Boolean = false,
+        hasActiveVisualPreset: Boolean = false,
+        onClickPresets: () -> Unit = {},
     ) {
         val isHttpSource = state.source is HttpSource
         val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
@@ -1156,6 +1365,9 @@ class ReaderActivity : BaseActivity() {
             isTranslationActive = isTranslationActive,
             isTranslating = isTranslating,
             onClickTranslation = onClickTranslation,
+            showPresets = showPresets,
+            hasActiveVisualPreset = hasActiveVisualPreset,
+            onClickPresets = onClickPresets,
         )
     }
 
@@ -1496,23 +1708,99 @@ class ReaderActivity : BaseActivity() {
     }
 }
 
-private fun viewerColorFilter(grayscale: Boolean, invertedColors: Boolean): ColorFilter? {
-    if (!grayscale && !invertedColors) return null
-    val matrix = ColorMatrix()
-    if (invertedColors) {
-        matrix *= ColorMatrix(
-            floatArrayOf(
-                -1f, 0f, 0f, 0f, 255f,
-                0f, -1f, 0f, 0f, 255f,
-                0f, 0f, -1f, 0f, 255f,
-                0f, 0f, 0f, 1f, 0f,
-            ),
+@Composable
+private fun KuroReaderProgressHairline(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        label = "kuro_reader_progress_hairline",
+    )
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    Box(
+        modifier = modifier
+            .height(2.5.dp)
+            .background(Color.White.copy(alpha = 0.08f)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animatedProgress)
+                .height(2.5.dp)
+                .background(Brush.horizontalGradient(listOf(primary, tertiary))),
         )
     }
-    if (grayscale) {
-        matrix *= ColorMatrix().apply { setToSaturation(0f) }
+}
+
+@Composable
+private fun KuroReaderUpNextBanner(
+    mangaTitle: String,
+    onJump: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    KuroGlassCard(
+        highlightBorder = true,
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = stringResource(MR.strings.kuro_up_next_reader_banner, mangaTitle),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                TextButton(
+                    onClick = onJump,
+                    modifier = Modifier.height(34.dp),
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.kuro_up_next_jump_action),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Close,
+                    contentDescription = stringResource(MR.strings.action_cancel),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
-    return ColorFilter.colorMatrix(matrix)
 }
 
 private const val NANOS_PER_SECOND = 1_000_000_000f

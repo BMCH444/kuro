@@ -24,13 +24,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreChipState
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
+import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.manga.components.MangaCover
@@ -65,11 +70,13 @@ import eu.kanade.tachiyomi.ui.kuro.KuroGenreSourceStatus
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
+import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.TravelExplore
+import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
@@ -81,6 +88,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun KuroGenreExploreContent(
     state: KuroGenreExploreState,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onNavigateUp: () -> Unit,
     onQueryChange: (String) -> Unit,
     onToggleGenre: (String) -> Unit,
@@ -90,10 +98,14 @@ fun KuroGenreExploreContent(
     onToggleViewMode: () -> Unit,
     onClearAll: () -> Unit,
     onExecuteSearch: () -> Unit,
+    onSaveSearch: (String) -> Unit = {},
+    onApplySavedSearch: (KuroSavedGenreSearch) -> Unit = {},
+    onDeleteSavedSearch: (String) -> Unit = {},
     onClickManga: (Long) -> Unit,
     onClickOpenSource: (Long) -> Unit,
 ) {
     var filtersExpanded by rememberSaveable { mutableStateOf(true) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -141,6 +153,7 @@ fun KuroGenreExploreContent(
                 scrollBehavior = scrollBehavior,
             )
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -164,6 +177,9 @@ fun KuroGenreExploreContent(
                         onExecuteSearch = {
                             onExecuteSearch()
                         },
+                        onRequestSaveSearch = { showSaveDialog = true },
+                        onApplySavedSearch = onApplySavedSearch,
+                        onDeleteSavedSearch = onDeleteSavedSearch,
                     )
                 }
             }
@@ -228,6 +244,49 @@ fun KuroGenreExploreContent(
             }
         }
     }
+
+    if (showSaveDialog) {
+        val suggestedName = buildList {
+            state.includedGenres.take(2).forEach { id ->
+                val genre = KuroCrossSourceGenreMatcher.CANONICAL_GENRES.firstOrNull { it.id == id }
+                add(if (genre != null) stringResource(genre.labelRes) else id)
+            }
+            if (isEmpty() && state.searchQuery.isNotBlank()) {
+                add(state.searchQuery.trim())
+            }
+        }.joinToString(" + ").ifBlank { stringResource(MR.strings.kuro_genre_saved_title) }
+        var nameInput by remember(showSaveDialog) { mutableStateOf(suggestedName) }
+
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text(stringResource(MR.strings.kuro_genre_save_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    singleLine = true,
+                    label = { Text(stringResource(MR.strings.kuro_genre_save_name_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = nameInput.isNotBlank(),
+                    onClick = {
+                        onSaveSearch(nameInput)
+                        showSaveDialog = false
+                    },
+                ) {
+                    Text(stringResource(MR.strings.kuro_genre_save_search))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) {
+                    Text(stringResource(MR.strings.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -239,6 +298,9 @@ private fun GenreControlsCard(
     onSelectStatus: (KuroGenreStatusFilter) -> Unit,
     onTogglePinnedOnly: () -> Unit,
     onExecuteSearch: () -> Unit,
+    onRequestSaveSearch: () -> Unit,
+    onApplySavedSearch: (KuroSavedGenreSearch) -> Unit,
+    onDeleteSavedSearch: (String) -> Unit,
 ) {
     KuroGlassCard(highlightBorder = state.activeSelectionCount > 0) {
         Column(
@@ -247,6 +309,41 @@ private fun GenreControlsCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.savedSearches.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(MR.strings.kuro_genre_saved_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.savedSearches, key = { it.id }) { saved ->
+                            AssistChip(
+                                onClick = { onApplySavedSearch(saved) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                label = { Text(text = saved.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.Close,
+                                        contentDescription = stringResource(MR.strings.kuro_genre_clear),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { onDeleteSavedSearch(saved.id) },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = onQueryChange,
@@ -389,13 +486,31 @@ private fun GenreControlsCard(
             } else {
                 stringResource(MR.strings.kuro_genre_search_action_empty)
             }
-            KuroGradientPillButton(
-                text = btnLabel,
-                onClick = onExecuteSearch,
-                icon = MaterialSymbols.Rounded.TravelExplore,
-                enabled = canSearch,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KuroGradientPillButton(
+                    text = btnLabel,
+                    onClick = onExecuteSearch,
+                    icon = MaterialSymbols.Rounded.TravelExplore,
+                    enabled = canSearch,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canSearch) {
+                    OutlinedButton(
+                        onClick = onRequestSaveSearch,
+                        shape = CircleShape,
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.BookmarkAdd,
+                            contentDescription = stringResource(MR.strings.kuro_genre_save_search),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

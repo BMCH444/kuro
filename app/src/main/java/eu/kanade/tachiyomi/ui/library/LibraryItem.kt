@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.library
 
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.manga.model.MangaStatus
 
 data class LibraryItem(
     val libraryManga: LibraryManga,
@@ -18,5 +19,6 @@ data class LibraryItem(
         val unreadCount: Long,
         val isLocal: Boolean,
         val sourceLanguage: String,
+        val status: MangaStatus? = null,
     )
 }

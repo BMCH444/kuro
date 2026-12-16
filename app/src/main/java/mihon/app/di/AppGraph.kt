@@ -10,13 +10,16 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.interactor.TrustExtension
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
+import eu.kanade.domain.kuro.KuroReaderPresetStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
+import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
 import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
+import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
@@ -110,6 +113,9 @@ interface AppGraph : ViewModelGraph {
     val kuroTranslationCache: KuroTranslationCache
     val kuroMangaTranslator: KuroMangaTranslator
     val kuroTranslationManager: KuroTranslationManager
+    val kuroReaderPresetStore: KuroReaderPresetStore
+    val kuroSavedGenreSearchStore: KuroSavedGenreSearchStore
+    val kuroUpNextQueueStore: KuroUpNextQueueStore
     val readerPreferences: ReaderPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences

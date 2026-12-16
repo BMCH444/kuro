@@ -504,6 +504,26 @@ data object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.kuro_reader_skip_blank_pages),
                     subtitle = stringResource(MR.strings.kuro_reader_skip_blank_pages_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroScanEnhance,
+                    title = stringResource(MR.strings.kuro_reader_scan_enhance),
+                    subtitle = stringResource(MR.strings.kuro_reader_scan_enhance_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroAmoledInkInvert,
+                    title = stringResource(MR.strings.kuro_reader_amoled_ink),
+                    subtitle = stringResource(MR.strings.kuro_reader_amoled_ink_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroChapterEta,
+                    title = stringResource(MR.strings.kuro_reader_chapter_eta),
+                    subtitle = stringResource(MR.strings.kuro_reader_chapter_eta_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroNeonProgressBar,
+                    title = stringResource(MR.strings.kuro_reader_neon_progress),
+                    subtitle = stringResource(MR.strings.kuro_reader_neon_progress_summary),
+                ),
             ),
         )
     }

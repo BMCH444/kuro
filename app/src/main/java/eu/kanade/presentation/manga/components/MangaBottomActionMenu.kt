@@ -238,6 +238,7 @@ fun LibraryBottomActionMenu(
     onDeleteClicked: () -> Unit,
     onMigrateClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddToUpNextClicked: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -262,7 +263,7 @@ fun LibraryBottomActionMenu(
                     if (isActive) confirm[toConfirmIndex] = false
                 }
             }
-            val itemOverflow = onDownloadClicked != null
+            val itemOverflow = onDownloadClicked != null || onAddToUpNextClicked != null
             Row(
                 modifier = Modifier
                     .windowInsetsPadding(
@@ -338,6 +339,15 @@ fun LibraryBottomActionMenu(
                             onDismissRequest = { overflowMenuOpen = false },
                             offset = BottomBarMenuDpOffset,
                         ) {
+                            if (onAddToUpNextClicked != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(MR.strings.kuro_up_next_add)) },
+                                    onClick = {
+                                        overflowMenuOpen = false
+                                        onAddToUpNextClicked()
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(MR.strings.migrate)) },
                                 onClick = onMigrateClicked,

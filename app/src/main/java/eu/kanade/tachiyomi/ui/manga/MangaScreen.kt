@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -19,7 +20,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.kuro.KuroCoverColorExtractor
 import eu.kanade.domain.manga.model.toSManga
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroMangaSmartDownloadSheet
@@ -33,6 +36,7 @@ import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.source.Source
@@ -66,6 +70,7 @@ import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import mihon.presentation.core.util.isTabletUi
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
@@ -93,6 +98,11 @@ fun MangaScreen(
     val smartDownloadState by viewModel.smartDownloadState.collectAsStateWithLifecycle()
     val smartDlPrefs = remember { context.appGraph.kuroSmartDownloadPreferences }
     val smartDownloadsEnabled by smartDlPrefs.smartDownloadsEnabled.collectAsState()
+    val uiPreferences = remember { context.appGraph.uiPreferences }
+    val dynamicCoverTheme by uiPreferences.kuroDynamicCoverTheme.collectAsState()
+    val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
+    val upNextIds by upNextQueueStore.queueIds.collectAsState()
+    val scope = rememberCoroutineScope()
 
     if (state is MangaViewModel.State.Loading) {
         LoadingScreen()
@@ -101,6 +111,20 @@ fun MangaScreen(
 
     val successState = state as MangaViewModel.State.Success
     val isHttpSource = remember { successState.source is HttpSource }
+
+    var coverAccentColor by remember(mangaId) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(
+        dynamicCoverTheme,
+        successState.manga.id,
+        successState.manga.thumbnailUrl,
+        successState.manga.coverLastModified,
+    ) {
+        coverAccentColor = if (dynamicCoverTheme) {
+            KuroCoverColorExtractor.extractCoverAccentColor(context, successState.manga)
+        } else {
+            null
+        }
+    }
 
     LaunchedEffect(successState.manga, viewModel.source) {
         if (isHttpSource) {
@@ -114,85 +138,106 @@ fun MangaScreen(
         }
     }
 
-    MangaScreen(
-        state = successState,
-        snackbarHostState = viewModel.snackbarHostState,
-        nextUpdate = successState.manga.expectedNextUpdate,
-        isTabletUi = isTabletUi(),
-        chapterSwipeStartAction = viewModel.chapterSwipeStartAction,
-        chapterSwipeEndAction = viewModel.chapterSwipeEndAction,
-        navigateUp = navigator::pop,
-        onChapterClicked = { openChapter(context, it) },
-        onDownloadChapter = viewModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
-        downloadProgressProvider = viewModel::getDownloadProgress,
-        onAddToLibraryClicked = {
-            if (successState.manga.favorite) {
-                viewModel.showRemoveFromLibraryDialog()
-            } else {
-                viewModel.toggleFavorite()
-            }
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        },
-        onWebViewClicked = {
-            openMangaInWebView(
-                navigator,
-                viewModel.manga,
-                viewModel.source,
-            )
-        }.takeIf { isHttpSource },
-        onWebViewLongClicked = {
-            copyMangaUrl(
-                context,
-                viewModel.manga,
-                viewModel.source,
-            )
-        }.takeIf { isHttpSource },
-        onTrackingClicked = {
-            if (!successState.hasLoggedInTrackers) {
-                navigator.openSettings(SettingsTrackingScreen, isTabletUi)
-            } else {
-                navigator.push(
-                    TrackInfoDialogRoute(
-                        mangaId = successState.manga.id,
-                        mangaTitle = successState.manga.title,
-                        sourceId = successState.source.id,
-                    ),
+    val isInUpNext = successState.manga.id in upNextIds
+    KuroDynamicThemeWrapper(
+        enabled = dynamicCoverTheme && coverAccentColor != null,
+        accentColor = coverAccentColor,
+    ) {
+        MangaScreen(
+            state = successState,
+            snackbarHostState = viewModel.snackbarHostState,
+            nextUpdate = successState.manga.expectedNextUpdate,
+            isTabletUi = isTabletUi(),
+            chapterSwipeStartAction = viewModel.chapterSwipeStartAction,
+            chapterSwipeEndAction = viewModel.chapterSwipeEndAction,
+            navigateUp = navigator::pop,
+            onChapterClicked = { openChapter(context, it) },
+            onDownloadChapter = viewModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
+            downloadProgressProvider = viewModel::getDownloadProgress,
+            onAddToLibraryClicked = {
+                if (successState.manga.favorite) {
+                    viewModel.showRemoveFromLibraryDialog()
+                } else {
+                    viewModel.toggleFavorite()
+                }
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            onWebViewClicked = {
+                openMangaInWebView(
+                    navigator,
+                    viewModel.manga,
+                    viewModel.source,
                 )
-            }
-        },
-        onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
-        onTagGlobalGenreSearch = { tag -> navigator.push(GenreExploreRoute(initialGenre = tag)) },
-        onFilterButtonClicked = viewModel::showSettingsDialog,
-        onRefresh = viewModel::fetchAllFromSource,
-        onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
-        onSearch = { query, global -> performSearch(navigator, resultEventBus, query, global) },
-        onCoverClicked = viewModel::showCoverDialog,
-        onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
-        onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
-        onEditCategoryClicked = viewModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
-        onEditFetchIntervalClicked = viewModel::showSetFetchIntervalDialog.takeIf {
-            successState.manga.favorite
-        },
-        onMigrateClicked = {
-            navigator.push(MigrationConfigRoute(successState.manga.id))
-        }.takeIf { successState.manga.favorite },
-        onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
-        onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
-            !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled
-        },
-        onSelectKuroRating = viewModel::setKuroRating,
-        onToggleKuroLike = viewModel::toggleKuroLike,
-        onToggleKuroDislike = viewModel::toggleKuroDislike,
-        onClickSimilarManga = { id -> navigator.push(MangaRoute(id)) },
-        onMultiBookmarkClicked = viewModel::bookmarkChapters,
-        onMultiMarkAsReadClicked = viewModel::markChaptersRead,
-        onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
-        onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
-        onChapterSwipe = viewModel::chapterSwipe,
-        onChapterSelected = viewModel::toggleSelection,
-        onAllChapterSelected = viewModel::toggleAllSelection,
-        onInvertSelection = viewModel::invertSelection,
-    )
+            }.takeIf { isHttpSource },
+            onWebViewLongClicked = {
+                copyMangaUrl(
+                    context,
+                    viewModel.manga,
+                    viewModel.source,
+                )
+            }.takeIf { isHttpSource },
+            onTrackingClicked = {
+                if (!successState.hasLoggedInTrackers) {
+                    navigator.openSettings(SettingsTrackingScreen, isTabletUi)
+                } else {
+                    navigator.push(
+                        TrackInfoDialogRoute(
+                            mangaId = successState.manga.id,
+                            mangaTitle = successState.manga.title,
+                            sourceId = successState.source.id,
+                        ),
+                    )
+                }
+            },
+            onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+            onTagGlobalGenreSearch = { tag -> navigator.push(GenreExploreRoute(initialGenre = tag)) },
+            onFilterButtonClicked = viewModel::showSettingsDialog,
+            onRefresh = viewModel::fetchAllFromSource,
+            onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
+            onSearch = { query, global -> performSearch(navigator, resultEventBus, query, global) },
+            onCoverClicked = viewModel::showCoverDialog,
+            onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
+            onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
+            onEditCategoryClicked = viewModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
+            onEditFetchIntervalClicked = viewModel::showSetFetchIntervalDialog.takeIf {
+                successState.manga.favorite
+            },
+            onMigrateClicked = {
+                navigator.push(MigrationConfigRoute(successState.manga.id))
+            }.takeIf { successState.manga.favorite },
+            onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
+            onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
+                !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled
+            },
+            isInUpNext = isInUpNext,
+            onToggleUpNext = {
+                val added = upNextQueueStore.toggle(successState.manga.id)
+                scope.launch {
+                    viewModel.snackbarHostState.showSnackbar(
+                        context.stringResource(
+                            if (added) {
+                                MR.strings.kuro_up_next_added_toast
+                            } else {
+                                MR.strings.kuro_up_next_removed_toast
+                            },
+                        ),
+                    )
+                }
+            },
+            onSelectKuroRating = viewModel::setKuroRating,
+            onToggleKuroLike = viewModel::toggleKuroLike,
+            onToggleKuroDislike = viewModel::toggleKuroDislike,
+            onClickSimilarManga = { id -> navigator.push(MangaRoute(id)) },
+            onMultiBookmarkClicked = viewModel::bookmarkChapters,
+            onMultiMarkAsReadClicked = viewModel::markChaptersRead,
+            onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
+            onMultiDeleteClicked = viewModel::showDeleteChapterDialog,
+            onChapterSwipe = viewModel::chapterSwipe,
+            onChapterSelected = viewModel::toggleSelection,
+            onAllChapterSelected = viewModel::toggleAllSelection,
+            onInvertSelection = viewModel::invertSelection,
+        )
+    }
 
     var showScanlatorsDialog by remember { mutableStateOf(false) }
 
@@ -339,6 +384,24 @@ fun MangaScreen(
 
 private fun continueReading(context: Context, unreadChapter: Chapter?) {
     if (unreadChapter != null) openChapter(context, unreadChapter)
+}
+
+@Composable
+private fun KuroDynamicThemeWrapper(
+    enabled: Boolean,
+    accentColor: Int?,
+    content: @Composable () -> Unit,
+) {
+    if (enabled && accentColor != null) {
+        TachiyomiTheme(
+            appTheme = AppTheme.CUSTOM,
+            customSeedColor = accentColor,
+        ) {
+            content()
+        }
+    } else {
+        content()
+    }
 }
 
 private fun openChapter(context: Context, chapter: Chapter) {

@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
@@ -66,6 +67,7 @@ fun LibraryTab() {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
         val started = LibraryUpdateWorker.startNow(context.workManager, category)
@@ -128,6 +130,15 @@ fun LibraryTab() {
                     val selection = state.selection
                     viewModel.clearSelection()
                     navigator.push(MigrationConfigRoute(selection.toList()))
+                },
+                onAddToUpNextClicked = {
+                    val added = upNextQueueStore.addAll(state.selection)
+                    viewModel.clearSelection()
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.stringResource(MR.strings.kuro_up_next_added_bulk_toast, added),
+                        )
+                    }
                 },
             )
         },

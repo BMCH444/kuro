@@ -17,6 +17,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.kuro.KuroReadingGoals
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.presentation.kuro.KuroHubStats
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -42,6 +43,7 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.RecommendationsRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
+import mihon.core.navigation.UpNextRoute
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
@@ -63,6 +65,7 @@ fun MoreTab() {
         onIncognitoModeChange = { viewModel.incognitoMode = it },
         onClickRecommendations = { navigator.push(RecommendationsRoute) },
         onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
+        onClickUpNext = { navigator.push(UpNextRoute) },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
@@ -89,6 +92,7 @@ class MoreViewModel(
     getHistory: GetHistory,
     private val getTotalReadDuration: GetTotalReadDuration,
     kuroReadingSessionStore: KuroReadingSessionStore,
+    kuroUpNextQueueStore: KuroUpNextQueueStore,
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
@@ -101,7 +105,8 @@ class MoreViewModel(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
         kuroReadingSessionStore.sessions,
-    ) { library, history, sessions ->
+        kuroUpNextQueueStore.queueIds,
+    ) { library, history, sessions, queueIds ->
         val distinctLibrary = library.distinctBy { it.id }
         val totalReadDuration = runCatching { getTotalReadDuration.await() }.getOrDefault(0L)
         val computed = KuroStatsCalculator.calculate(
@@ -116,6 +121,7 @@ class MoreViewModel(
             libraryCount = distinctLibrary.size,
             streakDays = computed.currentStreakDays,
             totalReadingMinutes = (computed.totalReadDurationMs / 60_000L).coerceAtLeast(0L),
+            upNextCount = queueIds.size,
         )
     }
         .flowOn(Dispatchers.Default)

@@ -53,6 +53,7 @@ import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.TravelExplore
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -66,6 +67,7 @@ data class KuroHubStats(
     val libraryCount: Int = 0,
     val streakDays: Int = 0,
     val totalReadingMinutes: Long = 0L,
+    val upNextCount: Int = 0,
 )
 
 @Composable
@@ -78,6 +80,7 @@ fun KuroMoreHubScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickRecommendations: () -> Unit,
     onClickGenreExplorer: () -> Unit,
+    onClickUpNext: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -299,6 +302,16 @@ fun KuroMoreHubScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     HubActionRow(
+                        title = stringResource(MR.strings.kuro_up_next_title),
+                        icon = MaterialSymbols.RoundedFilled.PlayArrow,
+                        badge = if (hubStats.upNextCount > 0) hubStats.upNextCount.toString() else null,
+                        onClick = onClickUpNext,
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    HubActionRow(
                         title = stringResource(MR.strings.label_data_storage),
                         icon = MaterialSymbols.Rounded.Storage,
                         onClick = onClickDataAndStorage,
@@ -502,6 +515,7 @@ private fun HubFeatureGridTile(
 private fun HubActionRow(
     title: String,
     icon: ImageVector,
+    badge: String? = null,
     onClick: () -> Unit,
 ) {
     KuroGlassCard(
@@ -529,6 +543,20 @@ private fun HubActionRow(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
+            if (badge != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Icon(
                 imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
                 contentDescription = null,

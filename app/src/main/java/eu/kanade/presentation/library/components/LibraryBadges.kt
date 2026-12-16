@@ -6,7 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Folder
+import mihon.icons.materialsymbols.rounded.Schedule
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.presentation.core.components.Badge
 
 @Composable
@@ -45,6 +51,24 @@ internal fun LanguageBadge(
             textColor = MaterialTheme.colorScheme.onTertiary,
         )
     }
+}
+
+@Composable
+internal fun StatusBadge(status: MangaStatus?) {
+    if (status == null || status == MangaStatus.Unknown) return
+    val icon = when (status) {
+        MangaStatus.Ongoing -> MaterialSymbols.Rounded.Schedule
+        MangaStatus.Completed -> MaterialSymbols.Rounded.DoneAll
+        MangaStatus.PublishingFinished -> MaterialSymbols.Rounded.Check
+        MangaStatus.OnHiatus -> MaterialSymbols.RoundedFilled.Pause
+        MangaStatus.Cancelled -> MaterialSymbols.Rounded.Close
+        else -> return
+    }
+    Badge(
+        imageVector = icon,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
 }
 
 @PreviewLightDark
