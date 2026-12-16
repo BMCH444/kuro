@@ -1467,4 +1467,7 @@
     <string name="kuro_genre_tag_tragedy">Tragedy</string>
     <string name="kuro_genre_tag_magic">Magic</string>
     <string name="kuro_genre_tag_manhwa">Manhwa</string>
+    <string name="kuro_browse_discover_genres">Explore Genres</string>
+    <string name="kuro_browse_discover_genres_sub">Filter across all installed sites</string>
+    <string name="kuro_browse_global_search_sub">Search by title everywhere</string>
 </resources>

@@ -1221,4 +1221,7 @@
     <string name="kuro_genre_tag_tragedy">تراجيدي</string>
     <string name="kuro_genre_tag_magic">سحر</string>
     <string name="kuro_genre_tag_manhwa">مانهوا</string>
+    <string name="kuro_browse_discover_genres">استكشاف التصنيفات</string>
+    <string name="kuro_browse_discover_genres_sub">فلترة عبر كل المواقع المثبتة</string>
+    <string name="kuro_browse_global_search_sub">بحث شامل بالاسم في كل المواقع</string>
 </resources>

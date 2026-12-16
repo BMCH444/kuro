@@ -20,6 +20,8 @@ import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.history.components.HistoryItem
+import eu.kanade.presentation.kuro.KuroSectionDividerHeader
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.rememberIs24HourSystem
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
@@ -132,10 +134,17 @@ private fun HistoryScreenContent(
         ) { item ->
             when (item) {
                 is HistoryUiModel.Header -> {
-                    ListGroupHeader(
-                        modifier = Modifier.animateItem(),
-                        text = relativeDateText(item.date),
-                    )
+                    if (LocalKuroCinematicUi.current) {
+                        KuroSectionDividerHeader(
+                            text = relativeDateText(item.date),
+                            modifier = Modifier.animateItem(),
+                        )
+                    } else {
+                        ListGroupHeader(
+                            modifier = Modifier.animateItem(),
+                            text = relativeDateText(item.date),
+                        )
+                    }
                 }
                 is HistoryUiModel.Item -> {
                     val value = item.item
