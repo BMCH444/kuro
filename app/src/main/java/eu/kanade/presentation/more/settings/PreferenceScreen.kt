@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,10 +60,14 @@ fun PreferenceScreen(
                             )
                         }
                     }
-                    items(preference.preferenceItems) { item ->
+                    itemsIndexed(preference.preferenceItems) { index, item ->
                         PreferenceItem(
                             item = item,
                             highlightKey = highlightKey,
+                            cardPosition = resolvePreferenceCardPosition(
+                                items = preference.preferenceItems,
+                                index = index,
+                            ),
                         )
                     }
                     item {
@@ -78,10 +82,47 @@ fun PreferenceScreen(
                     PreferenceItem(
                         item = preference,
                         highlightKey = highlightKey,
+                        cardPosition = PreferenceCardPosition.SINGLE,
                     )
                 }
             }
         }
+    }
+}
+
+internal enum class PreferenceCardPosition {
+    SINGLE,
+    TOP,
+    MIDDLE,
+    BOTTOM,
+}
+
+private fun isCardGroupedItem(item: Preference.PreferenceItem<*, *>): Boolean =
+    item.visible && item !is Preference.PreferenceItem.InfoPreference
+
+private fun resolvePreferenceCardPosition(
+    items: List<Preference.PreferenceItem<*, *>>,
+    index: Int,
+): PreferenceCardPosition {
+    var hasPrev = false
+    for (j in index - 1 downTo 0) {
+        val candidate = items[j]
+        if (!candidate.visible) continue
+        hasPrev = isCardGroupedItem(candidate)
+        break
+    }
+    var hasNext = false
+    for (j in index + 1 until items.size) {
+        val candidate = items[j]
+        if (!candidate.visible) continue
+        hasNext = isCardGroupedItem(candidate)
+        break
+    }
+    return when {
+        hasPrev && hasNext -> PreferenceCardPosition.MIDDLE
+        !hasPrev && hasNext -> PreferenceCardPosition.TOP
+        hasPrev && !hasNext -> PreferenceCardPosition.BOTTOM
+        else -> PreferenceCardPosition.SINGLE
     }
 }
 

@@ -3,29 +3,49 @@ package eu.kanade.presentation.more.settings.screen.about
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.kuro.KuroGlassCard
+import eu.kanade.presentation.kuro.kuroGlowShimmer
 import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.rememberIs24HourSystem
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
 import eu.kanade.tachiyomi.util.lang.toDateTimestampString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -73,6 +93,7 @@ fun AboutScreen() {
     var isCheckingUpdates by remember { mutableStateOf(false) }
     val crashLogUtil = remember { context.appGraph.crashLogUtil }
     val is24HourSystem = rememberIs24HourSystem()
+    val cinematic = LocalKuroCinematicUi.current
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -88,88 +109,103 @@ fun AboutScreen() {
     ) { contentPadding ->
         ScrollbarLazyColumn(
             contentPadding = contentPadding,
+            verticalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Top,
         ) {
             item {
-                LogoHeader(
-                    iconPadding = PaddingValues(vertical = 56.dp),
-                )
+                if (cinematic) {
+                    KuroAboutHeroCard()
+                } else {
+                    LogoHeader(
+                        iconPadding = PaddingValues(vertical = 56.dp),
+                    )
+                }
             }
 
             item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.version),
-                    // Keyed on the system 12/24h setting, which can change while the app is backgrounded.
-                    // Date/time prefs only change in Appearance, which recreates this screen on return.
-                    subtitle = remember(is24HourSystem) {
-                        getVersionName(buildTime = getFormattedBuildTime(context))
-                    },
-                    onPreferenceClick = {
-                        val deviceInfo = crashLogUtil.getDebugInfo()
-                        context.copyToClipboard("Debug information", deviceInfo)
-                    },
-                )
+                KuroAboutActionCard(cinematic = cinematic) {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.version),
+                        // Keyed on the system 12/24h setting, which can change while the app is backgrounded.
+                        // Date/time prefs only change in Appearance, which recreates this screen on return.
+                        subtitle = remember(is24HourSystem) {
+                            getVersionName(buildTime = getFormattedBuildTime(context))
+                        },
+                        onPreferenceClick = {
+                            val deviceInfo = crashLogUtil.getDebugInfo()
+                            context.copyToClipboard("Debug information", deviceInfo)
+                        },
+                    )
+                }
             }
 
             if (updaterEnabled) {
                 item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.check_for_updates),
-                        widget = {
-                            AnimatedVisibility(visible = isCheckingUpdates) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(28.dp),
-                                    strokeWidth = 3.dp,
-                                )
-                            }
-                        },
-                        onPreferenceClick = {
-                            if (!isCheckingUpdates) {
-                                scope.launch {
-                                    isCheckingUpdates = true
-
-                                    checkVersion(
-                                        context = context,
-                                        onAvailableUpdate = { result ->
-                                            val updateRoute = NewUpdateRoute(
-                                                versionName = result.release.version,
-                                                changelogInfo = result.release.info,
-                                                releaseLink = result.release.releaseLink,
-                                                downloadLink = result.release.downloadLink,
-                                            )
-                                            navigator.push(updateRoute)
-                                        },
-                                        onFinish = {
-                                            isCheckingUpdates = false
-                                        },
+                    KuroAboutActionCard(cinematic = cinematic) {
+                        TextPreferenceWidget(
+                            title = stringResource(MR.strings.check_for_updates),
+                            widget = {
+                                AnimatedVisibility(visible = isCheckingUpdates) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(28.dp),
+                                        strokeWidth = 3.dp,
                                     )
                                 }
-                            }
-                        },
-                    )
+                            },
+                            onPreferenceClick = {
+                                if (!isCheckingUpdates) {
+                                    scope.launch {
+                                        isCheckingUpdates = true
+
+                                        checkVersion(
+                                            context = context,
+                                            onAvailableUpdate = { result ->
+                                                val updateRoute = NewUpdateRoute(
+                                                    versionName = result.release.version,
+                                                    changelogInfo = result.release.info,
+                                                    releaseLink = result.release.releaseLink,
+                                                    downloadLink = result.release.downloadLink,
+                                                )
+                                                navigator.push(updateRoute)
+                                            },
+                                            onFinish = {
+                                                isCheckingUpdates = false
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
 
             if (!BuildConfig.DEBUG) {
                 item {
+                    KuroAboutActionCard(cinematic = cinematic) {
+                        TextPreferenceWidget(
+                            title = stringResource(MR.strings.whats_new),
+                            onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
+                        )
+                    }
+                }
+            }
+
+            item {
+                KuroAboutActionCard(cinematic = cinematic) {
                     TextPreferenceWidget(
-                        title = stringResource(MR.strings.whats_new),
-                        onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
+                        title = stringResource(MR.strings.licenses),
+                        onPreferenceClick = { navigator.push(OpenSourceLicensesRoute) },
                     )
                 }
             }
 
             item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.licenses),
-                    onPreferenceClick = { navigator.push(OpenSourceLicensesRoute) },
-                )
-            }
-
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.privacy_policy),
-                    onPreferenceClick = { uriHandler.openUri("https://mihon.app/privacy/") },
-                )
+                KuroAboutActionCard(cinematic = cinematic) {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.privacy_policy),
+                        onPreferenceClick = { uriHandler.openUri("https://mihon.app/privacy/") },
+                    )
+                }
             }
 
             item {
@@ -294,5 +330,112 @@ internal fun getFormattedBuildTime(context: Context): String {
             )
     } catch (_: Exception) {
         BuildConfig.BUILD_TIME
+    }
+}
+
+@Composable
+private fun KuroAboutHeroCard() {
+    KuroGlassCard(
+        highlightBorder = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f),
+                        ),
+                    ),
+                )
+                .padding(18.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    ),
+                    modifier = Modifier
+                        .size(68.dp)
+                        .kuroGlowShimmer(),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.kuro_logo),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(5.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(MR.strings.kuro_hub_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KuroAboutActionCard(
+    cinematic: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (!cinematic) {
+        content()
+        return
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+        ),
+    ) {
+        content()
     }
 }

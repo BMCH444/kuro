@@ -1,9 +1,13 @@
 package eu.kanade.presentation.reader.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -19,6 +25,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalSlider
 import androidx.compose.material3.rememberSliderState
@@ -33,16 +40,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.kuroSpringPress
+import eu.kanade.presentation.kuro.rememberKuroGlassBorderBrush
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.SkipNext
@@ -103,6 +116,8 @@ fun ChapterNavigator(
     val isTabletUi = isTabletUi()
     val mainAxisPadding = if (isTabletUi) 24.dp else 8.dp
 
+    val cinematic = LocalKuroCinematicUi.current
+
     // Match with toolbar background color set in ReaderActivity
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
@@ -130,6 +145,7 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
+            cinematic = cinematic,
             modifier = modifier,
         )
     } else {
@@ -147,6 +163,7 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
+            cinematic = cinematic,
             modifier = modifier,
         )
     }
@@ -169,8 +186,13 @@ fun HorizontalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
+    cinematic: Boolean = LocalKuroCinematicUi.current,
 ) {
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (isSystemInDarkTheme()) 0.90f else 0.95f,
+    )
+    val glassBorder = rememberKuroGlassBorderBrush()
 
     // We explicitly handle direction based on the reader viewer rather than the system direction
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -179,64 +201,131 @@ fun HorizontalChapterNavigator(
                 .fillMaxWidth()
                 .padding(horizontal = mainAxisPadding),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Start,
         ) {
-            FilledIconButton(
-                enabled = if (isRtl) enabledNext else enabledPrevious,
-                onClick = if (isRtl) onNextChapter else onPreviousChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
-                    ),
+            val leftDescription = stringResource(
+                if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
+            )
+            if (cinematic) {
+                KuroGlassNavCircleButton(
+                    enabled = if (isRtl) enabledNext else enabledPrevious,
+                    onClick = if (isRtl) onNextChapter else onPreviousChapter,
+                    contentDescription = leftDescription,
+                    icon = MaterialSymbols.Rounded.SkipPrevious,
                 )
+            } else {
+                FilledIconButton(
+                    enabled = if (isRtl) enabledNext else enabledPrevious,
+                    onClick = if (isRtl) onNextChapter else onPreviousChapter,
+                    colors = buttonColor,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                        contentDescription = leftDescription,
+                    )
+                }
             }
 
             if (state != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(backgroundColor)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(contentAlignment = Alignment.CenterEnd) {
-                            Text(text = currentPage.toString())
-                            // Taking up full length so the slider doesn't shift when 'currentPage' length changes
-                            Text(text = totalPages.toString(), color = Color.Transparent)
-                        }
+                    if (cinematic) {
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(26.dp),
+                            color = glassColor,
+                            shadowElevation = 8.dp,
+                            border = BorderStroke(1.dp, glassBorder),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(contentAlignment = Alignment.CenterEnd) {
+                                    Text(
+                                        text = currentPage.toString(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    // Preserve width so the slider doesn't shift when digit count changes
+                                    Text(
+                                        text = totalPages.toString(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.Transparent,
+                                    )
+                                }
 
-                        Slider(
-                            state = state,
+                                Slider(
+                                    state = state,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 8.dp),
+                                    onValueChange = { onPageChange(it.roundToInt()) },
+                                    onValueChangeFinished = onPageChangeFinished,
+                                    interactionSource = interactionSource,
+                                )
+
+                                Text(
+                                    text = totalPages.toString(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 8.dp),
-                            onValueChange = { onPageChange(it.roundToInt()) },
-                            onValueChangeFinished = onPageChangeFinished,
-                            interactionSource = interactionSource,
-                        )
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(backgroundColor)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(contentAlignment = Alignment.CenterEnd) {
+                                Text(text = currentPage.toString())
+                                // Taking up full length so the slider doesn't shift when 'currentPage' length changes
+                                Text(text = totalPages.toString(), color = Color.Transparent)
+                            }
 
-                        Text(text = totalPages.toString())
+                            Slider(
+                                state = state,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp),
+                                onValueChange = { onPageChange(it.roundToInt()) },
+                                onValueChangeFinished = onPageChangeFinished,
+                                interactionSource = interactionSource,
+                            )
+
+                            Text(text = totalPages.toString())
+                        }
                     }
                 }
             } else {
                 Spacer(Modifier.weight(1f))
             }
 
-            FilledIconButton(
-                enabled = if (isRtl) enabledPrevious else enabledNext,
-                onClick = if (isRtl) onPreviousChapter else onNextChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipNext,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
-                    ),
+            val rightDescription = stringResource(
+                if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
+            )
+            if (cinematic) {
+                KuroGlassNavCircleButton(
+                    enabled = if (isRtl) enabledPrevious else enabledNext,
+                    onClick = if (isRtl) onPreviousChapter else onNextChapter,
+                    contentDescription = rightDescription,
+                    icon = MaterialSymbols.Rounded.SkipNext,
                 )
+            } else {
+                FilledIconButton(
+                    enabled = if (isRtl) enabledPrevious else enabledNext,
+                    onClick = if (isRtl) onPreviousChapter else onNextChapter,
+                    colors = buttonColor,
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.SkipNext,
+                        contentDescription = rightDescription,
+                    )
+                }
             }
         }
     }
@@ -258,61 +347,177 @@ fun VerticalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
+    cinematic: Boolean = LocalKuroCinematicUi.current,
 ) {
+    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (isSystemInDarkTheme()) 0.90f else 0.95f,
+    )
+    val glassBorder = rememberKuroGlassBorderBrush()
+
     Column(
         modifier = modifier
             .fillMaxHeight()
             .padding(vertical = mainAxisPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Top,
     ) {
-        FilledIconButton(
-            enabled = enabledPrevious,
-            onClick = onPreviousChapter,
-            colors = buttonColor,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.SkipPrevious,
+        if (cinematic) {
+            KuroGlassNavCircleButton(
+                enabled = enabledPrevious,
+                onClick = onPreviousChapter,
                 contentDescription = stringResource(MR.strings.action_previous_chapter),
-                modifier = Modifier.rotate(90f),
+                icon = MaterialSymbols.Rounded.SkipPrevious,
+                iconRotation = 90f,
             )
+        } else {
+            FilledIconButton(
+                enabled = enabledPrevious,
+                onClick = onPreviousChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                    contentDescription = stringResource(MR.strings.action_previous_chapter),
+                    modifier = Modifier.rotate(90f),
+                )
+            }
         }
 
         if (state != null) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(backgroundColor)
-                    .padding(vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(text = currentPage.toString())
+            if (cinematic) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(26.dp),
+                    color = glassColor,
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.dp, glassBorder),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = currentPage.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
 
-                VerticalSlider(
-                    state = state,
+                        VerticalSlider(
+                            state = state,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 8.dp),
+                            onValueChange = { onPageChange(it.roundToInt()) },
+                            onValueChangeFinished = onPageChangeFinished,
+                            interactionSource = interactionSource,
+                        )
+
+                        Text(
+                            text = totalPages.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 8.dp),
-                    onValueChange = { onPageChange(it.roundToInt()) },
-                    onValueChangeFinished = onPageChangeFinished,
-                    interactionSource = interactionSource,
-                )
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(backgroundColor)
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(text = currentPage.toString())
 
-                Text(text = totalPages.toString())
+                    VerticalSlider(
+                        state = state,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 8.dp),
+                        onValueChange = { onPageChange(it.roundToInt()) },
+                        onValueChangeFinished = onPageChangeFinished,
+                        interactionSource = interactionSource,
+                    )
+
+                    Text(text = totalPages.toString())
+                }
             }
         } else {
             Spacer(Modifier.weight(1f))
         }
 
-        FilledIconButton(
-            enabled = enabledNext,
-            onClick = onNextChapter,
-            colors = buttonColor,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.SkipNext,
+        if (cinematic) {
+            KuroGlassNavCircleButton(
+                enabled = enabledNext,
+                onClick = onNextChapter,
                 contentDescription = stringResource(MR.strings.action_next_chapter),
-                modifier = Modifier.rotate(90f),
+                icon = MaterialSymbols.Rounded.SkipNext,
+                iconRotation = 90f,
+            )
+        } else {
+            FilledIconButton(
+                enabled = enabledNext,
+                onClick = onNextChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipNext,
+                    contentDescription = stringResource(MR.strings.action_next_chapter),
+                    modifier = Modifier.rotate(90f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KuroGlassNavCircleButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    contentDescription: String,
+    icon: ImageVector,
+    iconRotation: Float = 0f,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+        alpha = if (isSystemInDarkTheme()) 0.90f else 0.95f,
+    )
+    val glassBorder = rememberKuroGlassBorderBrush()
+
+    Surface(
+        modifier = Modifier
+            .size(42.dp)
+            .alpha(if (enabled) 1f else 0.38f)
+            .kuroSpringPress(
+                interactionSource = interactionSource,
+                pressedScale = 0.88f,
+                enabled = enabled,
+            )
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClickLabel = contentDescription,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            ),
+        shape = CircleShape,
+        color = glassColor,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, glassBorder),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = if (iconRotation != 0f) Modifier.rotate(iconRotation) else Modifier,
             )
         }
     }

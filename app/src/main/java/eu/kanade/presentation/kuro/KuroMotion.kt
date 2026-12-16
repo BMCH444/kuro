@@ -305,3 +305,41 @@ fun KuroSectionDividerHeader(
         )
     }
 }
+
+@Composable
+fun rememberKuroGlassBorderBrush(
+    highlighted: Boolean = false,
+): Brush {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    return remember(highlighted, primary, tertiary, outline) {
+        Brush.linearGradient(
+            colors = listOf(
+                primary.copy(alpha = if (highlighted) 0.55f else 0.34f),
+                tertiary.copy(alpha = if (highlighted) 0.35f else 0.16f),
+                outline.copy(alpha = 0.26f),
+            ),
+        )
+    }
+}
+
+@Composable
+fun KuroSheetDragHandle(
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        )
+    }
+}

@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -64,13 +66,15 @@ fun KuroReaderGestureHud(
             KuroGestureHudType.VOLUME -> MR.strings.kuro_reader_gesture_volume
         }
         val clamped = state.percent.coerceIn(0, 100)
+        val cinematic = LocalKuroCinematicUi.current
 
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(if (cinematic) 22.dp else 20.dp),
             tonalElevation = 6.dp,
-            shadowElevation = 6.dp,
+            shadowElevation = if (cinematic) 10.dp else 6.dp,
+            border = if (cinematic) BorderStroke(1.dp, rememberKuroGlassBorderBrush(highlighted = true)) else null,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

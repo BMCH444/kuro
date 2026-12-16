@@ -46,3 +46,8 @@
   - تعميم التصميم الفخم على شاشات المكتبة (`Category Pills` وبطاقات الأغلفة)، التحديثات، السجل، والتصفح (`Browse` والمصادر والإضافات).
 - حركات موشن غرافيك أصلية عبر GPU (`KuroMotion`) مع إمكانية التحكم من إعدادات المظهر.
 - **مستكشف التصنيفات الشامل (Cross-Source Genre Explorer):** فلترة متعددة بالتصنيفات (تضمين/استبعاد) والحالة عبر جميع المصادر المثبتة مع دعم التصنيفات العربية والإنجليزية.
+
+### المرحلة 8: التصميم الفخم داخل القارئ والإعدادات (Cinematic Reader HUD & Settings Overhaul) — تم التنفيذ (`v0.9.0`)
+- تحويل أشرطة القارئ (`ReaderTopBar`، `ReaderBottomBar`، `ChapterNavigator`، `AutoScrollControls`، `ReaderPageIndicator`، `KuroReaderGestureHud`) إلى كبسولات زجاجية داكنة بإطارات بنفسجية مضيئة وحركات زنبركية ناعمة قابلة للتعطيل.
+- ترقية نوافذ القارئ والحوارات المشتركة (`TabbedDialog`، `ReaderPageActionsDialog`، `ModeSelectionDialog`) بتبويبات كبسولية ومقابض سحب زجاجية.
+- تطوير شاشة الإعدادات (`SettingsMainScreen`، `PreferenceScreen`، `PreferenceItem`، `SettingsSearchScreen`، `AboutScreen`) إلى بطاقات مجمّعة زجاجية مع شريط بحث علوي وبطاقة تعريف فخمة لهوية Kuro.

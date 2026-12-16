@@ -5,8 +5,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +32,7 @@ import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TitleFontSize
 import eu.kanade.presentation.more.settings.widget.TrackingPreferenceWidget
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.tachiyomi.data.track.RefreshResult
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
@@ -64,151 +69,193 @@ fun StatusWrapper(
 internal fun PreferenceItem(
     item: Preference.PreferenceItem<*, *>,
     highlightKey: String?,
+    cardPosition: PreferenceCardPosition = PreferenceCardPosition.SINGLE,
 ) {
     val scope = rememberCoroutineScope()
     StatusWrapper(
         item = item,
         highlightKey = highlightKey,
     ) {
-        when (item) {
-            is Preference.PreferenceItem.SwitchPreference -> {
-                val value by item.preference.collectAsState()
-                SwitchPreferenceWidget(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    icon = item.icon,
-                    checked = value,
-                    onCheckedChanged = { newValue ->
-                        scope.launch {
-                            if (item.onValueChanged(newValue)) {
-                                item.preference.set(newValue)
+        val cinematic = LocalKuroCinematicUi.current
+        val renderContent: @Composable () -> Unit = {
+            when (item) {
+                is Preference.PreferenceItem.SwitchPreference -> {
+                    val value by item.preference.collectAsState()
+                    SwitchPreferenceWidget(
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        icon = item.icon,
+                        checked = value,
+                        onCheckedChanged = { newValue ->
+                            scope.launch {
+                                if (item.onValueChanged(newValue)) {
+                                    item.preference.set(newValue)
+                                }
                             }
-                        }
-                    },
-                )
-            }
-            is Preference.PreferenceItem.SliderPreference -> {
-                val value by item.preference.collectAsState()
-                BaseSliderItem(
-                    value = value,
-                    valueRange = item.valueRange,
-                    steps = item.steps,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    valueString = item.valueText(value),
-                    onChange = { newValue ->
-                        scope.launch {
-                            if (item.onValueChanged(newValue)) {
-                                item.preference.set(newValue)
+                        },
+                    )
+                }
+                is Preference.PreferenceItem.SliderPreference -> {
+                    val value by item.preference.collectAsState()
+                    BaseSliderItem(
+                        value = value,
+                        valueRange = item.valueRange,
+                        steps = item.steps,
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        valueString = item.valueText(value),
+                        onChange = { newValue ->
+                            scope.launch {
+                                if (item.onValueChanged(newValue)) {
+                                    item.preference.set(newValue)
+                                }
                             }
-                        }
-                    },
-                    titleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = TitleFontSize),
-                    modifier = Modifier.padding(
-                        horizontal = PrefsHorizontalPadding,
-                        vertical = PrefsVerticalPadding,
-                    ),
-                )
-            }
-            is Preference.PreferenceItem.ListPreference<*> -> {
-                val value by item.preference.collectAsState()
-                ListPreferenceWidget(
-                    value = value,
-                    title = item.title,
-                    subtitle = item.internalSubtitleProvider(value, item.entries),
-                    icon = item.icon,
-                    entries = item.entries,
-                    onValueChange = { newValue ->
-                        scope.launch {
-                            if (item.internalOnValueChanged(newValue!!)) {
-                                item.internalSet(newValue)
+                        },
+                        titleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = TitleFontSize),
+                        modifier = Modifier.padding(
+                            horizontal = PrefsHorizontalPadding,
+                            vertical = PrefsVerticalPadding,
+                        ),
+                    )
+                }
+                is Preference.PreferenceItem.ListPreference<*> -> {
+                    val value by item.preference.collectAsState()
+                    ListPreferenceWidget(
+                        value = value,
+                        title = item.title,
+                        subtitle = item.internalSubtitleProvider(value, item.entries),
+                        icon = item.icon,
+                        entries = item.entries,
+                        onValueChange = { newValue ->
+                            scope.launch {
+                                if (item.internalOnValueChanged(newValue!!)) {
+                                    item.internalSet(newValue)
+                                }
                             }
-                        }
-                    },
-                )
-            }
-            is Preference.PreferenceItem.BasicListPreference -> {
-                ListPreferenceWidget(
-                    value = item.value,
-                    title = item.title,
-                    subtitle = item.subtitleProvider(item.value, item.entries),
-                    icon = item.icon,
-                    entries = item.entries,
-                    onValueChange = { scope.launch { item.onValueChanged(it) } },
-                )
-            }
-            is Preference.PreferenceItem.MultiSelectListPreference<*> -> {
-                val values by item.preference.collectAsState()
-                MultiSelectListPreferenceWidget(
-                    values = values,
-                    title = item.title,
-                    subtitle = item.internalSubtitleProvider(values, item.entries),
-                    icon = item.icon,
-                    entries = item.entries,
-                    onValuesChange = { newValues ->
-                        scope.launch {
-                            if (item.internalOnValueChanged(newValues)) {
-                                item.internalSet(newValues)
+                        },
+                    )
+                }
+                is Preference.PreferenceItem.BasicListPreference -> {
+                    ListPreferenceWidget(
+                        value = item.value,
+                        title = item.title,
+                        subtitle = item.subtitleProvider(item.value, item.entries),
+                        icon = item.icon,
+                        entries = item.entries,
+                        onValueChange = { scope.launch { item.onValueChanged(it) } },
+                    )
+                }
+                is Preference.PreferenceItem.MultiSelectListPreference<*> -> {
+                    val values by item.preference.collectAsState()
+                    MultiSelectListPreferenceWidget(
+                        values = values,
+                        title = item.title,
+                        subtitle = item.internalSubtitleProvider(values, item.entries),
+                        icon = item.icon,
+                        entries = item.entries,
+                        onValuesChange = { newValues ->
+                            scope.launch {
+                                if (item.internalOnValueChanged(newValues)) {
+                                    item.internalSet(newValues)
+                                }
                             }
-                        }
-                    },
-                )
-            }
-            is Preference.PreferenceItem.TextPreference -> {
-                TextPreferenceWidget(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    icon = item.icon,
-                    widget = item.widget,
-                    onPreferenceClick = item.onClick,
-                )
-            }
-            is Preference.PreferenceItem.EditTextPreference -> {
-                val values by item.preference.collectAsState()
-                EditTextPreferenceWidget(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    icon = item.icon,
-                    value = values,
-                    onConfirm = {
-                        val accepted = item.onValueChanged(it)
-                        if (accepted) item.preference.set(it)
-                        accepted
-                    },
-                )
-            }
-            is Preference.PreferenceItem.TrackerPreference -> {
-                val context = LocalContext.current
-                LaunchedEffect(item.tracker) {
-                    item.tracker.refreshResultFlow.collect {
-                        when (it) {
-                            RefreshResult.Success -> context.toast(
-                                context.stringResource(MR.strings.refresh_tracker_success, item.tracker.name),
-                            )
+                        },
+                    )
+                }
+                is Preference.PreferenceItem.TextPreference -> {
+                    TextPreferenceWidget(
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        icon = item.icon,
+                        widget = item.widget,
+                        onPreferenceClick = item.onClick,
+                    )
+                }
+                is Preference.PreferenceItem.EditTextPreference -> {
+                    val values by item.preference.collectAsState()
+                    EditTextPreferenceWidget(
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        icon = item.icon,
+                        value = values,
+                        onConfirm = {
+                            val accepted = item.onValueChanged(it)
+                            if (accepted) item.preference.set(it)
+                            accepted
+                        },
+                    )
+                }
+                is Preference.PreferenceItem.TrackerPreference -> {
+                    val context = LocalContext.current
+                    LaunchedEffect(item.tracker) {
+                        item.tracker.refreshResultFlow.collect {
+                            when (it) {
+                                RefreshResult.Success -> context.toast(
+                                    context.stringResource(MR.strings.refresh_tracker_success, item.tracker.name),
+                                )
 
-                            is RefreshResult.Error -> context.toast(
-                                context.stringResource(MR.strings.refresh_tracker_error, item.tracker.name, it.msg),
-                            )
+                                is RefreshResult.Error -> context.toast(
+                                    context.stringResource(
+                                        MR.strings.refresh_tracker_error,
+                                        item.tracker.name,
+                                        it.msg,
+                                    ),
+                                )
+                            }
                         }
                     }
+                    val isLoggedIn by item.tracker.let { tracker ->
+                        tracker.isLoggedInFlow.collectAsState(tracker.isLoggedIn)
+                    }
+                    val isRefreshing by item.tracker.isRefreshingFlow.collectAsState()
+                    TrackingPreferenceWidget(
+                        tracker = item.tracker,
+                        isLoggedIn = isLoggedIn,
+                        isRefreshing = isRefreshing,
+                        onClick = { if (isLoggedIn) item.logout() else item.login() },
+                    )
                 }
-                val isLoggedIn by item.tracker.let { tracker ->
-                    tracker.isLoggedInFlow.collectAsState(tracker.isLoggedIn)
+                is Preference.PreferenceItem.InfoPreference -> {
+                    InfoWidget(text = item.title)
                 }
-                val isRefreshing by item.tracker.isRefreshingFlow.collectAsState()
-                TrackingPreferenceWidget(
-                    tracker = item.tracker,
-                    isLoggedIn = isLoggedIn,
-                    isRefreshing = isRefreshing,
-                    onClick = { if (isLoggedIn) item.logout() else item.login() },
+                is Preference.PreferenceItem.CustomPreference -> {
+                    item.content()
+                }
+            }
+        }
+
+        if (cinematic && item !is Preference.PreferenceItem.InfoPreference) {
+            val cardShape = when (cardPosition) {
+                PreferenceCardPosition.SINGLE -> RoundedCornerShape(18.dp)
+                PreferenceCardPosition.TOP -> RoundedCornerShape(
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = 6.dp,
+                    bottomEnd = 6.dp,
+                )
+                PreferenceCardPosition.MIDDLE -> RoundedCornerShape(6.dp)
+                PreferenceCardPosition.BOTTOM -> RoundedCornerShape(
+                    topStart = 6.dp,
+                    topEnd = 6.dp,
+                    bottomStart = 18.dp,
+                    bottomEnd = 18.dp,
                 )
             }
-            is Preference.PreferenceItem.InfoPreference -> {
-                InfoWidget(text = item.title)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 1.5.dp),
+                shape = cardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.92f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+                ),
+            ) {
+                renderContent()
             }
-            is Preference.PreferenceItem.CustomPreference -> {
-                item.content()
-            }
+        } else {
+            renderContent()
         }
     }
 }

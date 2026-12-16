@@ -9,9 +9,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.KuroSectionDividerHeader
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 
 @Composable
 fun PreferenceGroupHeader(title: String, highlighted: Boolean = false) {
+    if (LocalKuroCinematicUi.current) {
+        KuroSectionDividerHeader(
+            text = title,
+            modifier = Modifier
+                .highlightBackground(highlighted)
+                .padding(top = 6.dp),
+        )
+        return
+    }
+
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = Modifier

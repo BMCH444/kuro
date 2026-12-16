@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.KuroGradientPillButton
+import eu.kanade.presentation.kuro.KuroSheetDragHandle
+import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
@@ -31,35 +35,63 @@ fun ModeSelectionDialog(
     onUseDefault: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier = Modifier.padding(vertical = 16.dp)) {
+    val cinematic = LocalKuroCinematicUi.current
+    Box(
+        modifier = Modifier.padding(
+            top = if (cinematic) 0.dp else 16.dp,
+            bottom = 16.dp,
+        ),
+    ) {
         Column {
+            if (cinematic) {
+                KuroSheetDragHandle()
+            }
             content()
 
             Row(
                 modifier = Modifier.padding(
                     horizontal = SettingsItemsPaddings.Horizontal,
                 ),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 onUseDefault?.let {
-                    OutlinedButton(onClick = it) {
-                        Text(text = stringResource(MR.strings.action_revert_to_default))
+                    if (cinematic) {
+                        OutlinedButton(
+                            onClick = it,
+                            shape = CircleShape,
+                        ) {
+                            Text(text = stringResource(MR.strings.action_revert_to_default))
+                        }
+                    } else {
+                        OutlinedButton(onClick = it) {
+                            Text(text = stringResource(MR.strings.action_revert_to_default))
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                FilledTonalButton(
-                    onClick = onApply,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (cinematic) {
+                    KuroGradientPillButton(
+                        text = stringResource(MR.strings.action_apply),
+                        onClick = onApply,
+                        icon = MaterialSymbols.Rounded.Check,
+                        shimmer = false,
+                    )
+                } else {
+                    FilledTonalButton(
+                        onClick = onApply,
                     ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Check,
-                            contentDescription = null,
-                        )
-                        Text(text = stringResource(MR.strings.action_apply))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Check,
+                                contentDescription = null,
+                            )
+                            Text(text = stringResource(MR.strings.action_apply))
+                        }
                     }
                 }
             }
