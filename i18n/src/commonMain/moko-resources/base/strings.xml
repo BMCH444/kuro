@@ -1516,4 +1516,145 @@
     <string name="kuro_up_next_reader_banner">Up Next: %1$s</string>
     <string name="kuro_up_next_jump_action">Jump</string>
     <string name="kuro_library_status_badge">Publication status badges</string>
+
+    <!-- Kuro Wave 2: Creative & Premium Suite -->
+    <string name="kuro_pref_category_creative_tools">Kuro Creative Tools</string>
+    <string name="kuro_radar_pref_enable">Enable Smart Release Radar</string>
+    <string name="kuro_radar_pref_enable_summary">Predict upcoming chapter drop windows from each series release cadence</string>
+    <string name="kuro_moments_pref_enable">Enable Kuro Moments</string>
+    <string name="kuro_moments_pref_enable_summary">Save favorite manga panels from the reader into an organized visual scrapbook</string>
+    <string name="kuro_mood_pref_enable">Enable Smart Mood Shelves</string>
+    <string name="kuro_mood_pref_enable_summary">Organize your library automatically into reading mood shelves</string>
+    <string name="kuro_roulette_pref_enable">Enable Kuro Roulette</string>
+    <string name="kuro_roulette_pref_enable_summary">Spin an animated wheel to pick your next manga from filtered library candidates</string>
+
+    <!-- #3 Smart Release Radar -->
+    <string name="kuro_radar_title">Release Radar</string>
+    <string name="kuro_radar_subtitle">Smart chapter drop predictions from your library</string>
+    <string name="kuro_radar_refresh">Update Library</string>
+    <string name="kuro_radar_include_all">All statuses</string>
+    <string name="kuro_radar_bucket_all">All</string>
+    <string name="kuro_radar_bucket_overdue">Overdue</string>
+    <string name="kuro_radar_bucket_today">Today</string>
+    <string name="kuro_radar_bucket_tomorrow">Tomorrow</string>
+    <string name="kuro_radar_bucket_this_week">This Week</string>
+    <string name="kuro_radar_bucket_later">Later</string>
+    <string name="kuro_radar_bucket_irregular">Irregular</string>
+    <string name="kuro_radar_cadence">~every %1$d days</string>
+    <string name="kuro_radar_overdue_days">%1$d d overdue</string>
+    <string name="kuro_radar_in_days">In %1$d d</string>
+    <string name="kuro_radar_due_today">Expected today</string>
+    <string name="kuro_radar_due_tomorrow">Expected tomorrow</string>
+    <string name="kuro_radar_confidence">%1$d%% confidence</string>
+    <string name="kuro_radar_empty_title">No release predictions yet</string>
+    <string name="kuro_radar_empty_sub">Ongoing library manga with at least 2 chapter uploads will appear here with predicted dates.</string>
+
+    <!-- #8 Kuro Moments -->
+    <string name="kuro_moments_title">Kuro Moments</string>
+    <string name="kuro_moments_subtitle">Your personal gallery of favorite manga panels</string>
+    <string name="kuro_moments_count">%1$d moments</string>
+    <string name="kuro_moments_save_action">Save as Moment (p. %1$d)</string>
+    <string name="kuro_moments_dialog_title">Save to Kuro Moments</string>
+    <string name="kuro_moments_edit_title">Edit Moment</string>
+    <string name="kuro_moments_note_hint">Add a short note or quote (optional)…</string>
+    <string name="kuro_moments_tag_label">Moment tag</string>
+    <string name="kuro_moments_tag_all">All</string>
+    <string name="kuro_moments_tag_epic">Epic</string>
+    <string name="kuro_moments_tag_funny">Funny</string>
+    <string name="kuro_moments_tag_art">Art</string>
+    <string name="kuro_moments_tag_emotional">Emotional</string>
+    <string name="kuro_moments_tag_quote">Quote</string>
+    <string name="kuro_moments_saved_toast">Saved to Kuro Moments</string>
+    <string name="kuro_moments_save_error">Could not capture page image</string>
+    <string name="kuro_moments_updated_toast">Moment updated</string>
+    <string name="kuro_moments_deleted_toast">Moment removed</string>
+    <string name="kuro_moments_jump_page">Jump to p. %1$d</string>
+    <string name="kuro_moments_open_manga">Open Manga</string>
+    <string name="kuro_moments_share">Share</string>
+    <string name="kuro_moments_edit">Edit</string>
+    <string name="kuro_moments_delete">Delete</string>
+    <string name="kuro_moments_delete_confirm">Remove this saved moment permanently?</string>
+    <string name="kuro_moments_empty_title">No saved moments yet</string>
+    <string name="kuro_moments_empty_sub">Long-press any page inside the reader and tap Save as Moment to build your panel scrapbook.</string>
+
+    <!-- #9 Smart Mood Shelves -->
+    <string name="kuro_mood_title">Mood Shelves</string>
+    <string name="kuro_mood_subtitle">Instant smart shelves grouped by reading vibe</string>
+    <string name="kuro_mood_adrenaline">Adrenaline &amp; Action</string>
+    <string name="kuro_mood_adrenaline_sub">Fights, martial arts, shonen rush</string>
+    <string name="kuro_mood_chill">Chill &amp; Slice of Life</string>
+    <string name="kuro_mood_chill_sub">Comedy, relaxing daily vibes</string>
+    <string name="kuro_mood_dark">Dark &amp; Mystery</string>
+    <string name="kuro_mood_dark_sub">Psychological, horror, suspense</string>
+    <string name="kuro_mood_romance">Romance &amp; Drama</string>
+    <string name="kuro_mood_romance_sub">Heartfelt stories, shoujo, school life</string>
+    <string name="kuro_mood_epic">Epic Worlds &amp; Isekai</string>
+    <string name="kuro_mood_epic_sub">Fantasy, magic, grand adventures</string>
+    <string name="kuro_mood_quick">Quick Reads</string>
+    <string name="kuro_mood_quick_sub">Short catch-ups (&lt;= 15 unread chapters)</string>
+    <string name="kuro_mood_spin">Roulette this mood</string>
+    <string name="kuro_mood_empty_title">No mood matches yet</string>
+    <string name="kuro_mood_empty_sub">Add manga with genre metadata to unlock automatic mood shelves.</string>
+
+    <!-- #10 Kuro Roulette -->
+    <string name="kuro_roulette_title">Kuro Roulette</string>
+    <string name="kuro_roulette_subtitle">Cant decide what to read next? Spin the wheel</string>
+    <string name="kuro_roulette_spin">Spin Roulette</string>
+    <string name="kuro_roulette_spin_again">Spin Again</string>
+    <string name="kuro_roulette_exclude_respin">Exclude &amp; Respin</string>
+    <string name="kuro_roulette_start_reading">Read Now</string>
+    <string name="kuro_roulette_open_manga">Details</string>
+    <string name="kuro_roulette_filter_unread">Unread only</string>
+    <string name="kuro_roulette_filter_no_completed">Exclude completed</string>
+    <string name="kuro_roulette_filter_up_next">Up Next only</string>
+    <string name="kuro_roulette_all_moods">All moods</string>
+    <string name="kuro_roulette_all_genres">All genres</string>
+    <string name="kuro_roulette_candidates">%1$d titles ready</string>
+    <string name="kuro_roulette_empty_title">No candidates match filters</string>
+    <string name="kuro_roulette_empty_sub">Relax one of the filters above to expand the roulette pool.</string>
+
+    <!-- #5 Home Screen Widget -->
+    <string name="kuro_widget_continue_title">Kuro Continue Reading</string>
+    <string name="kuro_widget_continue_description">Resume your latest chapter directly from your home screen</string>
+    <string name="kuro_widget_continue_empty">Open Kuro and start reading to show your latest manga here</string>
+    <string name="kuro_widget_resume">Resume</string>
+    <string name="kuro_widget_library">Library</string>
+    <string name="kuro_widget_unread_count">%1$d unread</string>
+
+    <!-- #13 Stealth Secret Shelf -->
+    <string name="kuro_stealth_title">Secret Shelf</string>
+    <string name="kuro_stealth_pref_group">Stealth Secret Shelf</string>
+    <string name="kuro_stealth_pref_enable">Enable Stealth Secret Shelf</string>
+    <string name="kuro_stealth_pref_enable_summary">Hide selected manga and categories from Library, Home, History, Updates, Stats, and Widgets behind biometric lock</string>
+    <string name="kuro_stealth_manage">Open &amp; manage Secret Shelf</string>
+    <string name="kuro_stealth_manage_summary">Biometric unlock required to view hidden works and categories</string>
+    <string name="kuro_stealth_auth_title">Unlock Secret Shelf</string>
+    <string name="kuro_stealth_auth_sub">Confirm your identity to access hidden manga</string>
+    <string name="kuro_stealth_unlock_btn">Unlock with Biometrics</string>
+    <string name="kuro_stealth_locked_title">Secret Shelf is Locked</string>
+    <string name="kuro_stealth_locked_sub">All hidden manga remain invisible across the app until unlocked.</string>
+    <string name="kuro_stealth_lock_now">Lock Now</string>
+    <string name="kuro_stealth_add_action">Hide in Secret Shelf</string>
+    <string name="kuro_stealth_remove_action">Remove from Secret Shelf</string>
+    <string name="kuro_stealth_added_toast">Moved to Secret Shelf</string>
+    <string name="kuro_stealth_added_bulk_toast">Hidden %1$d manga in Secret Shelf</string>
+    <string name="kuro_stealth_removed_toast">Removed from Secret Shelf</string>
+    <string name="kuro_stealth_categories_title">Hidden Categories</string>
+    <string name="kuro_stealth_manga_title">Secret Manga (%1$d)</string>
+    <string name="kuro_stealth_empty_sub">Mark any manga or toggle a category below to hide it from the public library.</string>
+    <string name="kuro_stealth_no_auth">Set up a device lock screen or biometric first to protect your Secret Shelf</string>
+
+    <!-- Kuro Vault Backup & Restore -->
+    <string name="kuro_vault_group">Kuro Vault (Features Backup)</string>
+    <string name="kuro_vault_export">Export Kuro Vault</string>
+    <string name="kuro_vault_export_summary">Back up Home layout, Presets, Moments metadata, Up Next, Stats sessions, Feedback, and Saved filters</string>
+    <string name="kuro_vault_import">Restore Kuro Vault</string>
+    <string name="kuro_vault_import_summary">Restore saved Kuro personalization from a JSON vault file</string>
+    <string name="kuro_vault_include_secret">Include Secret Shelf IDs in export</string>
+    <string name="kuro_vault_export_dialog_msg">Your Kuro personalization data will be exported as a portable JSON file.</string>
+    <string name="kuro_vault_export_done">Kuro Vault exported successfully</string>
+    <string name="kuro_vault_export_error">Failed to export Kuro Vault</string>
+    <string name="kuro_vault_import_done_title">Kuro Vault Restored</string>
+    <string name="kuro_vault_import_done_msg">Restored %1$d presets, %2$d filters, %3$d Up Next items, %4$d moments, %5$d sessions, and %6$d bookmarks.</string>
+    <string name="kuro_vault_import_error">Invalid or unreadable Kuro Vault file</string>
 </resources>

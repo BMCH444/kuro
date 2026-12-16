@@ -70,6 +70,12 @@ class KuroSavedGenreSearchStore(
         saveList(_savedSearches.value.filterNot { it.id == id })
     }
 
+    fun getAllSnapshot(): List<KuroSavedGenreSearch> = _savedSearches.value
+
+    fun replaceAll(list: List<KuroSavedGenreSearch>) {
+        saveList(list.distinctBy { it.id }.take(MAX_SAVED_SEARCHES))
+    }
+
     private fun saveList(list: List<KuroSavedGenreSearch>) {
         preference.set(encode(json, list))
         _savedSearches.value = list

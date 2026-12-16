@@ -102,6 +102,10 @@ fun MangaScreen(
     val dynamicCoverTheme by uiPreferences.kuroDynamicCoverTheme.collectAsState()
     val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
     val upNextIds by upNextQueueStore.queueIds.collectAsStateWithLifecycle()
+    val securityPreferences = remember { context.appGraph.securityPreferences }
+    val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
+    val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
+    val secretMangaIds by secretShelfManager.secretMangaIdsFlow.collectAsStateWithLifecycle(emptySet())
     val scope = rememberCoroutineScope()
 
     if (state is MangaViewModel.State.Loading) {
@@ -139,6 +143,7 @@ fun MangaScreen(
     }
 
     val isInUpNext = successState.manga.id in upNextIds
+    val isInSecretShelf = successState.manga.id in secretMangaIds
     KuroDynamicThemeWrapper(
         enabled = dynamicCoverTheme && coverAccentColor != null,
         accentColor = coverAccentColor,
@@ -223,6 +228,25 @@ fun MangaScreen(
                         ),
                     )
                 }
+            },
+            isInSecretShelf = isInSecretShelf,
+            onToggleSecretShelf = if (stealthEnabled) {
+                {
+                    val hidden = secretShelfManager.toggleSecretManga(successState.manga.id)
+                    scope.launch {
+                        viewModel.snackbarHostState.showSnackbar(
+                            context.stringResource(
+                                if (hidden) {
+                                    MR.strings.kuro_stealth_added_toast
+                                } else {
+                                    MR.strings.kuro_stealth_removed_toast
+                                },
+                            ),
+                        )
+                    }
+                }
+            } else {
+                null
             },
             onSelectKuroRating = viewModel::setKuroRating,
             onToggleKuroLike = viewModel::toggleKuroLike,

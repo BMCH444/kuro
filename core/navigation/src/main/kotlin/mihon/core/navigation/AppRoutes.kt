@@ -118,6 +118,23 @@ data class GenreExploreRoute(
 data object UpNextRoute : NavKey
 
 @Serializable
+data object ReleaseRadarRoute : NavKey
+
+@Serializable
+data object MomentsRoute : NavKey
+
+@Serializable
+data object MoodShelvesRoute : NavKey
+
+@Serializable
+data class RouletteRoute(
+    val initialMood: String? = null,
+) : NavKey
+
+@Serializable
+data object SecretShelfRoute : NavKey
+
+@Serializable
 data object SupportUsRoute : NavKey
 
 @Serializable

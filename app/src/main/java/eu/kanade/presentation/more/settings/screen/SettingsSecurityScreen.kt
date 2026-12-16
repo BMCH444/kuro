@@ -12,8 +12,11 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
 import eu.kanade.tachiyomi.util.system.telemetryIncluded
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.SecretShelfRoute
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -32,8 +35,9 @@ data object SettingsSecurityScreen : SearchableSettings {
         val context = LocalContext.current
         val securityPreferences = remember { context.appGraph.securityPreferences }
         val privacyPreferences = remember { context.appGraph.privacyPreferences }
-        return buildList(2) {
+        return buildList(3) {
             add(getSecurityGroup(securityPreferences))
+            add(getKuroStealthGroup(securityPreferences))
             if (!telemetryIncluded) return@buildList
             add(getFirebaseGroup(privacyPreferences))
         }
@@ -91,6 +95,49 @@ data object SettingsSecurityScreen : SearchableSettings {
                     title = stringResource(MR.strings.secure_screen),
                 ),
                 Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.secure_screen_summary)),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroStealthGroup(
+        securityPreferences: SecurityPreferences,
+    ): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.current
+        val authSupported = remember { context.isAuthenticationSupported() }
+        val stealthPref = securityPreferences.kuroStealthShelfEnabled
+        val stealthEnabled by stealthPref.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_stealth_pref_group),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = stealthPref,
+                    title = stringResource(MR.strings.kuro_stealth_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_stealth_pref_enable_summary),
+                    visible = authSupported || stealthEnabled,
+                    onValueChanged = { enabled ->
+                        if (enabled && !context.isAuthenticationSupported()) {
+                            context.toast(MR.strings.kuro_stealth_no_auth)
+                            false
+                        } else {
+                            val ok = (context as FragmentActivity).authenticate(
+                                title = context.stringResource(MR.strings.kuro_stealth_pref_enable),
+                            )
+                            if (ok && !enabled) {
+                                context.appGraph.kuroSecretShelfManager.lock()
+                            }
+                            ok
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_stealth_manage),
+                    subtitle = stringResource(MR.strings.kuro_stealth_manage_summary),
+                    visible = stealthEnabled,
+                    onClick = { navigator.push(SecretShelfRoute) },
+                ),
             ),
         )
     }

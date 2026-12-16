@@ -40,6 +40,8 @@ fun MangaToolbar(
     onClickSmartDownload: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
     onToggleUpNext: (() -> Unit)? = null,
+    isInSecretShelf: Boolean = false,
+    onToggleSecretShelf: (() -> Unit)? = null,
 
     // For action mode
     actionModeCounter: Int,
@@ -142,6 +144,20 @@ fun MangaToolbar(
                                     if (isInUpNext) MR.strings.kuro_up_next_remove else MR.strings.kuro_up_next_add,
                                 ),
                                 onClick = onToggleUpNext,
+                            ),
+                        )
+                    }
+                    if (onToggleSecretShelf != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(
+                                    if (isInSecretShelf) {
+                                        MR.strings.kuro_stealth_remove_action
+                                    } else {
+                                        MR.strings.kuro_stealth_add_action
+                                    },
+                                ),
+                                onClick = onToggleSecretShelf,
                             ),
                         )
                     }

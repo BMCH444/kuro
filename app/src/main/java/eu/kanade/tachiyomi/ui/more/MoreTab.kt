@@ -14,7 +14,11 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.kuro.KuroFeaturePreferences
+import eu.kanade.domain.kuro.KuroMoment
+import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroReadingGoals
+import eu.kanade.domain.kuro.KuroReadingSession
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsCalculator
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
@@ -22,6 +26,8 @@ import eu.kanade.presentation.kuro.KuroHubStats
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
+import eu.kanade.tachiyomi.core.security.StealthFilterState
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +46,12 @@ import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MomentsRoute
+import mihon.core.navigation.MoodShelvesRoute
 import mihon.core.navigation.RecommendationsRoute
+import mihon.core.navigation.ReleaseRadarRoute
+import mihon.core.navigation.RouletteRoute
+import mihon.core.navigation.SecretShelfRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
 import mihon.core.navigation.UpNextRoute
@@ -66,6 +77,11 @@ fun MoreTab() {
         onClickRecommendations = { navigator.push(RecommendationsRoute) },
         onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
         onClickUpNext = { navigator.push(UpNextRoute) },
+        onClickReleaseRadar = { navigator.push(ReleaseRadarRoute) },
+        onClickMoments = { navigator.push(MomentsRoute) },
+        onClickMoodShelves = { navigator.push(MoodShelvesRoute) },
+        onClickRoulette = { navigator.push(RouletteRoute()) },
+        onClickSecretShelf = { navigator.push(SecretShelfRoute) },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
         onClickStats = { navigator.push(StatsRoute) },
@@ -93,6 +109,9 @@ class MoreViewModel(
     private val getTotalReadDuration: GetTotalReadDuration,
     kuroReadingSessionStore: KuroReadingSessionStore,
     kuroUpNextQueueStore: KuroUpNextQueueStore,
+    kuroMomentsStore: KuroMomentsStore,
+    kuroFeaturePreferences: KuroFeaturePreferences,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
@@ -101,31 +120,100 @@ class MoreViewModel(
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
+    private val featureFlagsFlow = combine(
+        kuroFeaturePreferences.releaseRadarEnabled.changes(),
+        kuroFeaturePreferences.momentsEnabled.changes(),
+        kuroFeaturePreferences.moodShelvesEnabled.changes(),
+        kuroFeaturePreferences.rouletteEnabled.changes(),
+    ) { radar, moments, mood, roulette ->
+        FeatureFlagsSnapshot(
+            releaseRadarEnabled = radar,
+            momentsEnabled = moments,
+            moodShelvesEnabled = mood,
+            rouletteEnabled = roulette,
+        )
+    }
+
+    private val kuroSignalsFlow = combine(
+        kuroReadingSessionStore.sessions,
+        kuroUpNextQueueStore.queueIds,
+        kuroMomentsStore.moments,
+        kuroSecretShelfManager.filterState,
+        featureFlagsFlow,
+    ) { sessions, queueIds, moments, stealth, features ->
+        KuroSignalsSnapshot(
+            sessions = sessions,
+            queueIds = queueIds,
+            moments = moments,
+            stealth = stealth,
+            features = features,
+        )
+    }
+
     val hubStats: StateFlow<KuroHubStats> = combine(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
-        kuroReadingSessionStore.sessions,
-        kuroUpNextQueueStore.queueIds,
-    ) { library, history, sessions, queueIds ->
-        val distinctLibrary = library.distinctBy { it.id }
-        val totalReadDuration = runCatching { getTotalReadDuration.await() }.getOrDefault(0L)
+        kuroSignalsFlow,
+    ) { rawLibrary, rawHistory, kuro ->
+        val rawDistinct = rawLibrary.distinctBy { it.id }
+        val categoriesByManga = rawDistinct.associate { it.id to it.categories }
+        val stealth = kuro.stealth
+        val visibleLibrary = rawDistinct.filterNot { stealth.isHidden(it.id, it.categories) }
+        val visibleHistory = rawHistory.filterNot {
+            stealth.isHidden(it.mangaId, categoriesByManga[it.mangaId].orEmpty())
+        }
+        val visibleSessions = kuro.sessions.filterNot {
+            stealth.isHidden(it.mangaId, categoriesByManga[it.mangaId].orEmpty())
+        }
+        val visibleQueueIds = kuro.queueIds.filterNot {
+            stealth.isHidden(it, categoriesByManga[it].orEmpty())
+        }
+        val visibleMomentsCount = kuro.moments.count {
+            !stealth.isHidden(it.mangaId, categoriesByManga[it.mangaId].orEmpty())
+        }
+        val totalReadDuration = if (stealth.isActive) {
+            visibleSessions.sumOf { it.durationMillis }
+        } else {
+            runCatching { getTotalReadDuration.await() }.getOrDefault(0L)
+        }
         val computed = KuroStatsCalculator.calculate(
-            libraryManga = distinctLibrary,
-            history = history,
-            sessions = sessions,
+            libraryManga = visibleLibrary,
+            history = visibleHistory,
+            sessions = visibleSessions,
             totalReadDurationFromDb = totalReadDuration,
             sourceNames = emptyMap(),
             goals = KuroReadingGoals(),
         )
         KuroHubStats(
-            libraryCount = distinctLibrary.size,
+            libraryCount = visibleLibrary.size,
             streakDays = computed.currentStreakDays,
             totalReadingMinutes = (computed.totalReadDurationMs / 60_000L).coerceAtLeast(0L),
-            upNextCount = queueIds.size,
+            upNextCount = visibleQueueIds.size,
+            momentsCount = visibleMomentsCount,
+            releaseRadarEnabled = kuro.features.releaseRadarEnabled,
+            momentsEnabled = kuro.features.momentsEnabled,
+            moodShelvesEnabled = kuro.features.moodShelvesEnabled,
+            rouletteEnabled = kuro.features.rouletteEnabled,
+            stealthEnabled = stealth.enabled,
         )
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHubStats())
+
+    private data class FeatureFlagsSnapshot(
+        val releaseRadarEnabled: Boolean,
+        val momentsEnabled: Boolean,
+        val moodShelvesEnabled: Boolean,
+        val rouletteEnabled: Boolean,
+    )
+
+    private data class KuroSignalsSnapshot(
+        val sessions: List<KuroReadingSession>,
+        val queueIds: List<Long>,
+        val moments: List<KuroMoment>,
+        val stealth: StealthFilterState,
+        val features: FeatureFlagsSnapshot,
+    )
 
     init {
         // Handle running/paused status change and queue progress updating

@@ -26,6 +26,18 @@ class SecurityPreferences(
 
     val hideNotificationContent: Preference<Boolean> = preferenceStore.getBoolean("hide_notification_content", false)
 
+    val kuroStealthShelfEnabled: Preference<Boolean> = preferenceStore.getBoolean("kuro_stealth_shelf_enabled", false)
+
+    val kuroSecretMangaIds: Preference<Set<String>> = preferenceStore.getStringSet(
+        "kuro_secret_manga_ids",
+        emptySet(),
+    )
+
+    val kuroSecretCategoryIds: Preference<Set<String>> = preferenceStore.getStringSet(
+        "kuro_secret_category_ids",
+        emptySet(),
+    )
+
     /**
      * For app lock. Will be set when there is a pending timed lock.
      * Otherwise, this pref should be deleted.

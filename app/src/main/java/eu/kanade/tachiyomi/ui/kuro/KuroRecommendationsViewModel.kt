@@ -15,6 +15,7 @@ import eu.kanade.domain.kuro.KuroRecommendationFilters
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroRecommendationUserData
 import eu.kanade.domain.kuro.KuroRecommendedManga
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.kuro.KuroRecommendationDiscoverer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,7 @@ class KuroRecommendationsViewModel(
     private val feedbackStore: KuroRecommendationFeedbackStore,
     private val preferences: KuroRecommendationPreferences,
     private val discoverer: KuroRecommendationDiscoverer,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val localMangaPool = MutableStateFlow<List<Manga>>(emptyList())
@@ -58,16 +60,24 @@ class KuroRecommendationsViewModel(
     private val profileInputsFlow = combine(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
-        kuroReadingSessionStore.sessions,
-        feedbackStore.state,
+        combine(kuroReadingSessionStore.sessions, feedbackStore.state, ::Pair),
         localMangaPool,
-    ) { library, history, sessions, feedback, allManga ->
+        kuroSecretShelfManager.filterState,
+    ) { rawLibrary, rawHistory, (rawSessions, feedback), rawAllManga, stealth ->
+        val hiddenIds = if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = rawLibrary
+                .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
         InputsSnapshot(
-            library = library,
-            history = history,
-            sessions = sessions,
+            library = if (hiddenIds.isEmpty()) rawLibrary else rawLibrary.filterNot { it.id in hiddenIds },
+            history = if (hiddenIds.isEmpty()) rawHistory else rawHistory.filterNot { it.mangaId in hiddenIds },
+            sessions = if (hiddenIds.isEmpty()) rawSessions else rawSessions.filterNot { it.mangaId in hiddenIds },
             feedback = feedback,
-            allManga = allManga,
+            allManga = if (hiddenIds.isEmpty()) rawAllManga else rawAllManga.filterNot { it.id in hiddenIds },
         )
     }
 

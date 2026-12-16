@@ -83,6 +83,13 @@ class KuroPageBookmarkStore(
             .sortedWith(compareByDescending<KuroPageBookmark> { it.createdAt }.thenBy { it.pageIndex })
     }
 
+    fun getAllSnapshot(): List<KuroPageBookmark> = _bookmarks.value
+
+    fun replaceAll(list: List<KuroPageBookmark>) {
+        val cleaned = list.distinctBy { Triple(it.mangaId, it.chapterId, it.pageIndex) }
+        save(cleaned)
+    }
+
     private fun save(list: List<KuroPageBookmark>) {
         preference.set(encode(json, list))
         _bookmarks.value = list

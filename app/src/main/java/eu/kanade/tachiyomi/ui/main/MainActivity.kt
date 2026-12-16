@@ -88,6 +88,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isBenchmarkBuildType
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
@@ -660,6 +661,18 @@ class MainActivity : BaseActivity() {
                 val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
                 navigator.popToRoot()
                 TabEvent.Library(idToOpen)
+            }
+            Constants.SHORTCUT_RESUME_MANGA -> {
+                val mangaId = intent.extras?.getLong(Constants.MANGA_EXTRA, -1L) ?: -1L
+                val chapterId = intent.extras?.getLong(Constants.CHAPTER_EXTRA, -1L) ?: -1L
+                if (mangaId <= 0L) return false
+                if (chapterId > 0L) {
+                    startActivity(ReaderActivity.newIntent(this, mangaId, chapterId))
+                    null
+                } else {
+                    navigator.popToRoot()
+                    TabEvent.Library(mangaId)
+                }
             }
             Constants.SHORTCUT_UPDATES -> TabEvent.Updates
             Constants.SHORTCUT_HISTORY -> TabEvent.History

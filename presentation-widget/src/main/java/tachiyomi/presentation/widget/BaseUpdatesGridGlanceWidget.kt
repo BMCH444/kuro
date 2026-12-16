@@ -31,9 +31,11 @@ import coil3.size.Scale
 import coil3.transform.RoundedCornersTransformation
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.util.system.dpToPx
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
@@ -41,6 +43,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import mihon.core.metro.metroGraph
 import mihon.presentation.widget.di.PresentationWidgetGraph
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.updates.interactor.GetUpdates
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -57,6 +60,8 @@ import kotlin.time.Instant
 abstract class BaseUpdatesGridGlanceWidget : GlanceAppWidget() {
 
     @Inject private lateinit var getUpdates: GetUpdates
+
+    @Inject private lateinit var getLibraryManga: GetLibraryManga
 
     @Inject private lateinit var preferences: SecurityPreferences
 
@@ -95,11 +100,26 @@ abstract class BaseUpdatesGridGlanceWidget : GlanceAppWidget() {
             }
 
             val flow = remember {
-                getUpdates
-                    .subscribe(false, DateLimit)
-                    .map { rawData ->
-                        rawData.prepareData(context, rowCount, columnCount)
+                combine(
+                    getUpdates.subscribe(false, DateLimit),
+                    getLibraryManga.subscribe(),
+                    preferences.kuroStealthShelfEnabled.changes(),
+                    preferences.kuroSecretMangaIds.changes(),
+                    preferences.kuroSecretCategoryIds.changes(),
+                ) { rawUpdates, library, stealthEnabled, secretMangaRaw, secretCatRaw ->
+                    if (!stealthEnabled) {
+                        rawUpdates
+                    } else {
+                        val secretMangaIds = KuroSecretShelfManager.parseIdSet(secretMangaRaw)
+                        val secretCatIds = KuroSecretShelfManager.parseIdSet(secretCatRaw)
+                        val hiddenIds = secretMangaIds + library
+                            .filter { item -> item.categories.any { it in secretCatIds } }
+                            .map { it.id }
+                        rawUpdates.filterNot { it.mangaId in hiddenIds }
                     }
+                }.map { filtered ->
+                    filtered.prepareData(context, rowCount, columnCount)
+                }
             }
             val data by flow.collectAsState(initial = null)
             UpdatesWidget(

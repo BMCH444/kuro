@@ -201,6 +201,16 @@ class KuroReaderPresetStore(
         save(_customPresets.value.filterNot { it.id == id })
     }
 
+    fun getAllSnapshot(): List<KuroReaderPreset> = _customPresets.value
+
+    fun replaceAll(list: List<KuroReaderPreset>) {
+        val cleaned = list
+            .filter { !it.isBuiltIn }
+            .distinctBy { it.id }
+            .take(MAX_CUSTOM_PRESETS)
+        save(cleaned)
+    }
+
     private fun save(list: List<KuroReaderPreset>) {
         preference.set(encode(json, list))
         _customPresets.value = list

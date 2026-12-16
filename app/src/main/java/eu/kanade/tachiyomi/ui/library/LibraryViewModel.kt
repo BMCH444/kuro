@@ -19,6 +19,7 @@ import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -99,6 +100,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -146,9 +148,16 @@ class LibraryViewModel(
 
     // Shared separately so search, selection and dialog changes still reach [state] before the
     // first query result
+    private val visibleCategories = combine(
+        getCategories.subscribe(),
+        kuroSecretShelfManager.filterState,
+    ) { categories, stealth ->
+        categories.filterNot { stealth.isCategoryHidden(it.id) }
+    }
+
     private val library = combine(
         searchQuery.debounce(0.25.seconds),
-        getCategories.subscribe(),
+        visibleCategories,
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
@@ -422,7 +431,9 @@ class LibraryViewModel(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
-        ) { libraryManga, preferences, _ ->
+            kuroSecretShelfManager.filterState,
+        ) { rawLibraryManga, preferences, _, stealth ->
+            val libraryManga = rawLibraryManga.filterNot { stealth.isHidden(it.id, it.categories) }
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStub(it) }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kuro_widget_bg_start">#171026</color>
+    <color name="kuro_widget_bg_end">#0E0A16</color>
+    <color name="kuro_widget_border">#4D7C5CFF</color>
+    <color name="kuro_widget_pill_bg">#2B1E4A</color>
+    <color name="kuro_widget_accent">#9D7AFF</color>
+    <color name="kuro_widget_accent_text">#130B24</color>
+    <color name="kuro_widget_text_primary">#F5F3FF</color>
+    <color name="kuro_widget_text_secondary">#B8AED2</color>
+</resources>

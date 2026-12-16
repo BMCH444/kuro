@@ -52,6 +52,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.source.local.isLocal
 
 @Composable
@@ -68,6 +69,9 @@ fun LibraryTab() {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
+    val securityPreferences = remember { context.appGraph.securityPreferences }
+    val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
+    val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
         val started = LibraryUpdateWorker.startNow(context.workManager, category)
@@ -139,6 +143,19 @@ fun LibraryTab() {
                             context.stringResource(MR.strings.kuro_up_next_added_bulk_toast, added),
                         )
                     }
+                },
+                onHideInSecretShelfClicked = if (stealthEnabled) {
+                    {
+                        val hidden = secretShelfManager.addSecretMangaIds(state.selection)
+                        viewModel.clearSelection()
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                context.stringResource(MR.strings.kuro_stealth_added_bulk_toast, hidden),
+                            )
+                        }
+                    }
+                } else {
+                    null
                 },
             )
         },

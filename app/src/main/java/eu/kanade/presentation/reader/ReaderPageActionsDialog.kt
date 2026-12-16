@@ -54,6 +54,7 @@ fun ReaderPageActionsDialog(
     pageNumber: Int = 0,
     isPageBookmarked: Boolean = false,
     onTogglePageBookmark: (() -> Unit)? = null,
+    onSaveMoment: (() -> Unit)? = null,
     onTranslateSelection: (() -> Unit)? = null,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
@@ -200,6 +201,44 @@ fun ReaderPageActionsDialog(
                             pageNumber,
                         ),
                     )
+                }
+            }
+
+            if (onSaveMoment != null && pageNumber > 0) {
+                val momentInteraction = remember { MutableInteractionSource() }
+                FilledTonalButton(
+                    onClick = {
+                        onSaveMoment()
+                        onDismissRequest()
+                    },
+                    shape = if (cinematic) CircleShape else MaterialTheme.shapes.small,
+                    border = if (cinematic) {
+                        BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        )
+                    } else {
+                        null
+                    },
+                    interactionSource = momentInteraction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp)
+                        .then(
+                            if (cinematic) {
+                                Modifier.kuroSpringPress(momentInteraction, pressedScale = 0.96f)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Photo,
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = stringResource(MR.strings.kuro_moments_save_action, pageNumber))
                 }
             }
 

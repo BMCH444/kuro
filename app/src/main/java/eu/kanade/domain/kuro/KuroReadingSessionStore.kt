@@ -88,6 +88,22 @@ class KuroReadingSessionStore(
         }
     }
 
+    suspend fun getAllSnapshot(): List<KuroReadingSession> {
+        return fileMutex.withLock {
+            ensureLoadedLocked()
+            _sessions.value
+        }
+    }
+
+    suspend fun replaceAll(list: List<KuroReadingSession>) {
+        val trimmed = if (list.size > MAX_SESSIONS) list.takeLast(MAX_SESSIONS) else list
+        fileMutex.withLock {
+            loaded = true
+            writeLocked(trimmed)
+            _sessions.value = trimmed
+        }
+    }
+
     private fun ensureLoadedLocked() {
         if (loaded) return
         loaded = true

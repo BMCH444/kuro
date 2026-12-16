@@ -9,6 +9,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroCoverSize
+import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroHomeSection
@@ -19,6 +20,7 @@ import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroRecommendationUserData
 import eu.kanade.domain.kuro.KuroRecommendedManga
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +62,8 @@ class KuroHomeViewModel(
     private val kuroReadingSessionStore: KuroReadingSessionStore,
     private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
     private val kuroRecommendationPreferences: KuroRecommendationPreferences,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
+    kuroFeaturePreferences: KuroFeaturePreferences,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Channel.UNLIMITED)
@@ -87,7 +91,22 @@ class KuroHomeViewModel(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
         getCategories.subscribe().catch { emit(emptyList()) },
-    ) { library, history, categories ->
+        kuroSecretShelfManager.filterState,
+    ) { rawLibrary, rawHistory, rawCategories, stealth ->
+        val hiddenIds = if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = rawLibrary
+                .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
+        val library = if (hiddenIds.isEmpty()) rawLibrary else rawLibrary.filterNot { it.id in hiddenIds }
+        val history = if (hiddenIds.isEmpty()) rawHistory else rawHistory.filterNot { it.mangaId in hiddenIds }
+        val categories = rawCategories
+            .filterNot { it.isSystemCategory || stealth.isCategoryHidden(it.id) }
+            .sortedBy { it.order }
+
         val sourceIds = library.map { it.manga.source }.distinct()
         val resolvedSources = sourceIds.associateWith { id ->
             runCatching { sourceManager.getOrStub(id) }.getOrNull()
@@ -101,9 +120,10 @@ class KuroHomeViewModel(
         LibrarySnapshot(
             library = library,
             history = history,
-            categories = categories.filterNot { it.isSystemCategory }.sortedBy { it.order },
+            categories = categories,
             sourceNames = sourceNames,
             sourceLanguages = sourceLanguages,
+            hiddenMangaIds = hiddenIds,
         )
     }
 
@@ -139,13 +159,28 @@ class KuroHomeViewModel(
         )
     }
 
+    private val featureFlagsFlow = combine(
+        kuroFeaturePreferences.releaseRadarEnabled.changes(),
+        kuroFeaturePreferences.momentsEnabled.changes(),
+        kuroFeaturePreferences.moodShelvesEnabled.changes(),
+        kuroFeaturePreferences.rouletteEnabled.changes(),
+    ) { radar, moments, mood, roulette ->
+        FeatureFlags(
+            releaseRadarEnabled = radar,
+            momentsEnabled = moments,
+            moodShelvesEnabled = mood,
+            rouletteEnabled = roulette,
+        )
+    }
+
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
         _layoutState,
         queryFlow,
         recSignalsFlow,
-    ) { snapshot, layout, queryCfg, rec ->
-        buildState(snapshot, layout, queryCfg, rec)
+        featureFlagsFlow,
+    ) { snapshot, layout, queryCfg, rec, features ->
+        buildState(snapshot, layout, queryCfg, rec, features)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
@@ -164,6 +199,7 @@ class KuroHomeViewModel(
         layout: KuroHomeLayoutState,
         queryCfg: QueryConfig,
         rec: RecSnapshot,
+        features: FeatureFlags,
     ): KuroHomeState {
         val library = snapshot.library
         val libraryById = library.associateBy { it.id }
@@ -265,7 +301,12 @@ class KuroHomeViewModel(
         val totalCompleted = library.count { it.manga.status == MangaStatus.Completed }
 
         val recommended = if (rec.enabled) {
-            val pool = rec.allManga.ifEmpty { library.map { it.manga } }
+            val visiblePool = if (snapshot.hiddenMangaIds.isEmpty()) {
+                rec.allManga
+            } else {
+                rec.allManga.filterNot { it.id in snapshot.hiddenMangaIds }
+            }
+            val pool = visiblePool.ifEmpty { library.map { it.manga } }
             val profile = KuroRecommendationEngine.buildTasteProfile(
                 library = library,
                 history = snapshot.history,
@@ -307,6 +348,10 @@ class KuroHomeViewModel(
             recentlyAdded = recentlyAdded,
             favorites = favorites,
             recommendationsEnabled = rec.enabled,
+            releaseRadarEnabled = features.releaseRadarEnabled,
+            momentsEnabled = features.momentsEnabled,
+            moodShelvesEnabled = features.moodShelvesEnabled,
+            rouletteEnabled = features.rouletteEnabled,
             recommended = recommended,
             searchResults = searchResults,
             totalInLibrary = library.size,
@@ -418,6 +463,14 @@ class KuroHomeViewModel(
         val categories: List<Category>,
         val sourceNames: Map<Long, String>,
         val sourceLanguages: Map<Long, String>,
+        val hiddenMangaIds: Set<Long> = emptySet(),
+    )
+
+    private data class FeatureFlags(
+        val releaseRadarEnabled: Boolean = true,
+        val momentsEnabled: Boolean = true,
+        val moodShelvesEnabled: Boolean = true,
+        val rouletteEnabled: Boolean = true,
     )
 
     private data class FilterCriteria(
@@ -493,6 +546,10 @@ data class KuroHomeState(
     val recentlyAdded: List<LibraryManga> = emptyList(),
     val favorites: List<LibraryManga> = emptyList(),
     val recommendationsEnabled: Boolean = false,
+    val releaseRadarEnabled: Boolean = true,
+    val momentsEnabled: Boolean = true,
+    val moodShelvesEnabled: Boolean = true,
+    val rouletteEnabled: Boolean = true,
     val recommended: List<KuroRecommendedManga> = emptyList(),
     val searchResults: List<LibraryManga> = emptyList(),
     val totalInLibrary: Int = 0,

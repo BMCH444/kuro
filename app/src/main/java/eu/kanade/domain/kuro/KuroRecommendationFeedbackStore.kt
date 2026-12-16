@@ -124,6 +124,12 @@ class KuroRecommendationFeedbackStore private constructor(
         }
     }
 
+    fun getSnapshot(): KuroRecommendationUserData = _state.value
+
+    fun replaceAll(data: KuroRecommendationUserData) {
+        updateState { data }
+    }
+
     private fun updateState(transform: (KuroRecommendationUserData) -> KuroRecommendationUserData) {
         val next = synchronized(lock) {
             val updated = transform(_state.value)

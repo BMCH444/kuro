@@ -19,6 +19,7 @@ import eu.kanade.domain.kuro.KuroStatsExporter
 import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.util.storage.getUriCompat
@@ -67,6 +68,7 @@ class StatsViewModel(
     private val sourceManager: SourceManager,
     private val kuroStatsPreferences: KuroStatsPreferences,
     private val kuroReadingSessionStore: KuroReadingSessionStore,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val json: Json,
 ) : ViewModel() {
 
@@ -94,10 +96,38 @@ class StatsViewModel(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
         kuroReadingSessionStore.sessions,
-        kuroStatsPreferences.statsEnabled.changes(),
-        goalsState,
-    ) { libraryManga, history, sessions, kuroStatsEnabled, goals ->
+        combine(
+            kuroStatsPreferences.statsEnabled.changes(),
+            goalsState,
+            kuroSecretShelfManager.filterState,
+            ::Triple,
+        ),
+    ) { rawLibraryManga, rawHistory, rawSessions, (kuroStatsEnabled, goals, stealth) ->
+        val rawDistinct = rawLibraryManga.fastDistinctBy { it.id }
+        val hiddenIds = if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = rawDistinct
+                .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
+        val libraryManga = if (hiddenIds.isEmpty()) {
+            rawLibraryManga
+        } else {
+            rawLibraryManga.filterNot { it.id in hiddenIds }
+        }
         val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
+        val history = if (hiddenIds.isEmpty()) {
+            rawHistory
+        } else {
+            rawHistory.filterNot { it.mangaId in hiddenIds }
+        }
+        val sessions = if (hiddenIds.isEmpty()) {
+            rawSessions
+        } else {
+            rawSessions.filterNot { it.mangaId in hiddenIds }
+        }
 
         val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
         val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)

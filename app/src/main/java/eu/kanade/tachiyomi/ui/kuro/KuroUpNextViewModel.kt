@@ -9,6 +9,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,7 @@ class KuroUpNextViewModel(
     getLibraryManga: GetLibraryManga,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Channel.UNLIMITED)
@@ -55,9 +57,14 @@ class KuroUpNextViewModel(
     val state: StateFlow<KuroUpNextState> = combine(
         queueStore.queueIds,
         getLibraryManga.subscribe().catch { emit(emptyList()) },
-    ) { ids, library ->
-        val libraryById = library.associateBy { it.id }
-        val entries = ids.mapNotNull { id ->
+        kuroSecretShelfManager.filterState,
+    ) { ids, library, stealth ->
+        val rawLibraryById = library.associateBy { it.id }
+        val visibleIds = ids.filterNot { id ->
+            stealth.isHidden(id, rawLibraryById[id]?.categories.orEmpty())
+        }
+        val libraryById = rawLibraryById.filterValues { !stealth.isHidden(it.id, it.categories) }
+        val entries = visibleIds.mapNotNull { id ->
             val lib = libraryById[id]
             if (lib != null) {
                 KuroUpNextEntry(

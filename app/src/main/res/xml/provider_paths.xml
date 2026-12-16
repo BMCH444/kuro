@@ -3,6 +3,9 @@
     <cache-path
         name="cache_files"
         path="." />
+    <files-path
+        name="kuro_moments"
+        path="kuro_moments/" />
     <external-path
         name="ext"
         path="." />

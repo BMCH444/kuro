@@ -19,6 +19,7 @@ import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.UpdatesUiModel
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -56,6 +57,7 @@ import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
@@ -77,10 +79,12 @@ class UpdatesViewModel(
     private val updateChapter: UpdateChapter,
     private val setReadStatus: SetReadStatus,
     private val getUpdates: GetUpdates,
+    private val getLibraryManga: GetLibraryManga,
     private val getManga: GetManga,
     private val getChapter: GetChapter,
     private val libraryPreferences: LibraryPreferences,
     private val updatesPreferences: UpdatesPreferences,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -160,6 +164,20 @@ class UpdatesViewModel(
         }
         .distinctUntilChanged()
 
+    private val hiddenMangaIds = combine(
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        kuroSecretShelfManager.filterState,
+    ) { library, stealth ->
+        if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = library
+                .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
+    }
+
     private val updateItems = combine(
         // needed for SQL filters (unread, started, bookmarked, etc)
         getUpdatesItemPreferenceFlow()
@@ -181,8 +199,10 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow().distinctUntilChanged { old, new ->
             old.filterDownloaded == new.filterDownloaded
         },
-    ) { updates, _, _, itemPreferences ->
+        hiddenMangaIds,
+    ) { updates, _, _, itemPreferences, hiddenIds ->
         updates
+            .let { list -> if (hiddenIds.isEmpty()) list else list.filterNot { it.mangaId in hiddenIds } }
             .toUpdateItems()
             .applyFilters(itemPreferences)
     }

@@ -72,12 +72,15 @@ import eu.kanade.tachiyomi.ui.kuro.KuroHomeState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.Autorenew
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.TravelExplore
@@ -115,6 +118,10 @@ fun KuroHomeScreen(
     onClickViewStats: () -> Unit = {},
     onClickViewRecommendations: () -> Unit = {},
     onClickGenreExplorer: () -> Unit = {},
+    onClickReleaseRadar: () -> Unit = {},
+    onClickMoments: () -> Unit = {},
+    onClickMoodShelves: () -> Unit = {},
+    onClickRoulette: () -> Unit = {},
     onToggleRecLike: (Long) -> Unit = {},
     onToggleRecDislike: (Long) -> Unit = {},
     onClickBrowse: () -> Unit,
@@ -307,6 +314,10 @@ fun KuroHomeScreen(
                                             totalUnread = state.totalUnreadChapters,
                                             totalCompleted = state.totalCompleted,
                                             showRecommendationsChip = state.recommendationsEnabled,
+                                            showReleaseRadarChip = state.releaseRadarEnabled,
+                                            showMomentsChip = state.momentsEnabled,
+                                            showMoodShelvesChip = state.moodShelvesEnabled,
+                                            showRouletteChip = state.rouletteEnabled,
                                             onClickHistory = onClickViewHistory,
                                             onClickUpdates = onClickViewUpdates,
                                             onClickDownloads = onClickViewDownloads,
@@ -314,6 +325,10 @@ fun KuroHomeScreen(
                                             onClickStats = onClickViewStats,
                                             onClickRecommendations = onClickViewRecommendations,
                                             onClickGenreExplorer = onClickGenreExplorer,
+                                            onClickReleaseRadar = onClickReleaseRadar,
+                                            onClickMoments = onClickMoments,
+                                            onClickMoodShelves = onClickMoodShelves,
+                                            onClickRoulette = onClickRoulette,
                                         )
                                     }
                                 }
@@ -796,6 +811,10 @@ private fun KuroStatsAndShortcutsWidget(
     totalUnread: Long,
     totalCompleted: Int,
     showRecommendationsChip: Boolean,
+    showReleaseRadarChip: Boolean,
+    showMomentsChip: Boolean,
+    showMoodShelvesChip: Boolean,
+    showRouletteChip: Boolean,
     onClickHistory: () -> Unit,
     onClickUpdates: () -> Unit,
     onClickDownloads: () -> Unit,
@@ -803,6 +822,10 @@ private fun KuroStatsAndShortcutsWidget(
     onClickStats: () -> Unit,
     onClickRecommendations: () -> Unit,
     onClickGenreExplorer: () -> Unit,
+    onClickReleaseRadar: () -> Unit,
+    onClickMoments: () -> Unit,
+    onClickMoodShelves: () -> Unit,
+    onClickRoulette: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -882,6 +905,42 @@ private fun KuroStatsAndShortcutsWidget(
                     icon = MaterialSymbols.Rounded.TravelExplore,
                     onClick = onClickGenreExplorer,
                 )
+            }
+            if (showReleaseRadarChip) {
+                item(key = "quick_radar") {
+                    KuroQuickJumpChip(
+                        label = stringResource(MR.strings.kuro_radar_title),
+                        icon = MaterialSymbols.Rounded.CalendarMonth,
+                        onClick = onClickReleaseRadar,
+                    )
+                }
+            }
+            if (showMoodShelvesChip) {
+                item(key = "quick_moods") {
+                    KuroQuickJumpChip(
+                        label = stringResource(MR.strings.kuro_mood_title),
+                        icon = MaterialSymbols.Rounded.CollectionsBookmark,
+                        onClick = onClickMoodShelves,
+                    )
+                }
+            }
+            if (showRouletteChip) {
+                item(key = "quick_roulette") {
+                    KuroQuickJumpChip(
+                        label = stringResource(MR.strings.kuro_roulette_title),
+                        icon = MaterialSymbols.Rounded.Autorenew,
+                        onClick = onClickRoulette,
+                    )
+                }
+            }
+            if (showMomentsChip) {
+                item(key = "quick_moments") {
+                    KuroQuickJumpChip(
+                        label = stringResource(MR.strings.kuro_moments_title),
+                        icon = MaterialSymbols.Rounded.Photo,
+                        onClick = onClickMoments,
+                    )
+                }
             }
         }
     }

@@ -36,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
 import com.hippo.unifile.UniFile
+import eu.kanade.domain.kuro.KuroVaultRestoreSummary
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
@@ -46,6 +48,7 @@ import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.launchOrToast
 import eu.kanade.tachiyomi.util.system.toast
@@ -106,6 +109,7 @@ data object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
+            getKuroVaultGroup(),
             getDataGroup(),
             getExportGroup(),
         )
@@ -269,6 +273,148 @@ data object SettingsDataScreen : SearchableSettings {
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) + "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroVaultGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val kuroVaultManager = remember { context.appGraph.kuroVaultManager }
+        val securityPrefs = remember { context.appGraph.securityPreferences }
+        val stealthEnabled by securityPrefs.kuroStealthShelfEnabled.collectAsState()
+
+        var showExportDialog by remember { mutableStateOf(false) }
+        var includeSecretInExport by remember { mutableStateOf(false) }
+        var pendingIncludeSecret by remember { mutableStateOf(false) }
+        var restoreSummary by remember { mutableStateOf<KuroVaultRestoreSummary?>(null) }
+
+        val exportLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                kuroVaultManager.exportToUri(
+                    context = context,
+                    uri = uri,
+                    includeSecretShelf = pendingIncludeSecret,
+                ).onSuccess {
+                    context.toast(MR.strings.kuro_vault_export_done)
+                }.onFailure {
+                    context.toast(MR.strings.kuro_vault_export_error)
+                }
+            }
+        }
+
+        val importLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                kuroVaultManager.importFromUri(
+                    context = context,
+                    uri = uri,
+                ).onSuccess { summary ->
+                    restoreSummary = summary
+                }.onFailure {
+                    context.toast(MR.strings.kuro_vault_import_error)
+                }
+            }
+        }
+
+        if (showExportDialog) {
+            AlertDialog(
+                onDismissRequest = { showExportDialog = false },
+                title = { Text(stringResource(MR.strings.kuro_vault_export)) },
+                text = {
+                    Column {
+                        Text(stringResource(MR.strings.kuro_vault_export_dialog_msg))
+                        if (stealthEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = includeSecretInExport,
+                                    onCheckedChange = { includeSecretInExport = it },
+                                )
+                                Text(stringResource(MR.strings.kuro_vault_include_secret))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            val includeSecret = stealthEnabled && includeSecretInExport
+                            if (includeSecret) {
+                                scope.launch {
+                                    val activity = context as? FragmentActivity
+                                    val ok = activity?.authenticate(
+                                        title = context.stringResource(MR.strings.kuro_stealth_auth_title),
+                                    ) ?: true
+                                    if (ok) {
+                                        pendingIncludeSecret = true
+                                        showExportDialog = false
+                                        exportLauncher.launchOrToast(context, "kuro_vault_backup.json")
+                                    }
+                                }
+                            } else {
+                                pendingIncludeSecret = false
+                                showExportDialog = false
+                                exportLauncher.launchOrToast(context, "kuro_vault_backup.json")
+                            }
+                        },
+                    ) {
+                        Text(stringResource(MR.strings.action_ok))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showExportDialog = false }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+
+        restoreSummary?.let { summary ->
+            AlertDialog(
+                onDismissRequest = { restoreSummary = null },
+                title = { Text(stringResource(MR.strings.kuro_vault_import_done_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            MR.strings.kuro_vault_import_done_msg,
+                            summary.presetsCount,
+                            summary.savedSearchesCount,
+                            summary.upNextCount,
+                            summary.momentsCount,
+                            summary.sessionsCount,
+                            summary.bookmarksCount,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { restoreSummary = null }) {
+                        Text(stringResource(MR.strings.action_ok))
+                    }
+                },
+            )
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_vault_group),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_vault_export),
+                    subtitle = stringResource(MR.strings.kuro_vault_export_summary),
+                    onClick = { showExportDialog = true },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.kuro_vault_import),
+                    subtitle = stringResource(MR.strings.kuro_vault_import_summary),
+                    onClick = {
+                        importLauncher.launchOrToast(context, arrayOf("application/json", "text/plain", "*/*"))
+                    },
                 ),
             ),
         )

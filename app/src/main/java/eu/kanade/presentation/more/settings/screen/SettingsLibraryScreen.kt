@@ -60,6 +60,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             getCategoriesGroup(allCategories, libraryPreferences),
             getGlobalUpdateGroup(allCategories, libraryPreferences),
             getBehaviorGroup(libraryPreferences),
+            getKuroCreativeToolsGroup(),
             getKuroStatsGroup(),
             getKuroRecommendationsGroup(),
         )
@@ -422,6 +423,38 @@ data object SettingsLibraryScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.kuro_rec_privacy_badge),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getKuroCreativeToolsGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val featurePrefs = remember { context.appGraph.kuroFeaturePreferences }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_pref_category_creative_tools),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = featurePrefs.releaseRadarEnabled,
+                    title = stringResource(MR.strings.kuro_radar_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_radar_pref_enable_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = featurePrefs.momentsEnabled,
+                    title = stringResource(MR.strings.kuro_moments_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_moments_pref_enable_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = featurePrefs.moodShelvesEnabled,
+                    title = stringResource(MR.strings.kuro_mood_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_mood_pref_enable_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = featurePrefs.rouletteEnabled,
+                    title = stringResource(MR.strings.kuro_roulette_pref_enable),
+                    subtitle = stringResource(MR.strings.kuro_roulette_pref_enable_summary),
                 ),
             ),
         )

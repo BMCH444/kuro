@@ -1270,4 +1270,145 @@
     <string name="kuro_up_next_reader_banner">التالي في قائمتك: %1$s</string>
     <string name="kuro_up_next_jump_action">انتقال</string>
     <string name="kuro_library_status_badge">شارة حالة النشر</string>
+
+    <!-- Kuro Wave 2: Creative & Premium Suite -->
+    <string name="kuro_pref_category_creative_tools">أدوات Kuro الإبداعية</string>
+    <string name="kuro_radar_pref_enable">تفعيل رادار الإصدارات الذكي</string>
+    <string name="kuro_radar_pref_enable_summary">توقع مواعيد صدور الفصول القادمة حسب وتيرة تحديث كل مانغا</string>
+    <string name="kuro_moments_pref_enable">تفعيل لحظات Kuro</string>
+    <string name="kuro_moments_pref_enable_summary">حفظ لقطاتك وصفحاتك المميزة من القارئ في ألبوم منظم</string>
+    <string name="kuro_mood_pref_enable">تفعيل الرفوف المزاجية الذكية</string>
+    <string name="kuro_mood_pref_enable_summary">تصنيف مكتبتك تلقائياً إلى رفوف حسب المزاج</string>
+    <string name="kuro_roulette_pref_enable">تفعيل روليت Kuro</string>
+    <string name="kuro_roulette_pref_enable_summary">عجلة حظ متحركة لاختيار مانغا تقرؤها حسب فلاترك</string>
+
+    <!-- #3 Smart Release Radar -->
+    <string name="kuro_radar_title">رادار الإصدارات</string>
+    <string name="kuro_radar_subtitle">توقعات ذكية لمواعيد نزول الفصول الجديدة</string>
+    <string name="kuro_radar_refresh">تحديث المكتبة</string>
+    <string name="kuro_radar_include_all">كل الحالات</string>
+    <string name="kuro_radar_bucket_all">الكل</string>
+    <string name="kuro_radar_bucket_overdue">متأخرة</string>
+    <string name="kuro_radar_bucket_today">اليوم</string>
+    <string name="kuro_radar_bucket_tomorrow">غداً</string>
+    <string name="kuro_radar_bucket_this_week">هذا الأسبوع</string>
+    <string name="kuro_radar_bucket_later">لاحقاً</string>
+    <string name="kuro_radar_bucket_irregular">غير منتظم</string>
+    <string name="kuro_radar_cadence">كل ~%1$d يوم</string>
+    <string name="kuro_radar_overdue_days">متأخر %1$d ي</string>
+    <string name="kuro_radar_in_days">خلال %1$d ي</string>
+    <string name="kuro_radar_due_today">متوقع اليوم</string>
+    <string name="kuro_radar_due_tomorrow">متوقع غداً</string>
+    <string name="kuro_radar_confidence">دقة %1$d%%</string>
+    <string name="kuro_radar_empty_title">لا توجد توقعات إصدار بعد</string>
+    <string name="kuro_radar_empty_sub">ستظهر هنا الأعمال المستمرة في مكتبتك التي تحتوي على فصلين على الأقل بتواريخ رفع متتالية.</string>
+
+    <!-- #8 Kuro Moments -->
+    <string name="kuro_moments_title">لحظات Kuro</string>
+    <string name="kuro_moments_subtitle">ألبومك الخاص لأجمل لقطات وصفحات المانغا</string>
+    <string name="kuro_moments_count">%1$d لحظة</string>
+    <string name="kuro_moments_save_action">حفظ كلحظة (ص %1$d)</string>
+    <string name="kuro_moments_dialog_title">حفظ في لحظات Kuro</string>
+    <string name="kuro_moments_edit_title">تعديل اللحظة</string>
+    <string name="kuro_moments_note_hint">أضف تعليقاً أو اقتباساً قصيراً (اختياري)…</string>
+    <string name="kuro_moments_tag_label">تصنيف اللحظة</string>
+    <string name="kuro_moments_tag_all">الكل</string>
+    <string name="kuro_moments_tag_epic">ملحمي</string>
+    <string name="kuro_moments_tag_funny">مضحك</string>
+    <string name="kuro_moments_tag_art">رسم فخم</string>
+    <string name="kuro_moments_tag_emotional">مؤثر</string>
+    <string name="kuro_moments_tag_quote">اقتباس</string>
+    <string name="kuro_moments_saved_toast">تم الحفظ في لحظات Kuro</string>
+    <string name="kuro_moments_save_error">تعذر حفظ صورة الصفحة</string>
+    <string name="kuro_moments_updated_toast">تم تحديث اللحظة</string>
+    <string name="kuro_moments_deleted_toast">تم حذف اللحظة</string>
+    <string name="kuro_moments_jump_page">الانتقال إلى ص %1$d</string>
+    <string name="kuro_moments_open_manga">فتح المانغا</string>
+    <string name="kuro_moments_share">مشاركة</string>
+    <string name="kuro_moments_edit">تعديل</string>
+    <string name="kuro_moments_delete">حذف</string>
+    <string name="kuro_moments_delete_confirm">هل تريد حذف هذه اللحظة نهائياً؟</string>
+    <string name="kuro_moments_empty_title">لا توجد لحظات محفوظة بعد</string>
+    <string name="kuro_moments_empty_sub">اضغط مطولاً على أي صفحة داخل القارئ واختر «حفظ كلحظة» لجمع لقطاتك المفضلة.</string>
+
+    <!-- #9 Smart Mood Shelves -->
+    <string name="kuro_mood_title">الرفوف المزاجية</string>
+    <string name="kuro_mood_subtitle">تقسيم ذكي وتلقائي لمكتبتك حسب الأجواء</string>
+    <string name="kuro_mood_adrenaline">أدرينالين وأكشن</string>
+    <string name="kuro_mood_adrenaline_sub">قتالات، فنون قتالية، وحماس شونين</string>
+    <string name="kuro_mood_chill">استرخاء وخفيف</string>
+    <string name="kuro_mood_chill_sub">كوميديا، شريحة من الحياة، وقراءة مريحة</string>
+    <string name="kuro_mood_dark">أجواء مظلمة وغموض</string>
+    <string name="kuro_mood_dark_sub">نفسي، رعب، إثارة، وتشويق</string>
+    <string name="kuro_mood_romance">رومانسي ودراما</string>
+    <string name="kuro_mood_romance_sub">قصص عاطفية، شوجو، وحياة مدرسية</string>
+    <string name="kuro_mood_epic">عوالم ملحمية وإيسيكاي</string>
+    <string name="kuro_mood_epic_sub">فانتازيا، سحر، ومغامرات كبرى</string>
+    <string name="kuro_mood_quick">قراءة سريعة</string>
+    <string name="kuro_mood_quick_sub">أعمال بفصول غير مقروءة قليلة (&lt;= 15)</string>
+    <string name="kuro_mood_spin">روليت بهذا المزاج</string>
+    <string name="kuro_mood_empty_title">لا توجد مطابقات مزاجية بعد</string>
+    <string name="kuro_mood_empty_sub">أضف مانغا تحتوي على تصنيفات في المكتبة ليتم فرزها تلقائياً هنا.</string>
+
+    <!-- #10 Kuro Roulette -->
+    <string name="kuro_roulette_title">روليت Kuro</string>
+    <string name="kuro_roulette_subtitle">محتار ماذا تقرأ؟ اترك العجلة تختار لك</string>
+    <string name="kuro_roulette_spin">تدوير العجلة</string>
+    <string name="kuro_roulette_spin_again">تدوير مجدداً</string>
+    <string name="kuro_roulette_exclude_respin">استبعاد وإعادة التدوير</string>
+    <string name="kuro_roulette_start_reading">ابدأ القراءة</string>
+    <string name="kuro_roulette_open_manga">التفاصيل</string>
+    <string name="kuro_roulette_filter_unread">غير مقروءة فقط</string>
+    <string name="kuro_roulette_filter_no_completed">استبعاد المكتملة</string>
+    <string name="kuro_roulette_filter_up_next">قائمة التالي فقط</string>
+    <string name="kuro_roulette_all_moods">كل الأجواء</string>
+    <string name="kuro_roulette_all_genres">كل التصنيفات</string>
+    <string name="kuro_roulette_candidates">%1$d عمل جاهز</string>
+    <string name="kuro_roulette_empty_title">لا توجد أعمال تطابق الفلاتر</string>
+    <string name="kuro_roulette_empty_sub">خفف بعض الفلاتر من الأعلى لتوسيع خيارات العجلة.</string>
+
+    <!-- #5 Home Screen Widget -->
+    <string name="kuro_widget_continue_title">متابعة القراءة (Kuro)</string>
+    <string name="kuro_widget_continue_description">استكمل آخر فصل قرأته مباشرة من الشاشة الرئيسية للهاتف</string>
+    <string name="kuro_widget_continue_empty">افتح Kuro وابدأ القراءة ليظهر آخر عمل هنا</string>
+    <string name="kuro_widget_resume">استكمال</string>
+    <string name="kuro_widget_library">المكتبة</string>
+    <string name="kuro_widget_unread_count">%1$d غير مقروء</string>
+
+    <!-- #13 Stealth Secret Shelf -->
+    <string name="kuro_stealth_title">الرف السري</string>
+    <string name="kuro_stealth_pref_group">الرف السري المخفي</string>
+    <string name="kuro_stealth_pref_enable">تفعيل الرف السري المخفي</string>
+    <string name="kuro_stealth_pref_enable_summary">إخفاء الأعمال والتصنيفات المختارة من المكتبة والرئيسية والسجل والتحديثات والإحصائيات والودجت خلف قفل البصمة</string>
+    <string name="kuro_stealth_manage">فتح وإدارة الرف السري</string>
+    <string name="kuro_stealth_manage_summary">يتطلب تأكيد البصمة أو قفل الهاتف لعرض الأعمال المخفية</string>
+    <string name="kuro_stealth_auth_title">فتح الرف السري</string>
+    <string name="kuro_stealth_auth_sub">أثبت هويتك للوصول إلى أعمالك المخفية</string>
+    <string name="kuro_stealth_unlock_btn">فتح بالبصمة</string>
+    <string name="kuro_stealth_locked_title">الرف السري مقفل</string>
+    <string name="kuro_stealth_locked_sub">جميع الأعمال المخفية ستبقى غير مرئية في كامل التطبيق حتى تقوم بفتحها.</string>
+    <string name="kuro_stealth_lock_now">قفل الآن</string>
+    <string name="kuro_stealth_add_action">نقل إلى الرف السري</string>
+    <string name="kuro_stealth_remove_action">إزالة من الرف السري</string>
+    <string name="kuro_stealth_added_toast">تم النقل إلى الرف السري</string>
+    <string name="kuro_stealth_added_bulk_toast">تم إخفاء %1$d مانغا في الرف السري</string>
+    <string name="kuro_stealth_removed_toast">تمت الإزالة من الرف السري</string>
+    <string name="kuro_stealth_categories_title">الفئات المخفية</string>
+    <string name="kuro_stealth_manga_title">المانغا المخفية (%1$d)</string>
+    <string name="kuro_stealth_empty_sub">اختر أي مانغا من صفحتها أو فعّل فئة من الأسفل لإخفائها عن المكتبة العامة.</string>
+    <string name="kuro_stealth_no_auth">فعّل قفل الشاشة أو البصمة في جهازك أولاً لحماية الرف السري</string>
+
+    <!-- Kuro Vault Backup & Restore -->
+    <string name="kuro_vault_group">خزنة Kuro (نسخ احتياطي للمزايا)</string>
+    <string name="kuro_vault_export">تصدير خزنة Kuro</string>
+    <string name="kuro_vault_export_summary">حفظ تخطيط الرئيسية، البروفيلات، اللحظات، قائمة التالي، جلسات الإحصائيات، والتوصيات والفلاتر</string>
+    <string name="kuro_vault_import">استعادة خزنة Kuro</string>
+    <string name="kuro_vault_import_summary">استرجاع إعدادات وبيانات Kuro من ملف خزنة JSON</string>
+    <string name="kuro_vault_include_secret">تضمين معرّفات الرف السري في التصدير</string>
+    <string name="kuro_vault_export_dialog_msg">سيتم تصدير جميع تخصيصات ومزايا Kuro إلى ملف JSON قابل للحفظ والنقل.</string>
+    <string name="kuro_vault_export_done">تم تصدير خزنة Kuro بنجاح</string>
+    <string name="kuro_vault_export_error">فشل تصدير خزنة Kuro</string>
+    <string name="kuro_vault_import_done_title">تمت استعادة خزنة Kuro</string>
+    <string name="kuro_vault_import_done_msg">تمت استعادة %1$d بروفيل، %2$d فلتر، %3$d في قائمة التالي، %4$d لحظة، %5$d جلسة قراءة، و%6$d إشارة صفحة.</string>
+    <string name="kuro_vault_import_error">ملف خزنة Kuro غير صالح أو تعذرت قراءته</string>
 </resources>

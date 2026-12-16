@@ -29,7 +29,11 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HistoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
+import mihon.core.navigation.MomentsRoute
+import mihon.core.navigation.MoodShelvesRoute
 import mihon.core.navigation.RecommendationsRoute
+import mihon.core.navigation.ReleaseRadarRoute
+import mihon.core.navigation.RouletteRoute
 import mihon.core.navigation.StatsRoute
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -75,6 +79,10 @@ fun KuroHomeTab() {
         onClickViewStats = { navigator.push(StatsRoute) },
         onClickViewRecommendations = { navigator.push(RecommendationsRoute) },
         onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
+        onClickReleaseRadar = { navigator.push(ReleaseRadarRoute) },
+        onClickMoments = { navigator.push(MomentsRoute) },
+        onClickMoodShelves = { navigator.push(MoodShelvesRoute) },
+        onClickRoulette = { navigator.push(RouletteRoute()) },
         onToggleRecLike = viewModel::toggleRecommendationLike,
         onToggleRecDislike = viewModel::toggleRecommendationDislike,
         onClickBrowse = { resultEventBus.sendResult<TabEvent>(TabEvent.Browse()) },

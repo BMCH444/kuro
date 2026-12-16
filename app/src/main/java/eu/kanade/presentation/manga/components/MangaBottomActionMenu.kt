@@ -239,6 +239,7 @@ fun LibraryBottomActionMenu(
     onMigrateClicked: () -> Unit,
     modifier: Modifier = Modifier,
     onAddToUpNextClicked: (() -> Unit)? = null,
+    onHideInSecretShelfClicked: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -263,7 +264,9 @@ fun LibraryBottomActionMenu(
                     if (isActive) confirm[toConfirmIndex] = false
                 }
             }
-            val itemOverflow = onDownloadClicked != null || onAddToUpNextClicked != null
+            val itemOverflow = onDownloadClicked != null ||
+                onAddToUpNextClicked != null ||
+                onHideInSecretShelfClicked != null
             Row(
                 modifier = Modifier
                     .windowInsetsPadding(
@@ -345,6 +348,15 @@ fun LibraryBottomActionMenu(
                                     onClick = {
                                         overflowMenuOpen = false
                                         onAddToUpNextClicked()
+                                    },
+                                )
+                            }
+                            if (onHideInSecretShelfClicked != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(MR.strings.kuro_stealth_add_action)) },
+                                    onClick = {
+                                        overflowMenuOpen = false
+                                        onHideInSecretShelfClicked()
                                     },
                                 )
                             }

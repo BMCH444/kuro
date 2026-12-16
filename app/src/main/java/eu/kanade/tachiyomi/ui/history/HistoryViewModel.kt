@@ -13,6 +13,7 @@ import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.presentation.history.HistoryUiModel
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ import tachiyomi.domain.history.interactor.RemoveHistory
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaWithChapterCount
@@ -63,6 +65,7 @@ class HistoryViewModel(
     private val getCategories: GetCategories,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getHistory: GetHistory,
+    private val getLibraryManga: GetLibraryManga,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
@@ -70,6 +73,7 @@ class HistoryViewModel(
     private val setMangaCategories: SetMangaCategories,
     private val updateManga: UpdateManga,
     private val sourceManager: SourceManager,
+    kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -83,9 +87,28 @@ class HistoryViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
+    private val hiddenMangaIds = combine(
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        kuroSecretShelfManager.filterState,
+    ) { library, stealth ->
+        if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = library
+                .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
+    }
+
     private val history = searchQuery
         .flatMapLatest { query ->
-            getHistory.subscribe(query ?: "")
+            combine(
+                getHistory.subscribe(query ?: ""),
+                hiddenMangaIds,
+            ) { list, hiddenIds ->
+                if (hiddenIds.isEmpty()) list else list.filterNot { it.mangaId in hiddenIds }
+            }
                 .distinctUntilChanged()
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)

@@ -86,6 +86,12 @@ class KuroUpNextQueueStore(
         return _queueIds.value.firstOrNull { it != currentMangaId }
     }
 
+    fun getAllSnapshot(): List<Long> = _queueIds.value
+
+    fun replaceAll(ids: List<Long>) {
+        save(ids)
+    }
+
     private fun save(ids: List<Long>) {
         val distinct = ids.distinct()
         preference.set(encode(json, distinct))

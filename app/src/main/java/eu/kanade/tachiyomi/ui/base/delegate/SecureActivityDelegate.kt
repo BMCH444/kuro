@@ -32,6 +32,9 @@ interface SecureActivityDelegate {
         var requireUnlock = true
 
         fun onApplicationStopped(context: Context) {
+            if (!AuthenticatorUtil.isAuthenticating) {
+                context.appGraph.kuroSecretShelfManager.lock()
+            }
             val preferences = context.appGraph.securityPreferences
             if (!preferences.useAuthenticator.get()) return
 

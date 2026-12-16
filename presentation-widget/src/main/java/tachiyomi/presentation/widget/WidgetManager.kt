@@ -22,11 +22,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.updates.interactor.GetUpdates
 
 @Inject
 class WidgetManager(
     private val getUpdates: GetUpdates,
+    private val getHistory: GetHistory,
     private val securityPreferences: SecurityPreferences,
 ) {
 
@@ -45,22 +47,34 @@ class WidgetManager(
             .distinctUntilChanged()
             .flatMapLatest { hasWidgets ->
                 if (hasWidgets) {
+                    val stealthFlow = combine(
+                        securityPreferences.kuroStealthShelfEnabled.changes(),
+                        securityPreferences.kuroSecretMangaIds.changes(),
+                        securityPreferences.kuroSecretCategoryIds.changes(),
+                    ) { enabled, mangaIds, catIds ->
+                        Triple(enabled, mangaIds, catIds)
+                    }
                     combine(
                         getUpdates.subscribe(
                             read = false,
                             after = BaseUpdatesGridGlanceWidget.DateLimit,
                         ),
+                        getHistory.subscribe(""),
                         securityPreferences.useAuthenticator.changes(),
-                        transform = { a, b -> a to b },
-                    )
+                        stealthFlow,
+                    ) { updates, history, useAuth, stealth ->
+                        WidgetSignature(
+                            useAuth = useAuth,
+                            stealth = stealth,
+                            updateChapterIds = updates.map { it.chapterId }.toSet(),
+                            historyKeys = history.take(5).map { it.mangaId to it.chapterId },
+                        )
+                    }
                 } else {
                     emptyFlow()
                 }
             }
-            .distinctUntilChanged { old, new ->
-                old.second == new.second &&
-                    old.first.map { it.chapterId }.toSet() == new.first.map { it.chapterId }.toSet()
-            }
+            .distinctUntilChanged()
             .onEach {
                 try {
                     widgets.forEach { it.updateAll(context) }
@@ -72,9 +86,20 @@ class WidgetManager(
             .launchIn(scope)
     }
 
+    private data class WidgetSignature(
+        val useAuth: Boolean,
+        val stealth: Triple<Boolean, Set<String>, Set<String>>,
+        val updateChapterIds: Set<Long>,
+        val historyKeys: List<Pair<Long, Long>>,
+    )
+
     companion object {
         private val widgets: List<GlanceAppWidget>
-            get() = listOf(UpdatesGridGlanceWidget(), UpdatesGridCoverScreenGlanceWidget())
+            get() = listOf(
+                UpdatesGridGlanceWidget(),
+                UpdatesGridCoverScreenGlanceWidget(),
+                KuroContinueGlanceWidget(),
+            )
 
         private val placedWidgets = MutableStateFlow(emptySet<Class<out GlanceAppWidget>>())
 

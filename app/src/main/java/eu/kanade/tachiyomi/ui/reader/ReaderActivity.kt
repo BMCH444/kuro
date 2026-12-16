@@ -76,6 +76,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.kuro.KuroChapterEtaTracker
+import eu.kanade.domain.kuro.KuroFeaturePreferences
+import eu.kanade.domain.kuro.KuroMoment
+import eu.kanade.domain.kuro.KuroMomentTag
+import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroPageBookmark
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
 import eu.kanade.domain.kuro.KuroReaderPreset
@@ -87,6 +91,7 @@ import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.presentation.kuro.KuroFloatingTranslateFab
 import eu.kanade.presentation.kuro.KuroGestureHudState
 import eu.kanade.presentation.kuro.KuroGestureHudType
+import eu.kanade.presentation.kuro.KuroMomentEditDialog
 import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
 import eu.kanade.presentation.kuro.KuroReaderGestureHud
 import eu.kanade.presentation.kuro.KuroReaderPresetsSheet
@@ -110,6 +115,7 @@ import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.kuro.KuroMomentImageSaver
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.translation.KuroMangaTranslator
@@ -178,10 +184,18 @@ class ReaderActivity : BaseActivity() {
     private val graph: AppGraph by lazy { metroGraph() }
 
     companion object {
-        fun newIntent(context: Context, mangaId: Long?, chapterId: Long?): Intent {
+        fun newIntent(
+            context: Context,
+            mangaId: Long?,
+            chapterId: Long?,
+            pageIndex: Int? = null,
+        ): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
                 putExtra("chapter", chapterId)
+                if (pageIndex != null && pageIndex >= 0) {
+                    putExtra("page_index", pageIndex)
+                }
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         }
@@ -206,6 +220,10 @@ class ReaderActivity : BaseActivity() {
     @Inject private lateinit var kuroReaderPresetStore: KuroReaderPresetStore
 
     @Inject private lateinit var kuroUpNextQueueStore: KuroUpNextQueueStore
+
+    @Inject private lateinit var kuroFeaturePreferences: KuroFeaturePreferences
+
+    @Inject private lateinit var kuroMomentsStore: KuroMomentsStore
 
     @Inject private lateinit var getManga: GetManga
 
@@ -293,7 +311,9 @@ class ReaderActivity : BaseActivity() {
             val kuroNeonProgressBar by readerPreferences.kuroNeonProgressBar.collectAsState()
             val customPresets by kuroReaderPresetStore.customPresets.collectAsState()
             val upNextIds by kuroUpNextQueueStore.queueIds.collectAsState()
+            val kuroMomentsEnabled by kuroFeaturePreferences.momentsEnabled.collectAsState()
             var showPresetsSheet by remember { mutableStateOf(false) }
+            var pendingMomentPage by remember { mutableStateOf<ReaderPage?>(null) }
 
             val kuroTranslationEnabled by kuroTranslationPreferences.translationEnabled.collectAsState()
             val kuroShowFloatingBtn by kuroTranslationPreferences.showFloatingButton.collectAsState()
@@ -937,10 +957,60 @@ class ReaderActivity : BaseActivity() {
                         } else {
                             null
                         },
+                        onSaveMoment = if (kuroMomentsEnabled && dialog.page.stream != null) {
+                            { pendingMomentPage = dialog.page }
+                        } else {
+                            null
+                        },
                         onTranslateSelection = if (kuroTranslationEnabled) startSnipSelection else null,
                     )
                 }
                 null -> {}
+            }
+
+            pendingMomentPage?.let { momentPage ->
+                KuroMomentEditDialog(
+                    title = stringResource(MR.strings.kuro_moments_dialog_title),
+                    initialNote = "",
+                    initialTag = KuroMomentTag.EPIC,
+                    onConfirm = { note, tag ->
+                        pendingMomentPage = null
+                        val snapManga = state.manga
+                        val streamProvider = momentPage.stream
+                        if (snapManga != null && streamProvider != null) {
+                            val now = System.currentTimeMillis()
+                            val momentId = "m_${snapManga.id}_${momentPage.chapter.chapter.id}_${momentPage.index}_$now"
+                            lifecycleScope.launch {
+                                val fileName = KuroMomentImageSaver.savePageStream(
+                                    context = this@ReaderActivity,
+                                    momentId = momentId,
+                                    streamProvider = streamProvider,
+                                )
+                                if (fileName != null) {
+                                    kuroMomentsStore.add(
+                                        KuroMoment(
+                                            id = momentId,
+                                            mangaId = snapManga.id,
+                                            mangaTitle = snapManga.title,
+                                            chapterId = momentPage.chapter.chapter.id,
+                                            chapterName = momentPage.chapter.chapter.name,
+                                            pageIndex = momentPage.index,
+                                            pageNumber = momentPage.number,
+                                            imageFileName = fileName,
+                                            note = note.trim(),
+                                            tag = tag.trim(),
+                                            createdAt = now,
+                                        ),
+                                    )
+                                    toast(MR.strings.kuro_moments_saved_toast)
+                                } else {
+                                    toast(MR.strings.kuro_moments_save_error)
+                                }
+                            }
+                        }
+                    },
+                    onDismiss = { pendingMomentPage = null },
+                )
             }
         }
 

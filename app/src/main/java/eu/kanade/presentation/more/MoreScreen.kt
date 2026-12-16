@@ -14,13 +14,18 @@ import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.Autorenew
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
+import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
+import mihon.icons.materialsymbols.rounded.VerifiedUser
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
@@ -41,6 +46,11 @@ fun MoreScreen(
     onClickRecommendations: () -> Unit = {},
     onClickGenreExplorer: () -> Unit = {},
     onClickUpNext: () -> Unit = {},
+    onClickReleaseRadar: () -> Unit = {},
+    onClickMoments: () -> Unit = {},
+    onClickMoodShelves: () -> Unit = {},
+    onClickRoulette: () -> Unit = {},
+    onClickSecretShelf: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -60,6 +70,11 @@ fun MoreScreen(
             onClickRecommendations = onClickRecommendations,
             onClickGenreExplorer = onClickGenreExplorer,
             onClickUpNext = onClickUpNext,
+            onClickReleaseRadar = onClickReleaseRadar,
+            onClickMoments = onClickMoments,
+            onClickMoodShelves = onClickMoodShelves,
+            onClickRoulette = onClickRoulette,
+            onClickSecretShelf = onClickSecretShelf,
             onClickDownloadQueue = onClickDownloadQueue,
             onClickCategories = onClickCategories,
             onClickStats = onClickStats,
@@ -147,6 +162,56 @@ fun MoreScreen(
                     icon = MaterialSymbols.RoundedFilled.PlayArrow,
                     onPreferenceClick = onClickUpNext,
                 )
+            }
+            if (hubStats.releaseRadarEnabled) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.kuro_radar_title),
+                        icon = MaterialSymbols.Rounded.CalendarMonth,
+                        onPreferenceClick = onClickReleaseRadar,
+                    )
+                }
+            }
+            if (hubStats.momentsEnabled) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.kuro_moments_title),
+                        subtitle = if (hubStats.momentsCount > 0) {
+                            stringResource(MR.strings.kuro_moments_count, hubStats.momentsCount)
+                        } else {
+                            null
+                        },
+                        icon = MaterialSymbols.Rounded.Photo,
+                        onPreferenceClick = onClickMoments,
+                    )
+                }
+            }
+            if (hubStats.moodShelvesEnabled) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.kuro_mood_title),
+                        icon = MaterialSymbols.Rounded.CollectionsBookmark,
+                        onPreferenceClick = onClickMoodShelves,
+                    )
+                }
+            }
+            if (hubStats.rouletteEnabled) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.kuro_roulette_title),
+                        icon = MaterialSymbols.Rounded.Autorenew,
+                        onPreferenceClick = onClickRoulette,
+                    )
+                }
+            }
+            if (hubStats.stealthEnabled) {
+                item {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.kuro_stealth_title),
+                        icon = MaterialSymbols.Rounded.VerifiedUser,
+                        onPreferenceClick = onClickSecretShelf,
+                    )
+                }
             }
             item {
                 TextPreferenceWidget(

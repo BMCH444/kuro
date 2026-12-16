@@ -38,7 +38,12 @@ import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreExploreScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroMomentsScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroMoodShelvesScreen
 import eu.kanade.tachiyomi.ui.kuro.KuroRecommendationsScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroReleaseRadarScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroRouletteScreen
+import eu.kanade.tachiyomi.ui.kuro.KuroSecretShelfScreen
 import eu.kanade.tachiyomi.ui.kuro.KuroUpNextScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
@@ -160,6 +165,21 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<UpNextRoute> {
         KuroUpNextScreen()
+    }
+    entry<ReleaseRadarRoute> {
+        KuroReleaseRadarScreen()
+    }
+    entry<MomentsRoute> {
+        KuroMomentsScreen()
+    }
+    entry<MoodShelvesRoute> {
+        KuroMoodShelvesScreen()
+    }
+    entry<RouletteRoute> { route ->
+        KuroRouletteScreen(initialMood = route.initialMood)
+    }
+    entry<SecretShelfRoute> {
+        KuroSecretShelfScreen()
     }
     entry<SupportUsRoute>(metadata = TwoPaneSettingsScene.fullScreen()) {
         SupportUsScreen()

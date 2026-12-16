@@ -8,7 +8,9 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.interactor.TrustExtension
+import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomePreferences
+import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
 import eu.kanade.domain.kuro.KuroReaderPresetStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
@@ -20,12 +22,14 @@ import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
+import eu.kanade.domain.kuro.KuroVaultManager
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.App
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
@@ -116,6 +120,9 @@ interface AppGraph : ViewModelGraph {
     val kuroReaderPresetStore: KuroReaderPresetStore
     val kuroSavedGenreSearchStore: KuroSavedGenreSearchStore
     val kuroUpNextQueueStore: KuroUpNextQueueStore
+    val kuroFeaturePreferences: KuroFeaturePreferences
+    val kuroMomentsStore: KuroMomentsStore
+    val kuroVaultManager: KuroVaultManager
     val readerPreferences: ReaderPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences
@@ -125,6 +132,7 @@ interface AppGraph : ViewModelGraph {
     val storagePreferences: StoragePreferences
     val privacyPreferences: PrivacyPreferences
     val securityPreferences: SecurityPreferences
+    val kuroSecretShelfManager: KuroSecretShelfManager
     val downloadPreferences: DownloadPreferences
 
     val crashLogUtil: CrashLogUtil

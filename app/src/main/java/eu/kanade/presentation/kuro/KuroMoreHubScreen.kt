@@ -45,14 +45,19 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.Autorenew
+import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
+import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.rounded.TravelExplore
+import mihon.icons.materialsymbols.rounded.VerifiedUser
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
@@ -68,6 +73,12 @@ data class KuroHubStats(
     val streakDays: Int = 0,
     val totalReadingMinutes: Long = 0L,
     val upNextCount: Int = 0,
+    val momentsCount: Int = 0,
+    val releaseRadarEnabled: Boolean = true,
+    val momentsEnabled: Boolean = true,
+    val moodShelvesEnabled: Boolean = true,
+    val rouletteEnabled: Boolean = true,
+    val stealthEnabled: Boolean = false,
 )
 
 @Composable
@@ -81,6 +92,11 @@ fun KuroMoreHubScreen(
     onClickRecommendations: () -> Unit,
     onClickGenreExplorer: () -> Unit,
     onClickUpNext: () -> Unit = {},
+    onClickReleaseRadar: () -> Unit = {},
+    onClickMoments: () -> Unit = {},
+    onClickMoodShelves: () -> Unit = {},
+    onClickRoulette: () -> Unit = {},
+    onClickSecretShelf: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
@@ -307,6 +323,17 @@ fun KuroMoreHubScreen(
                         badge = if (hubStats.upNextCount > 0) hubStats.upNextCount.toString() else null,
                         onClick = onClickUpNext,
                     )
+                    if (hubStats.stealthEnabled) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                        HubActionRow(
+                            title = stringResource(MR.strings.kuro_stealth_title),
+                            icon = MaterialSymbols.Rounded.VerifiedUser,
+                            onClick = onClickSecretShelf,
+                        )
+                    }
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -316,6 +343,74 @@ fun KuroMoreHubScreen(
                         icon = MaterialSymbols.Rounded.Storage,
                         onClick = onClickDataAndStorage,
                     )
+                }
+            }
+
+            val creativeRows = buildList {
+                if (hubStats.releaseRadarEnabled) {
+                    add(
+                        Triple(
+                            MR.strings.kuro_radar_title,
+                            MaterialSymbols.Rounded.CalendarMonth,
+                            null to onClickReleaseRadar,
+                        ),
+                    )
+                }
+                if (hubStats.momentsEnabled) {
+                    val badge = if (hubStats.momentsCount > 0) hubStats.momentsCount.toString() else null
+                    add(
+                        Triple(
+                            MR.strings.kuro_moments_title,
+                            MaterialSymbols.Rounded.Photo,
+                            badge to onClickMoments,
+                        ),
+                    )
+                }
+                if (hubStats.moodShelvesEnabled) {
+                    add(
+                        Triple(
+                            MR.strings.kuro_mood_title,
+                            MaterialSymbols.Rounded.CollectionsBookmark,
+                            null to onClickMoodShelves,
+                        ),
+                    )
+                }
+                if (hubStats.rouletteEnabled) {
+                    add(
+                        Triple(
+                            MR.strings.kuro_roulette_title,
+                            MaterialSymbols.Rounded.Autorenew,
+                            null to onClickRoulette,
+                        ),
+                    )
+                }
+            }
+            if (creativeRows.isNotEmpty()) {
+                item(key = "kuro_hub_creative_group") {
+                    Text(
+                        text = stringResource(MR.strings.kuro_pref_category_creative_tools),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    KuroGlassCard {
+                        creativeRows.forEachIndexed { idx, (titleRes, rowIcon, badgeAndAction) ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                            HubActionRow(
+                                title = stringResource(titleRes),
+                                icon = rowIcon,
+                                badge = badgeAndAction.first,
+                                onClick = badgeAndAction.second,
+                            )
+                        }
+                    }
                 }
             }
 
