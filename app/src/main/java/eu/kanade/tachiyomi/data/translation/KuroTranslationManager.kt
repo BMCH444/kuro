@@ -43,6 +43,9 @@ class KuroTranslationManager(
     private var lastCapturedBytes: ByteArray? = null
     private var activeJob: Job? = null
 
+    @Volatile
+    private var requestCounter: Long = 0L
+
     fun translateRegion(
         jpegBytes: ByteArray,
         forceRefresh: Boolean = false,
@@ -50,6 +53,7 @@ class KuroTranslationManager(
         if (jpegBytes.isEmpty()) return
         lastCapturedBytes = jpegBytes
         activeJob?.cancel()
+        val requestId = ++requestCounter
 
         val sourceLang = preferences.sourceLanguage.get()
         val targetLang = preferences.targetLanguage.get()
@@ -119,13 +123,19 @@ class KuroTranslationManager(
                     outputTokens = apiResult.outputTokens,
                 )
                 cache.save(imageHash, item)
-                _activeResult.value = item
+                if (requestId == requestCounter) {
+                    _activeResult.value = item
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                _lastError.value = e.message ?: "Translation failed"
+                if (requestId == requestCounter) {
+                    _lastError.value = e.message ?: "Translation failed"
+                }
             } finally {
-                _isTranslating.value = false
+                if (requestId == requestCounter) {
+                    _isTranslating.value = false
+                }
             }
         }
     }
@@ -138,9 +148,18 @@ class KuroTranslationManager(
     fun canRetranslateLast(): Boolean = lastCapturedBytes != null
 
     fun cancelActiveTranslation() {
+        requestCounter++
         activeJob?.cancel()
         activeJob = null
         _isTranslating.value = false
+    }
+
+    /** Releases the last captured snippet and transient UI state when the reader closes. */
+    fun clearSession() {
+        cancelActiveTranslation()
+        lastCapturedBytes = null
+        _activeResult.value = null
+        _lastError.value = null
     }
 
     fun dismissResult() {

@@ -74,6 +74,10 @@ class KuroDownloadTriggerWorker(
                 .enqueueUniqueWork(WORK_SCHEDULE, ExistingWorkPolicy.REPLACE, request)
         }
 
+        fun cancelSchedule(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_SCHEDULE)
+        }
+
         fun cancelAll(context: Context) {
             val wm = WorkManager.getInstance(context)
             wm.cancelUniqueWork(WORK_RECONNECT)

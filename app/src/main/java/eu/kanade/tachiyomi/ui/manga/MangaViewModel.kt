@@ -47,6 +47,7 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -112,6 +113,7 @@ import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.manga.model.Manga
@@ -163,6 +165,8 @@ class MangaViewModel(
     private val kuroReadingSessionStore: KuroReadingSessionStore,
     private val kuroSmartDownloadPreferences: KuroSmartDownloadPreferences,
     private val getAllManga: GetAllManga,
+    private val getLibraryManga: GetLibraryManga,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val kuroRecommendationPreferences: KuroRecommendationPreferences,
     private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
 ) : ViewModel() {
@@ -310,8 +314,19 @@ class MangaViewModel(
         }
         .onStart { emit(null) }
 
-    private val kuroAllMangaFlow = flow {
-        emit(getAllManga.await())
+    private val kuroAllMangaFlow = combine(
+        flow { emit(getAllManga.await()) },
+        getLibraryManga.subscribe().catch { emit(emptyList()) },
+        kuroSecretShelfManager.filterState,
+    ) { allManga, library, stealth ->
+        if (!stealth.isActive) {
+            allManga
+        } else {
+            val catsByMangaId = library.associate { it.id to it.categories }
+            allManga.filterNot { manga ->
+                stealth.isHidden(manga.id, catsByMangaId[manga.id].orEmpty())
+            }
+        }
     }
         .catch {
             logcat(LogPriority.ERROR, it)
@@ -539,7 +554,16 @@ class MangaViewModel(
                 // Add to library
                 // First, check if duplicate exists if callback is provided
                 if (checkDuplicate) {
-                    val duplicates = getDuplicateLibraryManga(manga)
+                    val rawDuplicates = getDuplicateLibraryManga(manga)
+                    val stealth = kuroSecretShelfManager.currentFilterState()
+                    val duplicates = if (!stealth.isActive || rawDuplicates.isEmpty()) {
+                        rawDuplicates
+                    } else {
+                        val catsByMangaId = getLibraryManga.await().associate { it.id to it.categories }
+                        rawDuplicates.filterNot { dup ->
+                            stealth.isHidden(dup.manga.id, catsByMangaId[dup.manga.id].orEmpty())
+                        }
+                    }
 
                     if (duplicates.isNotEmpty()) {
                         dialog.value = Dialog.DuplicateManga(manga, duplicates)
@@ -628,7 +652,10 @@ class MangaViewModel(
      * @return List of categories, not including the default category
      */
     suspend fun getCategories(): List<Category> {
-        return getCategories.await().filterNot { it.isSystemCategory }
+        val stealth = kuroSecretShelfManager.currentFilterState()
+        return getCategories.await().filterNot { cat ->
+            cat.isSystemCategory || stealth.isCategoryHidden(cat.id)
+        }
     }
 
     /**

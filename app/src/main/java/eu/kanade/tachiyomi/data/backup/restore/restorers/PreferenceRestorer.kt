@@ -60,6 +60,9 @@ class PreferenceRestorer(
         val backupCategoriesById = backupCategories?.associateBy { it.id.toString() }.orEmpty()
         val prefs = preferenceStore.getAll()
         toRestore.forEach { (key, value) ->
+            if (key == "kuro_secret_manga_ids" || key == "kuro_secret_category_ids") {
+                return@forEach
+            }
             try {
                 when (value) {
                     is IntPreferenceValue -> {

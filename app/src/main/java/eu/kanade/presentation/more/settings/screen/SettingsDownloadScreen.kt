@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.data.download.KuroDownloadMetrics
 import eu.kanade.tachiyomi.data.download.KuroDownloadTriggerWorker
 import eu.kanade.tachiyomi.data.download.KuroSmartDownloadManager
 import eu.kanade.tachiyomi.util.system.toast
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,7 +51,14 @@ data object SettingsDownloadScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val getCategories = remember { context.appGraph.getCategories }
-        val allCategories by getCategories.subscribe().collectAsState(initial = emptyList())
+        val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
+        val allCategoriesRaw by getCategories.subscribe().collectAsState(initial = emptyList())
+        val stealthState by secretShelfManager.filterState.collectAsState(
+            initial = secretShelfManager.currentFilterState(),
+        )
+        val allCategories = remember(allCategoriesRaw, stealthState) {
+            allCategoriesRaw.filterNot { stealthState.isCategoryHidden(it.id) }
+        }
 
         val downloadPreferences = remember { context.appGraph.downloadPreferences }
         val kuroSmartDownloadPreferences = remember { context.appGraph.kuroSmartDownloadPreferences }
@@ -232,6 +240,8 @@ data object SettingsDownloadScreen : SearchableSettings {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val getFavorites = remember { context.appGraph.getFavorites }
+        val getLibraryManga = remember { context.appGraph.getLibraryManga }
+        val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
         val downloadManager = remember { context.appGraph.downloadManager }
 
         val smartEnabled by kuroSmartDownloadPreferences.smartDownloadsEnabled.collectAsState()
@@ -257,7 +267,18 @@ data object SettingsDownloadScreen : SearchableSettings {
 
         LaunchedEffect(showMangaPicker) {
             if (showMangaPicker) {
-                favoriteManga = withContext(Dispatchers.IO) { getFavorites.await() }
+                favoriteManga = withContext(Dispatchers.IO) {
+                    val stealth = secretShelfManager.currentFilterState()
+                    val allFavs = getFavorites.await()
+                    if (!stealth.isActive) {
+                        allFavs
+                    } else {
+                        val catsByMangaId = getLibraryManga.await().associate { it.id to it.categories }
+                        allFavs.filterNot { manga ->
+                            stealth.isHidden(manga.id, catsByMangaId[manga.id].orEmpty())
+                        }
+                    }
+                }
             }
         }
 
@@ -303,9 +324,14 @@ data object SettingsDownloadScreen : SearchableSettings {
         val syncScheduleTrigger: (Boolean, Int, Int) -> Unit = { enabled, start, end ->
             if (!smartEnabled || !enabled) {
                 KuroDownloadTriggerWorker.cancelAll(context)
-            } else if (downloadManager.queueState.value.isNotEmpty()) {
+            } else {
                 val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                if (!KuroDownloadSchedule.isWithinWindow(now.hour, start, end)) {
+                if (KuroDownloadSchedule.isWithinWindow(now.hour, start, end)) {
+                    KuroDownloadTriggerWorker.cancelSchedule(context)
+                    if (downloadManager.queueState.value.isNotEmpty()) {
+                        downloadManager.startDownloads(respectSchedule = true)
+                    }
+                } else if (downloadManager.queueState.value.isNotEmpty()) {
                     val delayMs = KuroDownloadSchedule.delayMillisUntilWindowStart(
                         nowHour = now.hour,
                         nowMinute = now.minute,

@@ -25,6 +25,8 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +51,7 @@ import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
+import tachiyomi.i18n.MR
 import tachiyomi.source.local.isLocal
 import java.io.File
 import kotlin.time.Clock
@@ -133,7 +136,11 @@ class StatsViewModel(
         val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
         val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
 
-        val totalReadDuration = getTotalReadDuration.await()
+        val totalReadDuration = if (stealth.isActive) {
+            sessions.sumOf { it.durationMillis }
+        } else {
+            getTotalReadDuration.await()
+        }
 
         val overviewStatData = StatsData.Overview(
             libraryMangaCount = distinctLibraryManga.size,
@@ -149,10 +156,16 @@ class StatsViewModel(
             localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
         )
 
+        val downloadCount = if (stealth.isActive) {
+            downloadManager.getDownloadCounts(distinctLibraryManga.map { it.manga }).values.sum()
+        } else {
+            downloadManager.getDownloadCount()
+        }
+
         val chaptersStatData = StatsData.Chapters(
             totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
             readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
-            downloadCount = downloadManager.getDownloadCount(),
+            downloadCount = downloadCount,
         )
 
         val trackersStatData = StatsData.Trackers(
@@ -211,17 +224,25 @@ class StatsViewModel(
     fun exportStats(context: Context, format: KuroStatsExportFormat) {
         val currentStats = (state.value as? StatsScreenState.Success)?.kuroStats ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val exportedAt = Clock.System.now().toString()
-            val payload = when (format) {
-                KuroStatsExportFormat.JSON -> KuroStatsExporter.toJson(currentStats, exportedAt, json)
-                KuroStatsExportFormat.CSV -> KuroStatsExporter.toCsv(currentStats, exportedAt)
-            }
-            val dir = context.externalCacheDir ?: context.cacheDir
-            val file = File(dir, "kuro_reading_stats.${format.fileExtension}")
-            file.writeText(payload)
-            val uri = file.getUriCompat(context)
-            withContext(Dispatchers.Main) {
-                context.startActivityOrToast(uri.toShareIntent(context, type = format.mimeType))
+            try {
+                val exportedAt = Clock.System.now().toString()
+                val payload = when (format) {
+                    KuroStatsExportFormat.JSON -> KuroStatsExporter.toJson(currentStats, exportedAt, json)
+                    KuroStatsExportFormat.CSV -> KuroStatsExporter.toCsv(currentStats, exportedAt)
+                }
+                val dir = context.externalCacheDir ?: context.cacheDir
+                val file = File(dir, "kuro_reading_stats.${format.fileExtension}")
+                file.writeText(payload)
+                val uri = file.getUriCompat(context)
+                withContext(Dispatchers.Main) {
+                    context.startActivityOrToast(uri.toShareIntent(context, type = format.mimeType))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
+                    context.toast(MR.strings.internal_error)
+                }
             }
         }
     }

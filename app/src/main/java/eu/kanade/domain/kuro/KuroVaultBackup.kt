@@ -8,10 +8,18 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
+import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import tachiyomi.domain.manga.interactor.GetLibraryManga
+import java.io.ByteArrayOutputStream
+import java.io.FileOutputStream
 
 @Serializable
 data class KuroVaultHomeLayout(
@@ -38,18 +46,19 @@ data class KuroVaultFeatureFlags(
 
 @Serializable
 data class KuroVaultPayload(
-    val schemaVersion: Int = KuroVaultManager.CURRENT_SCHEMA_VERSION,
+    val format: String = "",
+    val schemaVersion: Int = 0,
     val exportedAt: Long = 0L,
     val appVersion: String = "",
     val homeLayout: KuroVaultHomeLayout? = null,
-    val customReaderPresets: List<KuroReaderPreset> = emptyList(),
-    val savedGenreSearches: List<KuroSavedGenreSearch> = emptyList(),
-    val upNextQueueIds: List<Long> = emptyList(),
-    val pageBookmarks: List<KuroPageBookmark> = emptyList(),
-    val readingSessions: List<KuroReadingSession> = emptyList(),
+    val customReaderPresets: List<KuroReaderPreset>? = null,
+    val savedGenreSearches: List<KuroSavedGenreSearch>? = null,
+    val upNextQueueIds: List<Long>? = null,
+    val pageBookmarks: List<KuroPageBookmark>? = null,
+    val readingSessions: List<KuroReadingSession>? = null,
     val readingGoals: KuroVaultReadingGoals? = null,
     val recommendationFeedback: KuroRecommendationUserData? = null,
-    val moments: List<KuroMoment> = emptyList(),
+    val moments: List<KuroMoment>? = null,
     val featureFlags: KuroVaultFeatureFlags? = null,
     val includeSecretShelf: Boolean = false,
     val secretMangaIds: List<Long> = emptyList(),
@@ -81,6 +90,8 @@ class KuroVaultManager(
     private val kuroMomentsStore: KuroMomentsStore,
     private val kuroFeaturePreferences: KuroFeaturePreferences,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val securityPreferences: SecurityPreferences,
+    private val getLibraryManga: GetLibraryManga,
     json: Json,
 ) {
     private val vaultJson = Json(json) {
@@ -111,20 +122,44 @@ class KuroVaultManager(
             moodShelvesEnabled = kuroFeaturePreferences.moodShelvesEnabled.get(),
             rouletteEnabled = kuroFeaturePreferences.rouletteEnabled.get(),
         )
-        val sessions = kuroReadingSessionStore.getAllSnapshot()
+
+        val hiddenIds = computeHiddenMangaIds(includeSecretShelf)
+        val rawUpNext = kuroUpNextQueueStore.getAllSnapshot()
+        val rawBookmarks = kuroPageBookmarkStore.getAllSnapshot()
+        val rawSessions = kuroReadingSessionStore.getAllSnapshot()
+        val rawMoments = kuroMomentsStore.getAllSnapshot()
+        val rawFeedback = kuroRecommendationFeedbackStore.getSnapshot()
+
+        val upNext = if (hiddenIds.isEmpty()) rawUpNext else rawUpNext.filterNot { it in hiddenIds }
+        val bookmarks = if (hiddenIds.isEmpty()) rawBookmarks else rawBookmarks.filterNot { it.mangaId in hiddenIds }
+        val sessions = if (hiddenIds.isEmpty()) rawSessions else rawSessions.filterNot { it.mangaId in hiddenIds }
+        val moments = if (hiddenIds.isEmpty()) rawMoments else rawMoments.filterNot { it.mangaId in hiddenIds }
+        val feedback = if (hiddenIds.isEmpty()) {
+            rawFeedback
+        } else {
+            rawFeedback.copy(
+                likedMangaIds = rawFeedback.likedMangaIds - hiddenIds,
+                dislikedMangaIds = rawFeedback.dislikedMangaIds - hiddenIds,
+                userRatings = rawFeedback.userRatings.filterKeys { it !in hiddenIds },
+                shownCounts = rawFeedback.shownCounts.filterKeys { it !in hiddenIds },
+                lastShownMillis = rawFeedback.lastShownMillis.filterKeys { it !in hiddenIds },
+            )
+        }
+
         return KuroVaultPayload(
+            format = FORMAT_MARKER,
             schemaVersion = CURRENT_SCHEMA_VERSION,
             exportedAt = nowMillis,
             appVersion = appVersion,
             homeLayout = homeLayout,
             customReaderPresets = kuroReaderPresetStore.getAllSnapshot(),
             savedGenreSearches = kuroSavedGenreSearchStore.getAllSnapshot(),
-            upNextQueueIds = kuroUpNextQueueStore.getAllSnapshot(),
-            pageBookmarks = kuroPageBookmarkStore.getAllSnapshot(),
+            upNextQueueIds = upNext,
+            pageBookmarks = bookmarks,
             readingSessions = sessions,
             readingGoals = goals,
-            recommendationFeedback = kuroRecommendationFeedbackStore.getSnapshot(),
-            moments = kuroMomentsStore.getAllSnapshot(),
+            recommendationFeedback = feedback,
+            moments = moments,
             featureFlags = featureFlags,
             includeSecretShelf = includeSecretShelf,
             secretMangaIds = if (includeSecretShelf) {
@@ -140,7 +175,21 @@ class KuroVaultManager(
         )
     }
 
-    suspend fun applyPayload(payload: KuroVaultPayload): KuroVaultRestoreSummary {
+    private suspend fun computeHiddenMangaIds(includeSecretShelf: Boolean): Set<Long> {
+        if (includeSecretShelf) return emptySet()
+        val directIds = kuroSecretShelfManager.getSecretMangaIdsSnapshot()
+        val secretCats = kuroSecretShelfManager.getSecretCategoryIdsSnapshot()
+        if (secretCats.isEmpty()) return directIds
+        val catMangaIds = getLibraryManga.await()
+            .filter { lib -> lib.categories.any { it in secretCats } }
+            .mapTo(HashSet()) { it.id }
+        return directIds + catMangaIds
+    }
+
+    suspend fun applyPayload(
+        payload: KuroVaultPayload,
+        allowSecretShelfRestore: Boolean = false,
+    ): KuroVaultRestoreSummary {
         payload.homeLayout?.let { layout ->
             if (layout.sectionOrder.isNotEmpty()) {
                 kuroHomePreferences.sectionOrder.set(
@@ -158,13 +207,12 @@ class KuroVaultManager(
             }
         }
 
-        val presets = payload.customReaderPresets.filterNot { it.isBuiltIn }
-        kuroReaderPresetStore.replaceAll(presets)
-
-        kuroSavedGenreSearchStore.replaceAll(payload.savedGenreSearches)
-        kuroUpNextQueueStore.replaceAll(payload.upNextQueueIds)
-        kuroPageBookmarkStore.replaceAll(payload.pageBookmarks)
-        kuroReadingSessionStore.replaceAll(payload.readingSessions)
+        val presets = payload.customReaderPresets?.filterNot { it.isBuiltIn }
+        presets?.let { kuroReaderPresetStore.replaceAll(it) }
+        payload.savedGenreSearches?.let { kuroSavedGenreSearchStore.replaceAll(it) }
+        payload.upNextQueueIds?.let { kuroUpNextQueueStore.replaceAll(it) }
+        payload.pageBookmarks?.let { kuroPageBookmarkStore.replaceAll(it) }
+        payload.readingSessions?.let { kuroReadingSessionStore.replaceAll(it) }
 
         payload.readingGoals?.let { goals ->
             kuroStatsPreferences.dailyChapterGoal.set(goals.dailyChapters.coerceAtLeast(1))
@@ -176,7 +224,7 @@ class KuroVaultManager(
             kuroRecommendationFeedbackStore.replaceAll(feedback)
         }
 
-        kuroMomentsStore.replaceAll(payload.moments)
+        payload.moments?.let { kuroMomentsStore.replaceAll(it) }
 
         payload.featureFlags?.let { flags ->
             kuroFeaturePreferences.releaseRadarEnabled.set(flags.releaseRadarEnabled)
@@ -185,19 +233,23 @@ class KuroVaultManager(
             kuroFeaturePreferences.rouletteEnabled.set(flags.rouletteEnabled)
         }
 
-        if (payload.includeSecretShelf) {
+        val restoreSecret = payload.includeSecretShelf && allowSecretShelfRestore
+        if (restoreSecret) {
             kuroSecretShelfManager.setSecretMangaIds(payload.secretMangaIds.toSet())
             kuroSecretShelfManager.setSecretCategoryIds(payload.secretCategoryIds.toSet())
+            if (payload.secretMangaIds.isNotEmpty() || payload.secretCategoryIds.isNotEmpty()) {
+                securityPreferences.kuroStealthShelfEnabled.set(true)
+            }
         }
 
         return KuroVaultRestoreSummary(
-            presetsCount = presets.size,
-            savedSearchesCount = payload.savedGenreSearches.size,
-            upNextCount = payload.upNextQueueIds.distinct().size,
-            momentsCount = payload.moments.size,
-            sessionsCount = payload.readingSessions.size,
-            bookmarksCount = payload.pageBookmarks.size,
-            restoredSecretShelf = payload.includeSecretShelf,
+            presetsCount = presets?.size ?: 0,
+            savedSearchesCount = payload.savedGenreSearches?.size ?: 0,
+            upNextCount = payload.upNextQueueIds?.distinct()?.size ?: 0,
+            momentsCount = payload.moments?.size ?: 0,
+            sessionsCount = payload.readingSessions?.size ?: 0,
+            bookmarksCount = payload.pageBookmarks?.size ?: 0,
+            restoredSecretShelf = restoreSecret,
         )
     }
 
@@ -206,33 +258,100 @@ class KuroVaultManager(
         uri: Uri,
         includeSecretShelf: Boolean,
     ): Result<KuroVaultPayload> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val payload = buildPayload(includeSecretShelf = includeSecretShelf)
             val encoded = encode(vaultJson, payload)
-            val out = context.contentResolver.openOutputStream(uri)
+            val out = context.contentResolver.openOutputStream(uri, "wt")
+                ?: context.contentResolver.openOutputStream(uri, "w")
                 ?: error("Cannot open output stream")
             out.use { stream ->
+                if (stream is FileOutputStream) {
+                    runCatching { stream.channel.truncate(0L) }
+                }
                 stream.write(encoded.encodeToByteArray())
+                stream.flush()
             }
-            payload
+            Result.success(payload)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun inspectUriForSecretShelf(
+        context: Context,
+        uri: Uri,
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val raw = readBoundedText(context, uri)
+            val payload = decode(vaultJson, raw) ?: error("Invalid Kuro Vault JSON")
+            Result.success(payload.includeSecretShelf)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     suspend fun importFromUri(
         context: Context,
         uri: Uri,
+        allowSecretShelfRestore: Boolean = false,
     ): Result<KuroVaultRestoreSummary> = withContext(Dispatchers.IO) {
-        runCatching {
-            val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.readBytes().decodeToString()
-            } ?: error("Cannot open input stream")
+        try {
+            val raw = readBoundedText(context, uri)
             val payload = decode(vaultJson, raw) ?: error("Invalid Kuro Vault JSON")
-            applyPayload(payload)
+            val summary = applyPayload(
+                payload = payload,
+                allowSecretShelfRestore = allowSecretShelfRestore,
+            )
+            Result.success(summary)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    private fun readBoundedText(context: Context, uri: Uri): String {
+        val stream = context.contentResolver.openInputStream(uri)
+            ?: error("Cannot open input stream")
+        return stream.use { input ->
+            val buffer = ByteArray(8192)
+            val out = ByteArrayOutputStream()
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > MAX_IMPORT_BYTES) {
+                    error("Backup file exceeds maximum size")
+                }
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray().decodeToString()
         }
     }
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
+        const val FORMAT_MARKER = "kuro_vault"
+        private const val MAX_IMPORT_BYTES = 16 * 1024 * 1024
+
+        private val LEGACY_VAULT_KEYS = setOf(
+            "homeLayout",
+            "customReaderPresets",
+            "savedGenreSearches",
+            "upNextQueueIds",
+            "pageBookmarks",
+            "readingSessions",
+            "readingGoals",
+            "recommendationFeedback",
+            "moments",
+            "featureFlags",
+            "includeSecretShelf",
+        )
 
         fun encode(json: Json, payload: KuroVaultPayload): String {
             return json.encodeToString(payload)
@@ -241,8 +360,16 @@ class KuroVaultManager(
         fun decode(json: Json, raw: String): KuroVaultPayload? {
             if (raw.isBlank()) return null
             return runCatching {
-                json.decodeFromString<KuroVaultPayload>(raw)
-            }.getOrNull()?.takeIf { it.schemaVersion >= 1 }
+                val element = json.parseToJsonElement(raw) as? JsonObject ?: return@runCatching null
+                val format = element["format"]?.jsonPrimitive?.contentOrNull
+                val hasMarker = format == FORMAT_MARKER
+                val hasLegacySignature = "schemaVersion" in element &&
+                    LEGACY_VAULT_KEYS.any { it in element }
+                if (!hasMarker && !hasLegacySignature) return@runCatching null
+
+                val payload = json.decodeFromString<KuroVaultPayload>(raw)
+                payload.takeIf { it.schemaVersion in 1..CURRENT_SCHEMA_VERSION }
+            }.getOrNull()
         }
     }
 }

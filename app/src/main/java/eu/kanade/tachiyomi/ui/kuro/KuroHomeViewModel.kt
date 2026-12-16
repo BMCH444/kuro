@@ -79,6 +79,24 @@ class KuroHomeViewModel(
 
     init {
         refreshLocalPool()
+        // Keep layout in sync with external changes (e.g. Vault restore).
+        viewModelScope.launch {
+            combine(
+                kuroHomePreferences.sectionOrder.changes(),
+                kuroHomePreferences.hiddenSections.changes(),
+                kuroHomePreferences.displayMode.changes(),
+                kuroHomePreferences.coverSize.changes(),
+            ) { order, hidden, mode, size ->
+                KuroHomeLayoutState(
+                    sectionOrder = order,
+                    hiddenSections = hidden,
+                    displayMode = mode,
+                    coverSize = size,
+                )
+            }
+                .catch { }
+                .collect { _layoutState.value = it }
+        }
     }
 
     private fun refreshLocalPool() {
@@ -310,7 +328,11 @@ class KuroHomeViewModel(
             val profile = KuroRecommendationEngine.buildTasteProfile(
                 library = library,
                 history = snapshot.history,
-                sessions = rec.sessions,
+                sessions = if (snapshot.hiddenMangaIds.isEmpty()) {
+                    rec.sessions
+                } else {
+                    rec.sessions.filterNot { it.mangaId in snapshot.hiddenMangaIds }
+                },
                 feedback = rec.feedback,
             )
             KuroRecommendationEngine.recommendForUser(

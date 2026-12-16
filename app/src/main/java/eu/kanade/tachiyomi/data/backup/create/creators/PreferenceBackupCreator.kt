@@ -63,6 +63,15 @@ class PreferenceBackupCreator(
         if (include) {
             this
         } else {
-            this.filter { !Preference.isPrivate(it.key) }
+            this.filter { !Preference.isPrivate(it.key) && it.key !in KURO_SENSITIVE_PREFERENCE_KEYS }
         }
+
+    companion object {
+        private val KURO_SENSITIVE_PREFERENCE_KEYS = setOf(
+            "kuro_ai_translation_api_key",
+            "kuro_stealth_shelf_enabled",
+            "kuro_secret_manga_ids",
+            "kuro_secret_category_ids",
+        )
+    }
 }

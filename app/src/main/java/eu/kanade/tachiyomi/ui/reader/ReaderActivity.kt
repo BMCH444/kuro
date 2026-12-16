@@ -115,6 +115,7 @@ import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.kuro.KuroMomentImageSaver
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -170,6 +171,7 @@ import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
@@ -227,7 +229,11 @@ class ReaderActivity : BaseActivity() {
 
     @Inject private lateinit var getManga: GetManga
 
+    @Inject private lateinit var getLibraryManga: GetLibraryManga
+
     @Inject private lateinit var getNextChapters: GetNextChapters
+
+    @Inject private lateinit var kuroSecretShelfManager: KuroSecretShelfManager
 
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
     val settingsViewModel by viewModels<ReaderSettingsViewModel> {
@@ -378,13 +384,27 @@ class ReaderActivity : BaseActivity() {
                 }
             }
 
+            val stealthState by kuroSecretShelfManager.filterState.collectAsState(
+                initial = kuroSecretShelfManager.currentFilterState(),
+            )
             var nextQueuedManga by remember { mutableStateOf<Manga?>(null) }
-            LaunchedEffect(currentMangaId, upNextIds) {
-                val nextId = kuroUpNextQueueStore.nextAfter(currentMangaId)
-                nextQueuedManga = if (nextId != null) {
-                    withContext(Dispatchers.IO) { runCatching { getManga.await(nextId) }.getOrNull() }
-                } else {
-                    null
+            LaunchedEffect(currentMangaId, upNextIds, stealthState) {
+                nextQueuedManga = withContext(Dispatchers.IO) {
+                    val hiddenIds = if (!stealthState.isActive) {
+                        emptySet()
+                    } else {
+                        val fromCats = runCatching { getLibraryManga.await() }
+                            .getOrDefault(emptyList())
+                            .filter { item -> item.categories.any { it in stealthState.secretCategoryIds } }
+                            .mapTo(HashSet()) { it.id }
+                        stealthState.secretMangaIds + fromCats
+                    }
+                    val nextId = upNextIds.firstOrNull { it != currentMangaId && it !in hiddenIds }
+                    if (nextId != null) {
+                        runCatching { getManga.await(nextId) }.getOrNull()
+                    } else {
+                        null
+                    }
                 }
             }
             var dismissedUpNextBanner by remember(currentChapterId) { mutableStateOf(false) }
@@ -665,6 +685,7 @@ class ReaderActivity : BaseActivity() {
                 val showFab = kuroTranslationEnabled &&
                     kuroShowFloatingBtn &&
                     !state.menuVisible &&
+                    !showUpNextJumpBanner &&
                     !isSelectingTranslationRegion &&
                     !isTranslatingSnippet &&
                     activeTranslationResult == null &&
@@ -748,7 +769,14 @@ class ReaderActivity : BaseActivity() {
                         if (bookmark.chapterId == currentChapterId) {
                             moveToPageIndex(bookmark.pageIndex)
                         } else {
-                            startActivity(newIntent(this@ReaderActivity, bookmark.mangaId, bookmark.chapterId))
+                            startActivity(
+                                newIntent(
+                                    context = this@ReaderActivity,
+                                    mangaId = bookmark.mangaId,
+                                    chapterId = bookmark.chapterId,
+                                    pageIndex = bookmark.pageIndex,
+                                ),
+                            )
                             finish()
                         }
                     },
@@ -867,9 +895,7 @@ class ReaderActivity : BaseActivity() {
                     onSave = { prov, key, base, model ->
                         kuroTranslationPreferences.provider.set(prov)
                         kuroTranslationPreferences.apiKey.set(key)
-                        if (base.isNotBlank()) {
-                            kuroTranslationPreferences.customBaseUrl.set(base)
-                        }
+                        kuroTranslationPreferences.customBaseUrl.set(base)
                         kuroTranslationPreferences.customModel.set(model)
                     },
                     onDismissRequest = { showTranslationConfigSheet = false },
@@ -1088,6 +1114,9 @@ class ReaderActivity : BaseActivity() {
      */
     override fun onDestroy() {
         super.onDestroy()
+        if (!isChangingConfigurations) {
+            kuroTranslationManager.clearSession()
+        }
         viewer?.destroy()
         menuToggleToast?.cancel()
         readingModeToast?.cancel()

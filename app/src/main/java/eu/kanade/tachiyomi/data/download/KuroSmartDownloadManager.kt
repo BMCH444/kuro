@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,8 +61,9 @@ class KuroSmartDownloadManager(
     }
 
     fun adjustCachedBytes(deltaBytes: Long) {
-        val current = _usedStorageBytes.value ?: return
-        _usedStorageBytes.value = (current + deltaBytes).coerceAtLeast(0L)
+        _usedStorageBytes.update { current ->
+            current?.let { (it + deltaBytes).coerceAtLeast(0L) }
+        }
     }
 
     suspend fun ensureStorageCapacity(

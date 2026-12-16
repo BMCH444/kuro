@@ -20,6 +20,7 @@ import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
@@ -104,7 +105,10 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     @Inject private lateinit var notifier: LibraryUpdateNotifier
 
+    @Inject private lateinit var kuroSecretShelfManager: KuroSecretShelfManager
+
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
+    private var hiddenSecretMangaIds: Set<Long> = emptySet()
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -167,6 +171,15 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      */
     private suspend fun addMangaToQueue(categoryId: Long) {
         val libraryManga = getLibraryManga.await()
+        val stealth = kuroSecretShelfManager.currentFilterState()
+        hiddenSecretMangaIds = if (!stealth.isActive) {
+            emptySet()
+        } else {
+            val fromCats = libraryManga
+                .filter { lib -> lib.categories.any { it in stealth.secretCategoryIds } }
+                .mapTo(HashSet()) { it.id }
+            stealth.secretMangaIds + fromCats
+        }
 
         val listToUpdate = if (categoryId != -1L) {
             libraryManga.filter { categoryId in it.categories }
@@ -291,9 +304,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                                 hasDownloads.store(true)
                                             }
 
-                                            // Sources update concurrently, and getAndSet is a separate read and write
-                                            synchronized(libraryPreferences.newUpdatesCount) {
-                                                libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                            if (manga.id !in hiddenSecretMangaIds) {
+                                                // Sources update concurrently, and getAndSet is a separate read and write
+                                                synchronized(libraryPreferences.newUpdatesCount) {
+                                                    libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                                }
                                             }
 
                                             // Convert to the manga that contains new chapters
@@ -322,17 +337,19 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         notifier.cancelProgressNotification()
 
-        if (newUpdates.isNotEmpty()) {
-            notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloads(respectSchedule = true)
-            }
+        val visibleNewUpdates = newUpdates.filterNot { it.first.id in hiddenSecretMangaIds }
+        if (visibleNewUpdates.isNotEmpty()) {
+            notifier.showUpdateNotifications(visibleNewUpdates)
+        }
+        if (newUpdates.isNotEmpty() && hasDownloads.load()) {
+            downloadManager.startDownloads(respectSchedule = true)
         }
 
-        if (failedUpdates.isNotEmpty()) {
-            val errorFile = writeErrorFile(failedUpdates)
+        val visibleFailedUpdates = failedUpdates.filterNot { it.first.id in hiddenSecretMangaIds }
+        if (visibleFailedUpdates.isNotEmpty()) {
+            val errorFile = writeErrorFile(visibleFailedUpdates)
             notifier.showUpdateErrorNotification(
-                failedUpdates.size,
+                visibleFailedUpdates.size,
                 errorFile.getUriCompat(context),
             )
         }
@@ -377,24 +394,31 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     ) = coroutineScope {
         ensureActive()
 
-        updatingManga.add(manga)
-        notifier.showProgressNotification(
-            updatingManga,
-            completed.load(),
-            mangaToUpdate.size,
-        )
+        val isSecret = manga.id in hiddenSecretMangaIds
+        if (!isSecret) {
+            updatingManga.add(manga)
+            notifier.showProgressNotification(
+                updatingManga,
+                completed.load(),
+                mangaToUpdate.size,
+            )
+        }
 
         block()
 
         ensureActive()
 
-        updatingManga.remove(manga)
+        if (!isSecret) {
+            updatingManga.remove(manga)
+        }
         completed += 1
-        notifier.showProgressNotification(
-            updatingManga,
-            completed.load(),
-            mangaToUpdate.size,
-        )
+        if (updatingManga.isNotEmpty() || !isSecret) {
+            notifier.showProgressNotification(
+                updatingManga,
+                completed.load(),
+                mangaToUpdate.size,
+            )
+        }
     }
 
     /**

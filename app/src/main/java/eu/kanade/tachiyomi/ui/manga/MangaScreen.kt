@@ -45,6 +45,8 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSearchEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.findFragmentActivity
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.launchOrToast
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
@@ -106,6 +108,7 @@ fun MangaScreen(
     val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
     val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
     val secretMangaIds by secretShelfManager.secretMangaIdsFlow.collectAsStateWithLifecycle(emptySet())
+    val isSecretUnlocked by secretShelfManager.isUnlocked.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     if (state is MangaViewModel.State.Loading) {
@@ -143,7 +146,11 @@ fun MangaScreen(
     }
 
     val isInUpNext = successState.manga.id in upNextIds
-    val isInSecretShelf = successState.manga.id in secretMangaIds
+    val isInSecretShelf = if (stealthEnabled && !isSecretUnlocked) {
+        false
+    } else {
+        successState.manga.id in secretMangaIds
+    }
     KuroDynamicThemeWrapper(
         enabled = dynamicCoverTheme && coverAccentColor != null,
         accentColor = coverAccentColor,
@@ -232,8 +239,17 @@ fun MangaScreen(
             isInSecretShelf = isInSecretShelf,
             onToggleSecretShelf = if (stealthEnabled) {
                 {
-                    val hidden = secretShelfManager.toggleSecretManga(successState.manga.id)
                     scope.launch {
+                        val isCurrentlyHidden = successState.manga.id in secretMangaIds
+                        if (isCurrentlyHidden && !isSecretUnlocked) {
+                            val activity = context.findFragmentActivity()
+                            val ok = activity?.authenticate(
+                                title = context.stringResource(MR.strings.kuro_stealth_auth_title),
+                            ) ?: false
+                            if (!ok) return@launch
+                            secretShelfManager.unlock()
+                        }
+                        val hidden = secretShelfManager.toggleSecretManga(successState.manga.id)
                         viewModel.snackbarHostState.showSnackbar(
                             context.stringResource(
                                 if (hidden) {

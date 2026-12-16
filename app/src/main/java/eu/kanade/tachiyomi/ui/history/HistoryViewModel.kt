@@ -73,7 +73,7 @@ class HistoryViewModel(
     private val setMangaCategories: SetMangaCategories,
     private val updateManga: UpdateManga,
     private val sourceManager: SourceManager,
-    kuroSecretShelfManager: KuroSecretShelfManager,
+    private val kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -141,8 +141,19 @@ class HistoryViewModel(
             }
     }
 
+    private suspend fun currentHiddenMangaIds(): Set<Long> {
+        val stealth = kuroSecretShelfManager.currentFilterState()
+        if (!stealth.isActive) return emptySet()
+        val fromCats = getLibraryManga.await()
+            .filter { item -> item.categories.any { it in stealth.secretCategoryIds } }
+            .mapTo(HashSet()) { it.id }
+        return stealth.secretMangaIds + fromCats
+    }
+
     suspend fun getNextChapter(): Chapter? {
-        return getNextChapters.await(onlyUnread = false).firstOrNull()
+        val hiddenIds = currentHiddenMangaIds()
+        return getNextChapters.await(onlyUnread = false)
+            .firstOrNull { it.mangaId !in hiddenIds }
     }
 
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {
@@ -190,7 +201,10 @@ class HistoryViewModel(
      * @return List of categories, not including the default category
      */
     suspend fun getCategories(): List<Category> {
-        return getCategories.await().filterNot { it.isSystemCategory }
+        val stealth = kuroSecretShelfManager.currentFilterState()
+        return getCategories.await().filterNot { cat ->
+            cat.isSystemCategory || stealth.isCategoryHidden(cat.id)
+        }
     }
 
     private fun moveMangaToCategory(mangaId: Long, categories: Category?) {
@@ -222,7 +236,13 @@ class HistoryViewModel(
         viewModelScope.launch {
             val manga = getManga.await(mangaId) ?: return@launch
 
-            val duplicates = getDuplicateLibraryManga(manga)
+            val rawDuplicates = getDuplicateLibraryManga(manga)
+            val hiddenIds = currentHiddenMangaIds()
+            val duplicates = if (hiddenIds.isEmpty()) {
+                rawDuplicates
+            } else {
+                rawDuplicates.filterNot { it.manga.id in hiddenIds }
+            }
             if (duplicates.isNotEmpty()) {
                 dialog.update { Dialog.DuplicateManga(manga, duplicates) }
                 return@launch

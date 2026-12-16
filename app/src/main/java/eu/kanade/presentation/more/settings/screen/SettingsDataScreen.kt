@@ -30,13 +30,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
-import androidx.fragment.app.FragmentActivity
 import com.hippo.unifile.UniFile
 import eu.kanade.domain.kuro.KuroVaultRestoreSummary
 import eu.kanade.presentation.more.settings.Preference
@@ -49,6 +49,7 @@ import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.findFragmentActivity
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.launchOrToast
 import eu.kanade.tachiyomi.util.system.toast
@@ -56,6 +57,7 @@ import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import logcat.LogPriority
 import mihon.app.di.appGraph
@@ -288,7 +290,7 @@ data object SettingsDataScreen : SearchableSettings {
 
         var showExportDialog by remember { mutableStateOf(false) }
         var includeSecretInExport by remember { mutableStateOf(false) }
-        var pendingIncludeSecret by remember { mutableStateOf(false) }
+        var pendingIncludeSecret by rememberSaveable { mutableStateOf(false) }
         var restoreSummary by remember { mutableStateOf<KuroVaultRestoreSummary?>(null) }
 
         val exportLauncher = rememberLauncherForActivityResult(
@@ -313,9 +315,25 @@ data object SettingsDataScreen : SearchableSettings {
         ) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
+                val hasSecret = kuroVaultManager.inspectUriForSecretShelf(context, uri)
+                    .getOrElse {
+                        context.toast(MR.strings.kuro_vault_import_error)
+                        return@launch
+                    }
+                val allowSecretRestore = if (hasSecret) {
+                    val activity = context.findFragmentActivity()
+                    val ok = activity?.authenticate(
+                        title = context.stringResource(MR.strings.kuro_stealth_auth_title),
+                    ) ?: false
+                    if (!ok) return@launch
+                    true
+                } else {
+                    false
+                }
                 kuroVaultManager.importFromUri(
                     context = context,
                     uri = uri,
+                    allowSecretShelfRestore = allowSecretRestore,
                 ).onSuccess { summary ->
                     restoreSummary = summary
                 }.onFailure {
@@ -348,10 +366,10 @@ data object SettingsDataScreen : SearchableSettings {
                             val includeSecret = stealthEnabled && includeSecretInExport
                             if (includeSecret) {
                                 scope.launch {
-                                    val activity = context as? FragmentActivity
+                                    val activity = context.findFragmentActivity()
                                     val ok = activity?.authenticate(
                                         title = context.stringResource(MR.strings.kuro_stealth_auth_title),
-                                    ) ?: true
+                                    ) ?: false
                                     if (ok) {
                                         pendingIncludeSecret = true
                                         showExportDialog = false
@@ -490,9 +508,22 @@ data object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val getFavorites = remember { context.appGraph.getFavorites }
+        val getLibraryManga = remember { context.appGraph.getLibraryManga }
+        val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
         var favorites by remember { mutableStateOf<List<Manga>>(emptyList()) }
         LaunchedEffect(Unit) {
-            favorites = getFavorites.await()
+            favorites = withContext(Dispatchers.IO) {
+                val stealth = secretShelfManager.currentFilterState()
+                val allFavs = getFavorites.await()
+                if (!stealth.isActive) {
+                    allFavs
+                } else {
+                    val catsByMangaId = getLibraryManga.await().associate { it.id to it.categories }
+                    allFavs.filterNot { manga ->
+                        stealth.isHidden(manga.id, catsByMangaId[manga.id].orEmpty())
+                    }
+                }
+            }
         }
 
         val saveFileLauncher = rememberLauncherForActivityResult(
