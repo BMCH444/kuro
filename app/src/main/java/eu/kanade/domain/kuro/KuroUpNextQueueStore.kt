@@ -15,21 +15,21 @@ import tachiyomi.core.common.preference.PreferenceStore
 
 @SingleIn(AppScope::class)
 class KuroUpNextQueueStore private constructor(
+    scope: CoroutineScope?,
     preferenceStore: PreferenceStore,
     private val json: Json,
-    scope: CoroutineScope?,
 ) {
     @Inject
     constructor(
         preferenceStore: PreferenceStore,
         json: Json,
         @AppCoroutineScope scope: CoroutineScope,
-    ) : this(preferenceStore, json, scope as CoroutineScope?)
+    ) : this(scope, preferenceStore, json)
 
     constructor(
         preferenceStore: PreferenceStore,
         json: Json,
-    ) : this(preferenceStore, json, null)
+    ) : this(null, preferenceStore, json)
 
     private val preference = preferenceStore.getString(
         key = "kuro_up_next_queue_v1",
