@@ -305,9 +305,10 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             }
 
                                             if (manga.id !in hiddenSecretMangaIds) {
-                                                // Sources update concurrently, and getAndSet is a separate read and write
-                                                synchronized(libraryPreferences.newUpdatesCount) {
-                                                    libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                                // Sources update concurrently; getAndSet is a separate read/write
+                                                val counter = libraryPreferences.newUpdatesCount
+                                                synchronized(counter) {
+                                                    counter.getAndSet { it + newChapters.size }
                                                 }
                                             }
 
