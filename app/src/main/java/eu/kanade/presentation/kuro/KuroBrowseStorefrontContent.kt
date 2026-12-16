@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +168,7 @@ fun KuroBrowseStorefrontContent(
     onOpenSource: (sourceId: Long, query: String?) -> Unit,
 ) {
     val searchFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
@@ -176,6 +178,7 @@ fun KuroBrowseStorefrontContent(
     }
 
     BackHandler(enabled = state.isSearchActive) {
+        focusManager.clearFocus()
         onExitSearch()
     }
 
@@ -279,6 +282,7 @@ private fun KuroBrowseStorefrontHeader(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val primarySource = state.primarySource
 
     Column(
@@ -469,6 +473,7 @@ private fun KuroBrowseStorefrontHeader(
                             .size(20.dp)
                             .clickable {
                                 keyboardController?.hide()
+                                focusManager.clearFocus()
                                 onExitSearch()
                             },
                     )

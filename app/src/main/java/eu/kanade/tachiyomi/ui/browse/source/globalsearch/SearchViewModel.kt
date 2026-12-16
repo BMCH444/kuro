@@ -52,9 +52,9 @@ abstract class SearchViewModel(
     private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
     private var searchJob: Job? = null
 
-    private val enabledLanguages get() = sourcePreferences.enabledLanguages.get()
-    private val disabledSources get() = sourcePreferences.disabledSources.get()
-    protected val pinnedSources get() = sourcePreferences.pinnedSources.get()
+    private val enabledLanguages get() = preferences.enabledLanguages.get()
+    private val disabledSources get() = preferences.disabledSources.get()
+    protected val pinnedSources get() = preferences.pinnedSources.get()
 
     private var lastQuery: String? = null
     private var lastSourceFilter: SourceFilter? = null
