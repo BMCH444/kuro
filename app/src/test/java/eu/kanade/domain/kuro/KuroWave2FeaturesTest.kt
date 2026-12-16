@@ -326,7 +326,11 @@ class KuroWave2FeaturesTest {
                     ),
                 )
             }
-            val feedbackStore = KuroRecommendationFeedbackStore(File(tempDir.toFile(), "fb.json"), this, json).apply {
+            val feedbackStore = KuroRecommendationFeedbackStore(
+                stateFile = File(tempDir.toFile(), "fb.json"),
+                scope = backgroundScope,
+                json = json,
+            ).apply {
                 replaceAll(
                     KuroRecommendationUserData(
                         likedMangaIds = setOf(10L, 20L, 30L),
@@ -334,21 +338,19 @@ class KuroWave2FeaturesTest {
                     ),
                 )
             }
-            val sessionStore = mockk<KuroReadingSessionStore> {
-                every { getAllSnapshot() } returns listOf(
-                    KuroReadingSession(10L, 1L, 100L, 10_000L, true),
-                    KuroReadingSession(20L, 2L, 200L, 10_000L, true),
-                    KuroReadingSession(30L, 3L, 300L, 10_000L, true),
-                )
-                coEvery { replaceAll(any()) } just runs
-            }
-            val getLibraryManga = mockk<GetLibraryManga> {
-                coEvery { await() } returns listOf(
-                    fakeLibraryManga(id = 10L, title = "Direct Secret", categories = listOf(1L)),
-                    fakeLibraryManga(id = 20L, title = "Cat Secret", categories = listOf(99L)),
-                    fakeLibraryManga(id = 30L, title = "Public", categories = listOf(1L)),
-                )
-            }
+            val sessionStore = mockk<KuroReadingSessionStore>()
+            every { sessionStore.getAllSnapshot() } returns listOf(
+                KuroReadingSession(10L, 1L, 100L, 10_000L, true),
+                KuroReadingSession(20L, 2L, 200L, 10_000L, true),
+                KuroReadingSession(30L, 3L, 300L, 10_000L, true),
+            )
+            coEvery { sessionStore.replaceAll(any()) } just runs
+            val getLibraryManga = mockk<GetLibraryManga>()
+            coEvery { getLibraryManga.await() } returns listOf(
+                fakeLibraryManga(id = 10L, title = "Direct Secret", categories = listOf(1L)),
+                fakeLibraryManga(id = 20L, title = "Cat Secret", categories = listOf(99L)),
+                fakeLibraryManga(id = 30L, title = "Public", categories = listOf(1L)),
+            )
 
             val vault = KuroVaultManager(
                 kuroHomePreferences = KuroHomePreferences(prefs),

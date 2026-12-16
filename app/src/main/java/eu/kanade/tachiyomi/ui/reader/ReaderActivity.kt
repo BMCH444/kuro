@@ -617,23 +617,24 @@ class ReaderActivity : BaseActivity() {
                     state.totalPages > 0 &&
                     state.currentPage == state.totalPages &&
                     targetNextManga != null
-                if (showUpNextJumpBanner && targetNextManga != null) {
+                if (showUpNextJumpBanner) {
+                    val target = checkNotNull(targetNextManga)
                     KuroReaderUpNextBanner(
-                        mangaTitle = targetNextManga.title,
+                        mangaTitle = target.title,
                         onJump = {
                             gestureScope.launch {
                                 val chapter = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        getNextChapters.await(targetNextManga.id, onlyUnread = true)
+                                        getNextChapters.await(target.id, onlyUnread = true)
                                             .ifEmpty {
-                                                getNextChapters.await(targetNextManga.id, onlyUnread = false)
+                                                getNextChapters.await(target.id, onlyUnread = false)
                                             }
                                             .firstOrNull()
                                     }.getOrNull()
                                 }
                                 if (chapter != null) {
                                     currentMangaId?.let { kuroUpNextQueueStore.remove(it) }
-                                    startActivity(newIntent(this@ReaderActivity, targetNextManga.id, chapter.id))
+                                    startActivity(newIntent(this@ReaderActivity, target.id, chapter.id))
                                     finish()
                                 } else {
                                     toast(MR.strings.no_next_chapter)

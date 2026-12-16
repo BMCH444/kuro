@@ -482,7 +482,7 @@ class KuroMangaTranslator(
             ?.toBooleanStrictOrNull()
             ?: false
         if (isError) {
-            val errorArray = root?.get("ErrorMessage") as? JsonArray
+            val errorArray = root["ErrorMessage"] as? JsonArray
             val errMsg = (errorArray?.firstOrNull() as? JsonPrimitive)?.contentOrNull
                 ?: context.stringResource(MR.strings.kuro_ai_error_ocr_failed)
             throw IllegalStateException(errMsg)
