@@ -330,7 +330,7 @@ class KuroGenreExploreViewModel(
             val masked = if (hiddenIds.isEmpty()) {
                 persisted
             } else {
-                persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+                persisted.map { if (it.id in hiddenIds) it.copy(favoriteAt = null) else it }
             }
 
             if (masked.isEmpty()) {

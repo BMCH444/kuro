@@ -151,7 +151,7 @@ class BrowseSourceViewModel(
                     getManga.subscribe(manga.url, manga.source).map { it ?: manga },
                     hiddenIdsFlow,
                 ) { resolved, hiddenIds ->
-                    if (resolved.id in hiddenIds) resolved.copy(favorite = false) else resolved
+                    if (resolved.id in hiddenIds) resolved.copy(favoriteAt = null) else resolved
                 }
                     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga)
             }

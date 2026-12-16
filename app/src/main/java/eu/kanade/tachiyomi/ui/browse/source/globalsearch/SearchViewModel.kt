@@ -101,7 +101,7 @@ abstract class SearchViewModel(
                 getManga.subscribe(initialManga.url, initialManga.source).filterNotNull(),
                 hiddenIdsFlow,
             ) { manga, hiddenIds ->
-                if (manga.id in hiddenIds) manga.copy(favorite = false) else manga
+                if (manga.id in hiddenIds) manga.copy(favoriteAt = null) else manga
             }
                 .collectLatest { manga ->
                     value = manga
@@ -199,7 +199,7 @@ abstract class SearchViewModel(
                         val titles = if (hiddenIds.isEmpty()) {
                             persisted
                         } else {
-                            persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+                            persisted.map { if (it.id in hiddenIds) it.copy(favoriteAt = null) else it }
                         }
 
                         if (isActive) {

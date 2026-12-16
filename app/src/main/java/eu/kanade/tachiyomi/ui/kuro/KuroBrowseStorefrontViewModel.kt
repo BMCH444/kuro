@@ -396,7 +396,7 @@ class KuroBrowseStorefrontViewModel(
                 getManga.subscribe(manga.url, manga.source).filterNotNull(),
                 hiddenIdsFlow,
             ) { resolved, hiddenIds ->
-                if (resolved.id in hiddenIds) resolved.copy(favorite = false) else resolved
+                if (resolved.id in hiddenIds) resolved.copy(favoriteAt = null) else resolved
             }
                 .collectLatest { value = it }
         }
@@ -653,7 +653,7 @@ class KuroBrowseStorefrontViewModel(
         return if (hiddenIds.isEmpty()) {
             persisted
         } else {
-            persisted.map { if (it.id in hiddenIds) it.copy(favorite = false) else it }
+            persisted.map { if (it.id in hiddenIds) it.copy(favoriteAt = null) else it }
         }
     }
 
