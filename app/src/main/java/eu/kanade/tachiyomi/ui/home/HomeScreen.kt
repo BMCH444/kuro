@@ -1,20 +1,10 @@
 package eu.kanade.tachiyomi.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,18 +16,12 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -51,8 +35,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
-import eu.kanade.presentation.kuro.KuroFloatingNavBar
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
@@ -80,7 +62,6 @@ import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.LocalKuroExtraBottomPadding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -180,14 +161,12 @@ fun HomeScreen() {
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
-    val kuroCinematicUi = LocalKuroCinematicUi.current
     val navigationSuiteType = if (tabletUi) {
         NavigationSuiteType.NavigationRail
     } else {
         NavigationSuiteType.NavigationBar
     }
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
-    var floatingBarVisible by remember { mutableStateOf(true) }
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
     }
@@ -200,7 +179,6 @@ fun HomeScreen() {
     }
 
     ResultEffect<ShowBottomNavEvent> {
-        floatingBarVisible = tabletUi || it.visible
         if (tabletUi || it.visible) {
             navigationSuiteState.show()
         } else {
@@ -208,71 +186,19 @@ fun HomeScreen() {
         }
     }
 
-    if (tabletUi || !kuroCinematicUi) {
-        NavigationSuiteScaffold(
-            navigationSuiteType = navigationSuiteType,
-            state = navigationSuiteState,
-            navigationSuiteColors = NavigationSuiteDefaults.colors(
-                navigationRailContainerColor = MaterialTheme.colorScheme
-                    .surfaceColorAtElevation(3.dp),
-            ),
-            navigationItemVerticalArrangement = Arrangement.Center,
-            navigationItems = {
-                tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
-            },
-        ) {
-            HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
-        }
-    } else {
-        val navScrimColor = MaterialTheme.colorScheme.background
-        Box(modifier = Modifier.fillMaxSize()) {
-            CompositionLocalProvider(
-                LocalKuroExtraBottomPadding provides if (floatingBarVisible) 90.dp else 0.dp,
-            ) {
-                HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
-            }
-
-            AnimatedVisibility(
-                visible = floatingBarVisible,
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(104.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        navScrimColor.copy(alpha = 0.85f),
-                                        navScrimColor,
-                                    ),
-                                ),
-                            ),
-                    )
-                    KuroFloatingNavBar(
-                        tabs = tabs,
-                        selectedTab = tabNavigator.current as? TopLevelRoute ?: tabs.first(),
-                        onSelectTab = { tab ->
-                            if (tabNavigator.current != tab) {
-                                tabNavigator.replaceAll(tab)
-                            } else {
-                                resultEventBus.sendResult(
-                                    resultKey = tab.reselectEventKey,
-                                    result = Unit,
-                                )
-                            }
-                        },
-                        badgeProvider = { tab -> tabBadge(tab) },
-                        badgeCountProvider = { tab -> tabBadgeCount(tab) },
-                    )
-                }
-            }
-        }
+    NavigationSuiteScaffold(
+        navigationSuiteType = navigationSuiteType,
+        state = navigationSuiteState,
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationRailContainerColor = MaterialTheme.colorScheme
+                .surfaceColorAtElevation(3.dp),
+        ),
+        navigationItemVerticalArrangement = Arrangement.Center,
+        navigationItems = {
+            tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
+        },
+    ) {
+        HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
     }
 
     ResultEffect<TabEvent> {
@@ -383,7 +309,7 @@ private fun NavigationSuiteItem(
         label = {
             Text(
                 text = options.title,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
