@@ -12,6 +12,7 @@ class KuroHomePreferencesTest {
             KuroHomeSection.RECOMMENDED,
             KuroHomeSection.CONTINUE_READING,
             KuroHomeSection.HERO_WIDGET,
+            KuroHomeSection.DAILY_GOAL,
             KuroHomeSection.RECENTLY_ADDED,
             KuroHomeSection.STATS_WIDGET,
         )
@@ -26,6 +27,7 @@ class KuroHomePreferencesTest {
             KuroHomeSection.FAVORITES,
             KuroHomeSection.CONTINUE_READING,
             KuroHomeSection.HERO_WIDGET,
+            KuroHomeSection.DAILY_GOAL,
             KuroHomeSection.STATS_WIDGET,
             KuroHomeSection.RECOMMENDED,
             KuroHomeSection.RECENTLY_ADDED,

@@ -139,4 +139,8 @@
         <item quantity="one">%1$d non-library entry in database</item>
         <item quantity="other">%1$d non-library entries in database</item>
     </plurals>
+    <plurals name="kuro_home_goal_remaining">
+        <item quantity="one">%1$d chapter left</item>
+        <item quantity="other">%1$d chapters left</item>
+    </plurals>
 </resources>

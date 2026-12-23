@@ -184,4 +184,12 @@
         <item quantity="many">فشل %1$d تحديث</item>
         <item quantity="other">فشل %1$d تحديث</item>
     </plurals>
+    <plurals name="kuro_home_goal_remaining">
+        <item quantity="zero">لم يبقَ شيء</item>
+        <item quantity="one">بقي فصل واحد</item>
+        <item quantity="two">بقي فصلان</item>
+        <item quantity="few">بقيت %1$d فصول</item>
+        <item quantity="many">بقي %1$d فصلًا</item>
+        <item quantity="other">بقي %1$d فصل</item>
+    </plurals>
 </resources>

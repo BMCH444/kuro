@@ -1135,7 +1135,7 @@
     <string name="kuro_home_filter_language">Language</string>
     <string name="kuro_home_filter_source">Source</string>
     <string name="kuro_home_section_hero">Resume Banner</string>
-    <string name="kuro_home_section_stats">Quick Overview Widget</string>
+    <string name="kuro_home_section_stats">Shortcuts</string>
     <string name="kuro_home_section_continue">Continue Reading</string>
     <string name="kuro_home_section_recent">Recently Added</string>
     <string name="kuro_home_section_favorites">Favorites</string>
@@ -1143,9 +1143,6 @@
     <string name="kuro_home_view_all">View all</string>
     <string name="kuro_home_chapter_fmt">Ch. %1$s</string>
     <string name="kuro_home_unread_count">%1$d unread</string>
-    <string name="kuro_home_stat_library">In Library</string>
-    <string name="kuro_home_stat_unread">Unread Chapters</string>
-    <string name="kuro_home_stat_completed">Completed</string>
     <string name="kuro_home_display_mode">Display mode</string>
     <string name="kuro_home_display_grid">Grid</string>
     <string name="kuro_home_display_list">List</string>
@@ -1160,6 +1157,11 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_home_section_goal">Today\'s goal</string>
+    <string name="kuro_home_goal_done">Goal reached, well done!</string>
+    <string name="kuro_home_streak">Streak</string>
+    <string name="kuro_home_shortcut_for_you">For you</string>
+    <string name="kuro_home_shortcut_roulette">Roulette</string>
     <string name="kuro_home_results_count">%1$d results</string>
 
     <!-- Kuro Phase 2: Reader -->

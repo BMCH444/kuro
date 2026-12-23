@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -53,9 +54,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,19 +73,16 @@ import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.kuro.KuroContinueItem
+import eu.kanade.tachiyomi.ui.kuro.KuroDailyGoal
 import eu.kanade.tachiyomi.ui.kuro.KuroHomeState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
-import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.Autorenew
-import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
-import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.TravelExplore
@@ -92,6 +93,7 @@ import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
@@ -113,15 +115,10 @@ fun KuroHomeScreen(
     onClickResume: (mangaId: Long, chapterId: Long?) -> Unit,
     onClickViewHistory: () -> Unit,
     onClickViewLibrary: () -> Unit,
-    onClickViewUpdates: () -> Unit,
     onClickViewDownloads: () -> Unit,
-    onClickViewCategories: () -> Unit,
     onClickViewStats: () -> Unit = {},
     onClickViewRecommendations: () -> Unit = {},
     onClickGenreExplorer: () -> Unit = {},
-    onClickReleaseRadar: () -> Unit = {},
-    onClickMoments: () -> Unit = {},
-    onClickMoodShelves: () -> Unit = {},
     onClickRoulette: () -> Unit = {},
     onToggleRecLike: (Long) -> Unit = {},
     onToggleRecDislike: (Long) -> Unit = {},
@@ -264,7 +261,7 @@ fun KuroHomeScreen(
                         }
                     }
 
-                    state.totalInLibrary == 0 && state.continueReading.isEmpty() -> {
+                    state.totalInLibrary == 0 && state.heroItem == null && state.continueReading.isEmpty() -> {
                         item(key = "empty_home") {
                             EmptyScreen(
                                 message = stringResource(MR.strings.kuro_home_empty_title) +
@@ -316,28 +313,26 @@ fun KuroHomeScreen(
                                     }
                                 }
 
+                                KuroHomeSection.DAILY_GOAL -> {
+                                    val goal = state.dailyGoal
+                                    if (goal != null) {
+                                        item(key = "section_daily_goal") {
+                                            KuroDailyGoalCard(goal = goal, onClick = onClickViewStats)
+                                        }
+                                    }
+                                }
+
                                 KuroHomeSection.STATS_WIDGET -> {
                                     item(key = "section_stats") {
-                                        KuroStatsAndShortcutsWidget(
-                                            totalInLibrary = state.totalInLibrary,
-                                            totalUnread = state.totalUnreadChapters,
-                                            totalCompleted = state.totalCompleted,
-                                            showRecommendationsChip = state.recommendationsEnabled,
-                                            showReleaseRadarChip = state.releaseRadarEnabled,
-                                            showMomentsChip = state.momentsEnabled,
-                                            showMoodShelvesChip = state.moodShelvesEnabled,
-                                            showRouletteChip = state.rouletteEnabled,
+                                        KuroShortcutsRow(
+                                            showRecommendations = state.recommendationsEnabled,
+                                            showRoulette = state.rouletteEnabled,
                                             onClickHistory = onClickViewHistory,
-                                            onClickUpdates = onClickViewUpdates,
-                                            onClickDownloads = onClickViewDownloads,
-                                            onClickCategories = onClickViewCategories,
-                                            onClickStats = onClickViewStats,
                                             onClickRecommendations = onClickViewRecommendations,
                                             onClickGenreExplorer = onClickGenreExplorer,
-                                            onClickReleaseRadar = onClickReleaseRadar,
-                                            onClickMoments = onClickMoments,
-                                            onClickMoodShelves = onClickMoodShelves,
+                                            onClickStats = onClickViewStats,
                                             onClickRoulette = onClickRoulette,
+                                            onClickDownloads = onClickViewDownloads,
                                         )
                                     }
                                 }
@@ -789,7 +784,7 @@ private fun KuroHeroResumeWidget(
                     )
                 }
                 val lib = item.libraryManga
-                if (lib != null && lib.totalChapters > 0) {
+                if (lib != null && lib.unreadCount > 0) {
                     val progress = (lib.readCount.toFloat() / lib.totalChapters.toFloat()).coerceIn(0f, 1f)
                     LinearProgressIndicator(
                         progress = { progress },
@@ -802,6 +797,7 @@ private fun KuroHeroResumeWidget(
                 Spacer(modifier = Modifier.height(2.dp))
                 Button(
                     onClick = onClickResume,
+                    modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     Icon(
@@ -818,139 +814,69 @@ private fun KuroHeroResumeWidget(
 }
 
 @Composable
-private fun KuroStatsAndShortcutsWidget(
-    totalInLibrary: Int,
-    totalUnread: Long,
-    totalCompleted: Int,
-    showRecommendationsChip: Boolean,
-    showReleaseRadarChip: Boolean,
-    showMomentsChip: Boolean,
-    showMoodShelvesChip: Boolean,
-    showRouletteChip: Boolean,
-    onClickHistory: () -> Unit,
-    onClickUpdates: () -> Unit,
-    onClickDownloads: () -> Unit,
-    onClickCategories: () -> Unit,
-    onClickStats: () -> Unit,
-    onClickRecommendations: () -> Unit,
-    onClickGenreExplorer: () -> Unit,
-    onClickReleaseRadar: () -> Unit,
-    onClickMoments: () -> Unit,
-    onClickMoodShelves: () -> Unit,
-    onClickRoulette: () -> Unit,
+private fun KuroDailyGoalCard(
+    goal: KuroDailyGoal,
+    onClick: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val remaining = (goal.target - goal.chaptersRead).coerceAtLeast(0)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(20.dp),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            KuroStatCard(
-                value = totalInLibrary.toString(),
-                label = stringResource(MR.strings.kuro_home_stat_library),
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { (goal.chaptersRead.toFloat() / goal.target).coerceIn(0f, 1f) },
+                    modifier = Modifier.size(56.dp),
+                    strokeWidth = 5.dp,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+                Text(
+                    text = "${goal.chaptersRead}/${goal.target}",
+                    style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Column(
                 modifier = Modifier.weight(1f),
-            )
-            KuroStatCard(
-                value = totalUnread.toString(),
-                label = stringResource(MR.strings.kuro_home_stat_unread),
-                modifier = Modifier.weight(1f),
-            )
-            KuroStatCard(
-                value = totalCompleted.toString(),
-                label = stringResource(MR.strings.kuro_home_stat_completed),
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "quick_history") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.history),
-                    icon = MaterialSymbols.Rounded.Schedule,
-                    onClick = onClickHistory,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(MR.strings.kuro_home_section_goal),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = if (remaining == 0) {
+                        stringResource(MR.strings.kuro_home_goal_done)
+                    } else {
+                        pluralStringResource(MR.plurals.kuro_home_goal_remaining, count = remaining, remaining)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            item(key = "quick_updates") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.label_recent_updates),
-                    icon = MaterialSymbols.Rounded.CollectionsBookmark,
-                    onClick = onClickUpdates,
-                )
-            }
-            item(key = "quick_downloads") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.label_download_queue),
-                    icon = MaterialSymbols.Rounded.Download,
-                    onClick = onClickDownloads,
-                )
-            }
-            item(key = "quick_categories") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.categories),
-                    icon = MaterialSymbols.AutoMirroredRounded.Label,
-                    onClick = onClickCategories,
-                )
-            }
-            item(key = "quick_stats") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.label_stats),
-                    icon = MaterialSymbols.Rounded.QueryStats,
-                    onClick = onClickStats,
-                )
-            }
-            if (showRecommendationsChip) {
-                item(key = "quick_recommendations") {
-                    KuroQuickJumpPainterChip(
-                        label = stringResource(MR.strings.kuro_rec_title),
-                        iconRes = R.drawable.ic_kuro_sparkles,
-                        onClick = onClickRecommendations,
+            if (goal.streakDays > 0) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(MR.strings.kuro_home_streak),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-            }
-            item(key = "quick_genres") {
-                KuroQuickJumpChip(
-                    label = stringResource(MR.strings.kuro_genre_explorer_short),
-                    icon = MaterialSymbols.Rounded.TravelExplore,
-                    onClick = onClickGenreExplorer,
-                )
-            }
-            if (showReleaseRadarChip) {
-                item(key = "quick_radar") {
-                    KuroQuickJumpChip(
-                        label = stringResource(MR.strings.kuro_radar_title),
-                        icon = MaterialSymbols.Rounded.CalendarMonth,
-                        onClick = onClickReleaseRadar,
-                    )
-                }
-            }
-            if (showMoodShelvesChip) {
-                item(key = "quick_moods") {
-                    KuroQuickJumpChip(
-                        label = stringResource(MR.strings.kuro_mood_title),
-                        icon = MaterialSymbols.Rounded.CollectionsBookmark,
-                        onClick = onClickMoodShelves,
-                    )
-                }
-            }
-            if (showRouletteChip) {
-                item(key = "quick_roulette") {
-                    KuroQuickJumpChip(
-                        label = stringResource(MR.strings.kuro_roulette_title),
-                        icon = MaterialSymbols.Rounded.Autorenew,
-                        onClick = onClickRoulette,
-                    )
-                }
-            }
-            if (showMomentsChip) {
-                item(key = "quick_moments") {
-                    KuroQuickJumpChip(
-                        label = stringResource(MR.strings.kuro_moments_title),
-                        icon = MaterialSymbols.Rounded.Photo,
-                        onClick = onClickMoments,
+                    Text(
+                        text = pluralStringResource(MR.plurals.day, count = goal.streakDays, goal.streakDays),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -959,33 +885,100 @@ private fun KuroStatsAndShortcutsWidget(
 }
 
 @Composable
-private fun KuroQuickJumpPainterChip(
-    label: String,
-    iconRes: Int,
-    onClick: () -> Unit,
+private fun KuroShortcutsRow(
+    showRecommendations: Boolean,
+    showRoulette: Boolean,
+    onClickHistory: () -> Unit,
+    onClickRecommendations: () -> Unit,
+    onClickGenreExplorer: () -> Unit,
+    onClickStats: () -> Unit,
+    onClickRoulette: () -> Unit,
+    onClickDownloads: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = CircleShape,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
+        KuroShortcut(
+            label = stringResource(MR.strings.history),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Schedule),
+            onClick = onClickHistory,
+            modifier = Modifier.weight(1f),
+        )
+        if (showRecommendations) {
+            KuroShortcut(
+                label = stringResource(MR.strings.kuro_home_shortcut_for_you),
+                icon = painterResource(R.drawable.ic_kuro_sparkles),
+                onClick = onClickRecommendations,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+        } else {
+            KuroShortcut(
+                label = stringResource(MR.strings.kuro_genre_explorer_short),
+                icon = rememberVectorPainter(MaterialSymbols.Rounded.TravelExplore),
+                onClick = onClickGenreExplorer,
+                modifier = Modifier.weight(1f),
             )
         }
+        KuroShortcut(
+            label = stringResource(MR.strings.label_stats),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.QueryStats),
+            onClick = onClickStats,
+            modifier = Modifier.weight(1f),
+        )
+        if (showRoulette) {
+            KuroShortcut(
+                label = stringResource(MR.strings.kuro_home_shortcut_roulette),
+                icon = rememberVectorPainter(MaterialSymbols.Rounded.Autorenew),
+                onClick = onClickRoulette,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            KuroShortcut(
+                label = stringResource(MR.strings.label_download_queue),
+                icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
+                onClick = onClickDownloads,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun KuroShortcut(
+    label: String,
+    icon: Painter,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(13.dp)
+                    .size(24.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1092,70 +1085,6 @@ private fun KuroRecommendedEmptyCard(
             ) {
                 Text(stringResource(MR.strings.kuro_rec_discover_more))
             }
-        }
-    }
-}
-
-@Composable
-private fun KuroStatCard(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun KuroQuickJumpChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = CircleShape,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-            )
         }
     }
 }

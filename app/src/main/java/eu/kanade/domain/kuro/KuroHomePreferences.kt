@@ -11,6 +11,7 @@ import tachiyomi.i18n.MR
 
 enum class KuroHomeSection(val titleRes: StringResource) {
     HERO_WIDGET(MR.strings.kuro_home_section_hero),
+    DAILY_GOAL(MR.strings.kuro_home_section_goal),
     STATS_WIDGET(MR.strings.kuro_home_section_stats),
     CONTINUE_READING(MR.strings.kuro_home_section_continue),
     RECOMMENDED(MR.strings.kuro_rec_section_home),

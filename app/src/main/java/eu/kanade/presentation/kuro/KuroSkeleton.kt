@@ -89,7 +89,7 @@ fun KuroHomeSkeleton(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            repeat(3) {
+            repeat(4) {
                 KuroSkeletonBox(
                     modifier = Modifier
                         .weight(1f)

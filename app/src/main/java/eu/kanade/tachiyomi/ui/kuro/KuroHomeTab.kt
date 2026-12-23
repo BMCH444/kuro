@@ -22,17 +22,13 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HistoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
-import mihon.core.navigation.MomentsRoute
-import mihon.core.navigation.MoodShelvesRoute
 import mihon.core.navigation.RecommendationsRoute
-import mihon.core.navigation.ReleaseRadarRoute
 import mihon.core.navigation.RouletteRoute
 import mihon.core.navigation.StatsRoute
 import tachiyomi.core.common.i18n.stringResource
@@ -73,15 +69,10 @@ fun KuroHomeTab() {
         onClickResume = viewModel::openNextChapter,
         onClickViewHistory = { navigator.push(HistoryRoute) },
         onClickViewLibrary = { resultEventBus.sendResult<TabEvent>(TabEvent.Library()) },
-        onClickViewUpdates = { resultEventBus.sendResult<TabEvent>(TabEvent.Updates) },
         onClickViewDownloads = { navigator.push(DownloadQueueRoute) },
-        onClickViewCategories = { navigator.push(CategoryRoute) },
         onClickViewStats = { navigator.push(StatsRoute) },
         onClickViewRecommendations = { navigator.push(RecommendationsRoute) },
         onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
-        onClickReleaseRadar = { navigator.push(ReleaseRadarRoute) },
-        onClickMoments = { navigator.push(MomentsRoute) },
-        onClickMoodShelves = { navigator.push(MoodShelvesRoute) },
         onClickRoulette = { navigator.push(RouletteRoute()) },
         onToggleRecLike = viewModel::toggleRecommendationLike,
         onToggleRecDislike = viewModel::toggleRecommendationDislike,

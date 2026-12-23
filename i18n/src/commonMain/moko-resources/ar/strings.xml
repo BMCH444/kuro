@@ -889,7 +889,7 @@
     <string name="kuro_home_filter_language">اللغة</string>
     <string name="kuro_home_filter_source">المصدر</string>
     <string name="kuro_home_section_hero">بطاقة متابعة آخر قراءة</string>
-    <string name="kuro_home_section_stats">ملخص المكتبة السريع</string>
+    <string name="kuro_home_section_stats">اختصارات</string>
     <string name="kuro_home_section_continue">أكمل القراءة</string>
     <string name="kuro_home_section_recent">أُضيفت مؤخراً</string>
     <string name="kuro_home_section_favorites">المفضلة</string>
@@ -897,9 +897,6 @@
     <string name="kuro_home_view_all">عرض الكل</string>
     <string name="kuro_home_chapter_fmt">الفصل %1$s</string>
     <string name="kuro_home_unread_count">%1$d غير مقروء</string>
-    <string name="kuro_home_stat_library">في المكتبة</string>
-    <string name="kuro_home_stat_unread">فصول غير مقروءة</string>
-    <string name="kuro_home_stat_completed">مكتملة</string>
     <string name="kuro_home_display_mode">طريقة العرض</string>
     <string name="kuro_home_display_grid">شبكة</string>
     <string name="kuro_home_display_list">قائمة</string>
@@ -914,6 +911,11 @@
     <string name="kuro_home_empty_browse">تصفح المصادر</string>
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
     <string name="kuro_home_all_categories">الكل</string>
+    <string name="kuro_home_section_goal">هدف اليوم</string>
+    <string name="kuro_home_goal_done">وصلت لهدفك، أحسنت!</string>
+    <string name="kuro_home_streak">سلسلة</string>
+    <string name="kuro_home_shortcut_for_you">مقترح لك</string>
+    <string name="kuro_home_shortcut_roulette">روليت</string>
     <string name="kuro_home_results_count">%1$d نتيجة</string>
 
     <!-- Kuro Phase 2: Reader -->

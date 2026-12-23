@@ -13,6 +13,7 @@ import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroHomeSection
+import eu.kanade.domain.kuro.KuroReadingGoals
 import eu.kanade.domain.kuro.KuroReadingSession
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroRecommendationEngine
@@ -20,6 +21,8 @@ import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroRecommendationUserData
 import eu.kanade.domain.kuro.KuroRecommendedManga
+import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -64,6 +67,7 @@ class KuroHomeViewModel(
     private val kuroRecommendationPreferences: KuroRecommendationPreferences,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     kuroFeaturePreferences: KuroFeaturePreferences,
+    kuroStatsPreferences: KuroStatsPreferences,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Channel.UNLIMITED)
@@ -177,28 +181,20 @@ class KuroHomeViewModel(
         )
     }
 
-    private val featureFlagsFlow = combine(
-        kuroFeaturePreferences.releaseRadarEnabled.changes(),
-        kuroFeaturePreferences.momentsEnabled.changes(),
-        kuroFeaturePreferences.moodShelvesEnabled.changes(),
+    private val homeOptionsFlow = combine(
         kuroFeaturePreferences.rouletteEnabled.changes(),
-    ) { radar, moments, mood, roulette ->
-        FeatureFlags(
-            releaseRadarEnabled = radar,
-            momentsEnabled = moments,
-            moodShelvesEnabled = mood,
-            rouletteEnabled = roulette,
-        )
-    }
+        kuroStatsPreferences.dailyChapterGoal.changes(),
+        ::HomeOptions,
+    )
 
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
         _layoutState,
         queryFlow,
         recSignalsFlow,
-        featureFlagsFlow,
-    ) { snapshot, layout, queryCfg, rec, features ->
-        buildState(snapshot, layout, queryCfg, rec, features)
+        homeOptionsFlow,
+    ) { snapshot, layout, queryCfg, rec, options ->
+        buildState(snapshot, layout, queryCfg, rec, options)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
@@ -217,7 +213,7 @@ class KuroHomeViewModel(
         layout: KuroHomeLayoutState,
         queryCfg: QueryConfig,
         rec: RecSnapshot,
-        features: FeatureFlags,
+        options: HomeOptions,
     ): KuroHomeState {
         val library = snapshot.library
         val libraryById = library.associateBy { it.id }
@@ -234,6 +230,9 @@ class KuroHomeViewModel(
                     sourceName = srcName,
                 )
             }
+
+        val heroItem = continueItems.firstOrNull()
+            .takeIf { KuroHomeSection.HERO_WIDGET !in layout.hiddenSections }
 
         val recentlyAdded = library
             .sortedByDescending { it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
@@ -315,8 +314,29 @@ class KuroHomeViewModel(
             emptyList()
         }
 
-        val totalUnread = library.sumOf { it.unreadCount.coerceAtLeast(0L) }
-        val totalCompleted = library.count { it.manga.status == MangaStatus.Completed }
+        val visibleSessions = if (snapshot.hiddenMangaIds.isEmpty()) {
+            rec.sessions
+        } else {
+            rec.sessions.filterNot { it.mangaId in snapshot.hiddenMangaIds }
+        }
+        val showsDailyGoal = !isSearchActive && KuroHomeSection.DAILY_GOAL !in layout.hiddenSections
+        val dailyGoal = if (showsDailyGoal) {
+            val stats = KuroStatsCalculator.calculate(
+                libraryManga = library,
+                history = snapshot.history,
+                sessions = visibleSessions,
+                totalReadDurationFromDb = 0L,
+                sourceNames = emptyMap(),
+                goals = KuroReadingGoals(dailyChapters = options.dailyChapterGoal),
+            )
+            KuroDailyGoal(
+                chaptersRead = stats.todayChapters,
+                target = options.dailyChapterGoal.coerceAtLeast(1),
+                streakDays = stats.currentStreakDays,
+            )
+        } else {
+            null
+        }
 
         val recommended = if (rec.enabled) {
             val visiblePool = if (snapshot.hiddenMangaIds.isEmpty()) {
@@ -328,11 +348,7 @@ class KuroHomeViewModel(
             val profile = KuroRecommendationEngine.buildTasteProfile(
                 library = library,
                 history = snapshot.history,
-                sessions = if (snapshot.hiddenMangaIds.isEmpty()) {
-                    rec.sessions
-                } else {
-                    rec.sessions.filterNot { it.mangaId in snapshot.hiddenMangaIds }
-                },
+                sessions = visibleSessions,
                 feedback = rec.feedback,
             )
             KuroRecommendationEngine.recommendForUser(
@@ -365,20 +381,16 @@ class KuroHomeViewModel(
             availableLanguages = languages,
             availableSources = sourceOptions,
             categories = snapshot.categories,
-            heroItem = continueItems.firstOrNull(),
-            continueReading = continueItems,
+            heroItem = heroItem,
+            dailyGoal = dailyGoal,
+            continueReading = continueItems.filterNot { it == heroItem },
             recentlyAdded = recentlyAdded,
             favorites = favorites,
             recommendationsEnabled = rec.enabled,
-            releaseRadarEnabled = features.releaseRadarEnabled,
-            momentsEnabled = features.momentsEnabled,
-            moodShelvesEnabled = features.moodShelvesEnabled,
-            rouletteEnabled = features.rouletteEnabled,
+            rouletteEnabled = options.rouletteEnabled,
             recommended = recommended,
             searchResults = searchResults,
             totalInLibrary = library.size,
-            totalUnreadChapters = totalUnread,
-            totalCompleted = totalCompleted,
             sourceNames = snapshot.sourceNames,
         )
     }
@@ -488,11 +500,9 @@ class KuroHomeViewModel(
         val hiddenMangaIds: Set<Long> = emptySet(),
     )
 
-    private data class FeatureFlags(
-        val releaseRadarEnabled: Boolean = true,
-        val momentsEnabled: Boolean = true,
-        val moodShelvesEnabled: Boolean = true,
-        val rouletteEnabled: Boolean = true,
+    private data class HomeOptions(
+        val rouletteEnabled: Boolean,
+        val dailyChapterGoal: Int,
     )
 
     private data class FilterCriteria(
@@ -540,6 +550,13 @@ data class KuroContinueItem(
 )
 
 @Immutable
+data class KuroDailyGoal(
+    val chaptersRead: Int,
+    val target: Int,
+    val streakDays: Int,
+)
+
+@Immutable
 data class KuroSourceOption(
     val id: Long,
     val name: String,
@@ -564,19 +581,15 @@ data class KuroHomeState(
     val availableSources: List<KuroSourceOption> = emptyList(),
     val categories: List<Category> = emptyList(),
     val heroItem: KuroContinueItem? = null,
+    val dailyGoal: KuroDailyGoal? = null,
     val continueReading: List<KuroContinueItem> = emptyList(),
     val recentlyAdded: List<LibraryManga> = emptyList(),
     val favorites: List<LibraryManga> = emptyList(),
     val recommendationsEnabled: Boolean = false,
-    val releaseRadarEnabled: Boolean = true,
-    val momentsEnabled: Boolean = true,
-    val moodShelvesEnabled: Boolean = true,
     val rouletteEnabled: Boolean = true,
     val recommended: List<KuroRecommendedManga> = emptyList(),
     val searchResults: List<LibraryManga> = emptyList(),
     val totalInLibrary: Int = 0,
-    val totalUnreadChapters: Long = 0L,
-    val totalCompleted: Int = 0,
     val sourceNames: Map<Long, String> = emptyMap(),
 ) {
     val activeFilterCount: Int
