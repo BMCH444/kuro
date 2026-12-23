@@ -1112,6 +1112,9 @@
 
     <!-- Kuro Phase 1 -->
     <string name="theme_kuro">Kuro Purple</string>
+    <string name="theme_sakura">Kuro Sakura</string>
+    <string name="theme_crimson">Kuro Crimson</string>
+    <string name="theme_sumi">Kuro Sumi</string>
     <string name="theme_custom">Custom</string>
     <string name="kuro_custom_accent_color">Custom accent color</string>
     <string name="kuro_custom_accent_color_summary">Choose a preset or enter a HEX color</string>

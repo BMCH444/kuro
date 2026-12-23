@@ -866,6 +866,9 @@
 
     <!-- Kuro Phase 1 -->
     <string name="theme_kuro">كورو البنفسجي</string>
+    <string name="theme_sakura">كورو ساكورا</string>
+    <string name="theme_crimson">كورو القرمزي</string>
+    <string name="theme_sumi">كورو سومي</string>
     <string name="theme_custom">لون مخصص</string>
     <string name="kuro_custom_accent_color">لون التمييز المخصص</string>
     <string name="kuro_custom_accent_color_summary">اختر لوناً جاهزاً أو أدخل رمز HEX</string>
