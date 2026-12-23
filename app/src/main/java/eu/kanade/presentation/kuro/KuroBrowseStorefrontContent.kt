@@ -1051,7 +1051,10 @@ private fun KuroStorefrontFeedView(
                     KuroStorefrontFeedMode.LATEST -> MR.strings.kuro_browse_latest_on
                     KuroStorefrontFeedMode.FILTERED -> MR.strings.kuro_browse_filtered_on
                 }
-                KuroSectionDividerHeader(text = stringResource(headerRes, primary.name))
+                KuroSectionDividerHeader(
+                    text = stringResource(headerRes, primary.name),
+                    horizontalPadding = 0.dp,
+                )
             }
         }
 
