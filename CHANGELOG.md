@@ -52,6 +52,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Show the finished and next chapters as cards at the end of a chapter, with a button to go on
 - Show the next chapter on a wide resume button that stays at the bottom of the manga page
 - Fit more on the More page, with switches and shortcuts that take less room
 - Use a simpler logo and a clearer customize icon at the top of Home

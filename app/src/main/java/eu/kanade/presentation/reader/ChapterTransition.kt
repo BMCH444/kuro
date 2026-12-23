@@ -1,5 +1,6 @@
 package eu.kanade.presentation.reader
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -41,7 +43,6 @@ import tachiyomi.domain.chapter.service.calculateChapterGap
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 @Composable
 fun ChapterTransition(
@@ -204,7 +205,8 @@ private fun ChapterHeaderText(
     Text(
         text = text,
         modifier = modifier,
-        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 
@@ -215,7 +217,13 @@ private fun ChapterText(
     scanlator: String?,
     downloaded: Boolean,
 ) {
-    Column {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp),
+    ) {
         ChapterHeaderText(
             text = header,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -229,6 +237,7 @@ private fun ChapterText(
                 }
                 append(name)
             },
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 20.sp,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
@@ -244,6 +253,7 @@ private fun ChapterText(
                     Icon(
                         imageVector = MaterialSymbols.RoundedFilled.CheckCircle,
                         contentDescription = stringResource(MR.strings.label_downloaded),
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 },
             ),
@@ -252,9 +262,8 @@ private fun ChapterText(
         scanlator?.takeIf { it.isNotEmpty() }?.let {
             Text(
                 text = it,
-                modifier = Modifier
-                    .secondaryItemAlpha()
-                    .padding(top = 2.dp),
+                modifier = Modifier.padding(top = 2.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
@@ -270,7 +279,7 @@ private val CardColor: CardColors
         contentColor = MaterialTheme.colorScheme.onSurface,
     )
 
-private val VerticalSpacerSize = 24.dp
+private val VerticalSpacerSize = 6.dp
 private const val DOWNLOADED_ICON_ID = "downloaded"
 
 private fun previewChapter(name: String, scanlator: String, number: String) = Chapter.create().copy(

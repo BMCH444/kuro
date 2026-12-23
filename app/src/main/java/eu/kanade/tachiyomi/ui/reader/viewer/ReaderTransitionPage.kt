@@ -3,7 +3,10 @@ package eu.kanade.tachiyomi.ui.reader.viewer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -16,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.ChapterTransition
 import eu.kanade.presentation.reader.reportPress
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
@@ -30,6 +34,7 @@ fun ReaderTransitionPage(
     onRetry: (ReaderChapter) -> Unit,
     onButtonPressChange: (pressed: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onContinue: ((ReaderChapter) -> Unit)? = null,
     statusPadding: PaddingValues = PaddingValues(),
 ) {
     Column(
@@ -80,7 +85,20 @@ fun ReaderTransitionPage(
                     Text(stringResource(MR.strings.action_retry))
                 }
             }
-            is ReaderChapter.State.Wait, is ReaderChapter.State.Loaded -> {}
+            is ReaderChapter.State.Loaded -> if (onContinue != null && transition is ChapterTransition.Next) {
+                Button(
+                    onClick = { onContinue(toChapter) },
+                    modifier = Modifier
+                        .padding(top = 16.dp)
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .reportPress(onButtonPressChange),
+                ) {
+                    Text(stringResource(MR.strings.action_next_chapter))
+                }
+            }
+            is ReaderChapter.State.Wait -> {}
         }
     }
 }
