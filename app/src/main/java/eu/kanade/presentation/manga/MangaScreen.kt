@@ -3,9 +3,7 @@ package eu.kanade.presentation.manga
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -29,10 +28,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
@@ -61,7 +63,6 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.kuro.KuroMangaRecommendationSection
 import eu.kanade.presentation.kuro.KuroMangaStatsCard
-import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
@@ -75,7 +76,6 @@ import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
 import eu.kanade.tachiyomi.data.download.model.Download
-import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -92,7 +92,6 @@ import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.isLocal
 import kotlin.time.Instant
 
@@ -387,13 +386,17 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            MangaReadFab(
+            MangaReadButton(
                 visible = state.hasUnreadChapters && !isAnySelected,
                 hasReadChapters = state.hasReadChapters,
-                expanded = chapterListState.shouldExpandFAB(),
+                nextChapterNumber = state.nextUnreadChapter?.chapterNumber,
                 onClick = onContinueReading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             )
         },
+        floatingActionButtonPosition = FabPosition.Center,
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
 
@@ -675,10 +678,10 @@ fun MangaScreenLargeImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            MangaReadFab(
+            MangaReadButton(
                 visible = state.hasUnreadChapters && !isAnySelected,
                 hasReadChapters = state.hasReadChapters,
-                expanded = chapterListState.shouldExpandFAB(),
+                nextChapterNumber = state.nextUnreadChapter?.chapterNumber,
                 onClick = onContinueReading,
             )
         },
@@ -842,41 +845,36 @@ private fun SharedMangaBottomActionMenu(
 }
 
 @Composable
-private fun MangaReadFab(
+private fun MangaReadButton(
     visible: Boolean,
     hasReadChapters: Boolean,
-    expanded: Boolean,
+    nextChapterNumber: Double?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
-    val interactionSource = remember { MutableInteractionSource() }
-    SmallExtendedFloatingActionButton(
-        text = {
-            Text(
-                text = stringResource(
-                    if (hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                ),
-            )
-        },
-        icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+    val action = stringResource(if (hasReadChapters) MR.strings.action_resume else MR.strings.action_start)
+    val chapter = nextChapterNumber
+        ?.takeIf { it >= 0 }
+        ?.let { stringResource(MR.strings.kuro_home_chapter_fmt, formatChapterNumber(it)) }
+    Button(
         onClick = onClick,
-        interactionSource = interactionSource,
-        expanded = expanded,
-        modifier = Modifier
+        elevation = ButtonDefaults.elevatedButtonElevation(),
+        modifier = modifier
             .animateFloatingActionButton(
                 visible = visible,
-                alignment = Alignment.BottomEnd,
+                alignment = Alignment.BottomCenter,
             )
-            .then(
-                if (cinematic) {
-                    Modifier
-                        .kuroSpringPress(interactionSource, pressedScale = 0.94f)
-                        .clip(RoundedCornerShape(16.dp))
-                } else {
-                    Modifier
-                },
-            ),
-    )
+            .heightIn(min = 52.dp),
+    ) {
+        Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null)
+        Text(
+            text = listOfNotNull(action, chapter).joinToString(" • "),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
 }
 
 @Composable
