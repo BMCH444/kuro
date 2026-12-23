@@ -166,9 +166,7 @@ fun KuroMoreHubScreen(
                                         1.dp,
                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                                     ),
-                                    modifier = Modifier
-                                        .size(58.dp)
-                                        .kuroGlowShimmer(),
+                                    modifier = Modifier.size(58.dp),
                                 ) {
                                     Image(
                                         painter = painterResource(R.drawable.kuro_logo),

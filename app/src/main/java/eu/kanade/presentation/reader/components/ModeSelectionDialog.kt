@@ -76,7 +76,6 @@ fun ModeSelectionDialog(
                         text = stringResource(MR.strings.action_apply),
                         onClick = onApply,
                         icon = MaterialSymbols.Rounded.Check,
-                        shimmer = false,
                     )
                 } else {
                     FilledTonalButton(

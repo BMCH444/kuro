@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.kuro.KuroGlassCard
-import eu.kanade.presentation.kuro.kuroGlowShimmer
 import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.theme.LocalKuroCinematicUi
@@ -366,9 +365,7 @@ private fun KuroAboutHeroCard() {
                         1.dp,
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
                     ),
-                    modifier = Modifier
-                        .size(68.dp)
-                        .kuroGlowShimmer(),
+                    modifier = Modifier.size(68.dp),
                 ) {
                     Image(
                         painter = painterResource(R.drawable.kuro_logo),

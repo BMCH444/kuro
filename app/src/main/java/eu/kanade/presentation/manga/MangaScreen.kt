@@ -61,7 +61,6 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.kuro.KuroMangaRecommendationSection
 import eu.kanade.presentation.kuro.KuroMangaStatsCard
-import eu.kanade.presentation.kuro.kuroGlowShimmer
 import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
@@ -873,7 +872,6 @@ private fun MangaReadFab(
                     Modifier
                         .kuroSpringPress(interactionSource, pressedScale = 0.94f)
                         .clip(RoundedCornerShape(16.dp))
-                        .kuroGlowShimmer(enabled = visible)
                 } else {
                     Modifier
                 },

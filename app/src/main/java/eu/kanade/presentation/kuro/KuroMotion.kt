@@ -1,15 +1,9 @@
 package eu.kanade.presentation.kuro
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -45,8 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -107,40 +99,6 @@ fun Modifier.kuroBounceOnTrigger(
     graphicsLayer {
         scaleX = scale.value
         scaleY = scale.value
-    }
-}
-
-fun Modifier.kuroGlowShimmer(
-    enabled: Boolean = true,
-    shimmerColor: Color = Color.White.copy(alpha = 0.18f),
-): Modifier = composed {
-    val motion = LocalKuroMotionEnabled.current
-    if (!motion || !enabled) return@composed this
-
-    val transition = rememberInfiniteTransition(label = "kuro_glow_shimmer")
-    val progress by transition.animateFloat(
-        initialValue = -0.4f,
-        targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "kuro_shimmer_progress",
-    )
-
-    drawWithContent {
-        drawContent()
-        if (size.width > 0f && size.height > 0f) {
-            val centerX = size.width * progress
-            val bandHalf = size.width * 0.28f
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, shimmerColor, Color.Transparent),
-                    start = Offset(centerX - bandHalf, 0f),
-                    end = Offset(centerX + bandHalf, size.height),
-                ),
-            )
-        }
     }
 }
 
@@ -210,7 +168,6 @@ fun KuroGradientPillButton(
     icon: ImageVector? = null,
     iconRes: Int? = null,
     enabled: Boolean = true,
-    shimmer: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -226,7 +183,6 @@ fun KuroGradientPillButton(
             .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.95f, enabled = enabled)
             .clip(CircleShape)
             .background(brush = gradient)
-            .kuroGlowShimmer(enabled = enabled && shimmer)
             .alpha(if (enabled) 1f else 0.5f)
             .combinedClickable(
                 interactionSource = interactionSource,

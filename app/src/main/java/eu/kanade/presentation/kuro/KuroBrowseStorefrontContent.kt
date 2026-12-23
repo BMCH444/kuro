@@ -1201,7 +1201,6 @@ private fun KuroStorefrontHeroCard(
                             text = stringResource(MR.strings.kuro_browse_open_btn),
                             onClick = onClick,
                             modifier = Modifier.height(38.dp),
-                            shimmer = false,
                         )
                         if (manga.favorite) {
                             InLibraryBadge(enabled = true)

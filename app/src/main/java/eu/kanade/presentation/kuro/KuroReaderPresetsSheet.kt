@@ -250,7 +250,6 @@ fun KuroReaderPresetsSheet(
                 KuroGradientPillButton(
                     text = stringResource(MR.strings.kuro_reader_preset_save_action),
                     enabled = presetNameInput.isNotBlank(),
-                    shimmer = false,
                     onClick = {
                         val trimmed = presetNameInput.trim()
                         if (trimmed.isNotEmpty()) {
