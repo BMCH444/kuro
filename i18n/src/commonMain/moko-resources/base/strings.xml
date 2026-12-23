@@ -1157,6 +1157,7 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_hub_downloads_idle">Nothing downloading</string>
     <string name="kuro_home_section_goal">Today\'s goal</string>
     <string name="kuro_home_goal_done">Goal reached, well done!</string>
     <string name="kuro_home_streak">Streak</string>

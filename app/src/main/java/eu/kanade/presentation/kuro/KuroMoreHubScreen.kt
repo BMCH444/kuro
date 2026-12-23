@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -30,10 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,7 +113,7 @@ fun KuroMoreHubScreen(
     val uriHandler = LocalUriHandler.current
     val downloadQueueState = downloadQueueStateProvider()
     val downloadSubtitle = when (downloadQueueState) {
-        DownloadQueueState.Stopped -> stringResource(MR.strings.label_download_queue)
+        DownloadQueueState.Stopped -> stringResource(MR.strings.kuro_hub_downloads_idle)
         is DownloadQueueState.Paused -> {
             val pending = downloadQueueState.pending
             if (pending == 0) {
@@ -231,23 +235,22 @@ fun KuroMoreHubScreen(
             }
 
             item(key = "kuro_hub_modes") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HubModeToggleCard(
+                KuroGlassCard {
+                    HubSwitchRow(
                         title = stringResource(MR.strings.label_downloaded_only),
                         icon = MaterialSymbols.Rounded.CloudOff,
                         checked = downloadedOnly,
                         onCheckedChange = onDownloadedOnlyChange,
-                        modifier = Modifier.weight(1f),
                     )
-                    HubModeToggleCard(
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    HubSwitchRow(
                         title = stringResource(MR.strings.pref_incognito_mode),
                         icon = MaterialSymbols.Rounded.Eyeglasses2,
                         checked = incognitoMode,
                         onCheckedChange = onIncognitoModeChange,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -258,16 +261,16 @@ fun KuroMoreHubScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     HubFeatureGridTile(
-                        title = stringResource(MR.strings.kuro_rec_title),
+                        title = stringResource(MR.strings.kuro_home_shortcut_for_you),
                         subtitle = stringResource(MR.strings.kuro_hub_rec_desc),
-                        iconRes = R.drawable.ic_kuro_sparkles,
+                        icon = painterResource(R.drawable.ic_kuro_sparkles),
                         onClick = onClickRecommendations,
                         modifier = Modifier.weight(1f),
                     )
                     HubFeatureGridTile(
                         title = stringResource(MR.strings.kuro_genre_explorer_short),
                         subtitle = stringResource(MR.strings.kuro_hub_explore_genres_desc),
-                        icon = MaterialSymbols.Rounded.TravelExplore,
+                        icon = rememberVectorPainter(MaterialSymbols.Rounded.TravelExplore),
                         onClick = onClickGenreExplorer,
                         modifier = Modifier.weight(1f),
                     )
@@ -282,14 +285,14 @@ fun KuroMoreHubScreen(
                     HubFeatureGridTile(
                         title = stringResource(MR.strings.label_stats),
                         subtitle = stringResource(MR.strings.kuro_hub_stats_desc),
-                        icon = MaterialSymbols.Rounded.QueryStats,
+                        icon = rememberVectorPainter(MaterialSymbols.Rounded.QueryStats),
                         onClick = onClickStats,
                         modifier = Modifier.weight(1f),
                     )
                     HubFeatureGridTile(
                         title = stringResource(MR.strings.label_download_queue),
                         subtitle = downloadSubtitle,
-                        icon = MaterialSymbols.Rounded.Download,
+                        icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
                         onClick = onClickDownloadQueue,
                         modifier = Modifier.weight(1f),
                     )
@@ -483,64 +486,36 @@ private fun HubMiniStatPill(
 }
 
 @Composable
-private fun HubModeToggleCard(
+private fun HubSwitchRow(
     title: String,
     icon: ImageVector,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    KuroGlassCard(
-        modifier = modifier,
-        highlightBorder = checked,
-        onClick = { onCheckedChange(!checked) },
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (checked) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (checked) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(18.dp)
-                            .kuroBounceOnTrigger(checked),
-                    )
-                }
-                Switch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+        )
     }
 }
 
@@ -548,58 +523,43 @@ private fun HubModeToggleCard(
 private fun HubFeatureGridTile(
     title: String,
     subtitle: String,
+    icon: Painter,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    iconRes: Int? = null,
 ) {
     KuroGlassCard(
         modifier = modifier,
         onClick = onClick,
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-            ) {
-                Box(modifier = Modifier.padding(8.dp)) {
-                    if (icon != null) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    } else if (iconRes != null) {
-                        Icon(
-                            painter = painterResource(iconRes),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+            Icon(
+                painter = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

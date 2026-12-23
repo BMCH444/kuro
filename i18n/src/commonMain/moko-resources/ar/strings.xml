@@ -911,6 +911,7 @@
     <string name="kuro_home_empty_browse">تصفح المصادر</string>
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
     <string name="kuro_home_all_categories">الكل</string>
+    <string name="kuro_hub_downloads_idle">لا يوجد تحميل</string>
     <string name="kuro_home_section_goal">هدف اليوم</string>
     <string name="kuro_home_goal_done">وصلت لهدفك، أحسنت!</string>
     <string name="kuro_home_streak">سلسلة</string>
