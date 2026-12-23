@@ -85,7 +85,7 @@ import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.TravelExplore
-import mihon.icons.materialsymbols.roundedfilled.Brush
+import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.MangaStatus
@@ -149,11 +149,9 @@ fun KuroHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.kuro_logo),
+                            painter = painterResource(R.drawable.ic_kuro_mark),
                             contentDescription = null,
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(8.dp)),
+                            modifier = Modifier.size(28.dp),
                         )
                         AppBarTitle(stringResource(MR.strings.app_name))
                     }
@@ -184,7 +182,7 @@ fun KuroHomeScreen(
                     }
                     IconButton(onClick = onClickCustomize) {
                         Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.Brush,
+                            imageVector = MaterialSymbols.Rounded.Tune,
                             contentDescription = stringResource(MR.strings.kuro_home_customize),
                         )
                     }
@@ -292,7 +290,7 @@ fun KuroHomeScreen(
                                 actions = listOf(
                                     EmptyScreenAction(
                                         stringRes = MR.strings.kuro_home_customize,
-                                        icon = MaterialSymbols.RoundedFilled.Brush,
+                                        icon = MaterialSymbols.Rounded.Tune,
                                         onClick = onClickCustomize,
                                     ),
                                 ),
