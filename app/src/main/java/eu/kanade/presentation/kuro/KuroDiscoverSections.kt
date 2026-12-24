@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,10 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.tachiyomi.ui.kuro.KuroStorefrontFeedMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
 import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
@@ -109,6 +112,42 @@ fun KuroDiscoverSources(
         }
     }
 }
+
+@Composable
+fun KuroDiscoverGenres(
+    genres: List<KuroShelfGenre>,
+    onOpenGenre: (String) -> Unit,
+    onOpenAll: () -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(MR.strings.kuro_genre_everywhere),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onOpenAll) {
+                Text(text = stringResource(MR.strings.all))
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(genres.take(DISCOVER_GENRES), key = { it.genre.id }) { item ->
+                KuroGenreTile(
+                    item = item,
+                    onClick = { onOpenGenre(item.genre.id) },
+                    coverWidth = 40.dp,
+                    modifier = Modifier.size(width = 136.dp, height = 64.dp),
+                )
+            }
+        }
+    }
+}
+
+private const val DISCOVER_GENRES = 8
 
 @Composable
 fun KuroSourceUpdatesCard(
@@ -188,7 +227,6 @@ fun KuroDiscoverFeedChips(
     hasFilters: Boolean,
     isListMode: Boolean,
     onSelectFeedMode: (KuroStorefrontFeedMode) -> Unit,
-    onOpenGenreExplorer: () -> Unit,
     onOpenFilterSheet: () -> Unit,
     onToggleDisplayMode: () -> Unit,
 ) {
@@ -211,16 +249,14 @@ fun KuroDiscoverFeedChips(
                     onClick = { onSelectFeedMode(KuroStorefrontFeedMode.LATEST) },
                 )
             }
-            FeedChip(
-                label = stringResource(MR.strings.kuro_genre_explorer_short),
-                selected = false,
-                onClick = onOpenGenreExplorer,
-            )
-            if (hasFilters) {
-                FeedChip(
-                    label = stringResource(MR.strings.action_filter),
-                    selected = feedMode == KuroStorefrontFeedMode.FILTERED,
-                    onClick = onOpenFilterSheet,
+        }
+        if (hasFilters) {
+            val isFiltered = feedMode == KuroStorefrontFeedMode.FILTERED
+            IconButton(onClick = onOpenFilterSheet) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Tune,
+                    contentDescription = stringResource(MR.strings.action_filter),
+                    tint = if (isFiltered) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }
         }

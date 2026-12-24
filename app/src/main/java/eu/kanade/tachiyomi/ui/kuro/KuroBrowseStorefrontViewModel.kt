@@ -13,6 +13,8 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.kuro.KuroGenreShelf
+import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.kuro.hiddenMangaIdsFlow
@@ -44,7 +46,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -180,6 +184,7 @@ data class KuroBrowseStorefrontState(
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.CompactGrid,
     val extensionUpdatesCount: Int = 0,
     val isUpdatingExtensions: Boolean = false,
+    val genres: List<KuroShelfGenre> = emptyList(),
     val customPriorityOrder: List<Long> = emptyList(),
     val switcherOpen: Boolean = false,
     val switcherTab: KuroSwitcherTab = KuroSwitcherTab.CHOOSE_SITE,
@@ -262,6 +267,7 @@ class KuroBrowseStorefrontViewModel(
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val extensionManager: ExtensionManager,
+    genreShelf: KuroGenreShelf,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -284,6 +290,9 @@ class KuroBrowseStorefrontViewModel(
 
     init {
         observeSourcesAndPrefs()
+        genreShelf.subscribe()
+            .onEach { genres -> _state.update { it.copy(genres = genres) } }
+            .launchIn(viewModelScope)
     }
 
     private fun observeSourcesAndPrefs() {

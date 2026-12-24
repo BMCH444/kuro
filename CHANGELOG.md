@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Browse by genre straight from Discover, starting with the genres you read most
 - Move extensions installed as phone apps into Kuro, so they no longer show in your app list
 - Add every extension of a language at once with "Add all"
 - Add three themes: Kuro Sakura (pink), Kuro Crimson (red) and Kuro Sumi (black and white)
@@ -45,6 +46,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
 - Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
 - Pick a source from a row of icons in Discover, and manage your sources and extensions on one page

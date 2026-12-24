@@ -45,7 +45,17 @@ object KuroCrossSourceGenreMatcher {
         genre("action", MR.strings.kuro_genre_tag_action, "action", "اكشن", "قوة", "قتال", "baston"),
         genre("fantasy", MR.strings.kuro_genre_tag_fantasy, "fantasy", "فانتازيا", "فنتازيا", "خيال", "fantaisie"),
         genre("adventure", MR.strings.kuro_genre_tag_adventure, "adventure", "مغامرة", "مغامرات", "aventure"),
-        genre("romance", MR.strings.kuro_genre_tag_romance, "romance", "رومانسي", "رومانسية", "حب", "romantic"),
+        genre(
+            "romance",
+            MR.strings.kuro_genre_tag_romance,
+            "romance",
+            "رومانسي",
+            "رومانسية",
+            "رومنسي",
+            "رومانس",
+            "حب",
+            "romantic",
+        ),
         genre("comedy", MR.strings.kuro_genre_tag_comedy, "comedy", "كوميديا", "كوميدي", "comedie", "humour"),
         genre("drama", MR.strings.kuro_genre_tag_drama, "drama", "دراما", "درامي", "drame"),
         genre(
@@ -158,7 +168,7 @@ object KuroCrossSourceGenreMatcher {
     fun resolveCanonicalId(rawTag: String): String? {
         val norm = normalizeToken(rawTag)
         if (norm.isEmpty()) return null
-        return CANONICAL_GENRES.firstOrNull { norm in it.normalizedAliases }?.id
+        return CANONICAL_GENRES.firstOrNull { matchesAlias(norm, it.normalizedAliases) }?.id
     }
 
     fun resolveAliasSet(genreKeyOrLabel: String): Set<String> {
@@ -291,7 +301,7 @@ object KuroCrossSourceGenreMatcher {
                         } else {
                             values.indexOfFirst { v ->
                                 val norm = normalizeToken(v?.toString().orEmpty())
-                                norm.isNotEmpty() && norm in aliases
+                                norm.isNotEmpty() && matchesAlias(norm, aliases)
                             }
                         }
                         if (idx >= 0) {
@@ -338,9 +348,22 @@ object KuroCrossSourceGenreMatcher {
         candidates: Map<String, Set<String>>,
     ): String? {
         for ((key, aliases) in candidates) {
-            if (normalizedLabel in aliases) return key
+            if (matchesAlias(normalizedLabel, aliases)) return key
         }
         return null
+    }
+
+    private fun matchesAlias(normalizedLabel: String, aliases: Set<String>): Boolean {
+        return normalizedLabel in aliases || normalizedLabel.removePrefix(ARABIC_ARTICLE) in aliases
+    }
+
+    /** Whether any of [labels], as a source names them, is one of [genres]. */
+    fun containsAny(labels: List<String>, genres: Set<String>): Boolean {
+        val aliasSets = genres.map(::resolveAliasSet)
+        return labels.any { label ->
+            val normalizedLabel = normalizeToken(label)
+            aliasSets.any { matchesAlias(normalizedLabel, it) }
+        }
     }
 
     private fun isStatusLabel(name: String): Boolean {
@@ -372,3 +395,5 @@ object KuroCrossSourceGenreMatcher {
         aliases = aliases.toSet(),
     )
 }
+
+private const val ARABIC_ARTICLE = "ال"

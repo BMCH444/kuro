@@ -154,7 +154,7 @@ fun KuroBrowseStorefrontContent(
     onExitSearch: () -> Unit,
     onSelectSearchScope: (KuroBrowseSearchScope) -> Unit,
     onToggleOnlyWithResults: () -> Unit,
-    onOpenGenreExplorer: () -> Unit,
+    onOpenGenres: (String?) -> Unit,
     onOpenExtensions: () -> Unit,
     onUpdateExtensions: () -> Unit,
     onOpenMigrate: () -> Unit,
@@ -222,7 +222,7 @@ fun KuroBrowseStorefrontContent(
                 onUpdateExtensions = onUpdateExtensions,
                 onManageSources = onOpenAllSources,
                 onSelectSource = onSelectPrimarySource,
-                onOpenGenreExplorer = onOpenGenreExplorer,
+                onOpenGenres = onOpenGenres,
                 onOpenWebView = onOpenWebView,
                 onSelectFeedMode = onSelectFeedMode,
                 onRetryFeed = onRetryFeed,
@@ -753,7 +753,7 @@ private fun KuroStorefrontFeedView(
     onUpdateExtensions: () -> Unit,
     onManageSources: () -> Unit,
     onSelectSource: (Long) -> Unit,
-    onOpenGenreExplorer: () -> Unit,
+    onOpenGenres: (String?) -> Unit,
     onOpenWebView: () -> Unit,
     onSelectFeedMode: (KuroStorefrontFeedMode) -> Unit,
     onRetryFeed: () -> Unit,
@@ -846,6 +846,16 @@ private fun KuroStorefrontFeedView(
             }
         }
 
+        if (state.genres.isNotEmpty()) {
+            item(key = "discover_genres", span = { GridItemSpan(maxLineSpan) }) {
+                KuroDiscoverGenres(
+                    genres = state.genres,
+                    onOpenGenre = onOpenGenres,
+                    onOpenAll = { onOpenGenres(null) },
+                )
+            }
+        }
+
         item(key = "discover_feeds", span = { GridItemSpan(maxLineSpan) }) {
             KuroDiscoverFeedChips(
                 feedMode = state.feedMode,
@@ -853,7 +863,6 @@ private fun KuroStorefrontFeedView(
                 hasFilters = state.filters.isNotEmpty(),
                 isListMode = isListMode,
                 onSelectFeedMode = onSelectFeedMode,
-                onOpenGenreExplorer = onOpenGenreExplorer,
                 onOpenFilterSheet = onOpenFilterSheet,
                 onToggleDisplayMode = onToggleDisplayMode,
             )

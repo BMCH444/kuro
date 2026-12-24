@@ -11,10 +11,12 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
-import eu.kanade.domain.kuro.KuroGenreChipState
+import eu.kanade.domain.kuro.KuroGenreResults
+import eu.kanade.domain.kuro.KuroGenreShelf
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
+import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.source.service.SourcePreferences
@@ -23,17 +25,17 @@ import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
+import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -41,6 +43,7 @@ import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
+import kotlin.time.Duration.Companion.seconds
 
 @AssistedInject
 class KuroGenreExploreViewModel(
@@ -51,6 +54,7 @@ class KuroGenreExploreViewModel(
     private val savedGenreSearchStore: KuroSavedGenreSearchStore,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val getLibraryManga: GetLibraryManga,
+    genreShelf: KuroGenreShelf,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -60,385 +64,269 @@ class KuroGenreExploreViewModel(
         fun create(initialGenre: String?): KuroGenreExploreViewModel
     }
 
-    private val searchDispatcher = Dispatchers.IO.limitedParallelism(5)
-    private var activeSearchJob: Job? = null
+    private val searchDispatcher = Dispatchers.IO.limitedParallelism(PARALLEL_SOURCES)
+    private var searchJob: Job? = null
+    private var session: Session? = null
 
-    private val _state = MutableStateFlow(createInitialState(initialGenre))
+    private val _state = MutableStateFlow(KuroGenreExploreState())
     val state: StateFlow<KuroGenreExploreState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            savedGenreSearchStore.savedSearches.collect { list ->
-                _state.update { it.copy(savedSearches = list) }
+            savedGenreSearchStore.savedSearches.collect { saved ->
+                _state.update { it.copy(savedSearches = saved) }
             }
         }
-        if (!initialGenre.isNullOrBlank()) {
-            executeSearch()
-        }
-    }
-
-    private fun createInitialState(initialGenre: String?): KuroGenreExploreState {
-        val raw = initialGenre?.trim().orEmpty()
-        if (raw.isEmpty()) return KuroGenreExploreState()
-        val canonicalId = KuroCrossSourceGenreMatcher.resolveCanonicalId(raw)
-        return if (canonicalId != null) {
-            KuroGenreExploreState(includedGenres = setOf(canonicalId))
-        } else {
-            KuroGenreExploreState(
-                customGenres = listOf(raw),
-                includedGenres = setOf(raw),
-            )
-        }
-    }
-
-    fun updateSearchQuery(query: String) {
-        _state.update { it.copy(searchQuery = query) }
-    }
-
-    fun toggleGenre(genreIdOrTag: String) {
-        _state.update { current ->
-            val currentChip = when (genreIdOrTag) {
-                in current.includedGenres -> KuroGenreChipState.INCLUDE
-                in current.excludedGenres -> KuroGenreChipState.EXCLUDE
-                else -> KuroGenreChipState.OFF
-            }
-            when (currentChip) {
-                KuroGenreChipState.OFF -> current.copy(
-                    includedGenres = current.includedGenres + genreIdOrTag,
-                    excludedGenres = current.excludedGenres - genreIdOrTag,
-                )
-                KuroGenreChipState.INCLUDE -> current.copy(
-                    includedGenres = current.includedGenres - genreIdOrTag,
-                    excludedGenres = current.excludedGenres + genreIdOrTag,
-                )
-                KuroGenreChipState.EXCLUDE -> current.copy(
-                    includedGenres = current.includedGenres - genreIdOrTag,
-                    excludedGenres = current.excludedGenres - genreIdOrTag,
-                )
+        viewModelScope.launch {
+            genreShelf.subscribe().collect { genres ->
+                _state.update { it.copy(genres = genres) }
             }
         }
+        if (!initialGenre.isNullOrBlank()) openGenre(initialGenre)
     }
 
-    fun addCustomGenre(rawTag: String) {
-        val clean = rawTag.trim()
-        if (clean.isEmpty()) return
-        val canonicalId = KuroCrossSourceGenreMatcher.resolveCanonicalId(clean)
-        _state.update { current ->
-            if (canonicalId != null) {
-                current.copy(
-                    includedGenres = current.includedGenres + canonicalId,
-                    excludedGenres = current.excludedGenres - canonicalId,
-                    searchQuery = "",
-                )
-            } else {
-                val updatedCustom = if (current.customGenres.any { it.equals(clean, ignoreCase = true) }) {
-                    current.customGenres
-                } else {
-                    current.customGenres + clean
-                }
-                val matchingKey = updatedCustom.first { it.equals(clean, ignoreCase = true) }
-                current.copy(
-                    customGenres = updatedCustom,
-                    includedGenres = current.includedGenres + matchingKey,
-                    excludedGenres = current.excludedGenres - matchingKey,
-                    searchQuery = "",
-                )
-            }
-        }
+    fun openGenre(genre: String) {
+        val key = KuroCrossSourceGenreMatcher.resolveCanonicalId(genre) ?: genre.trim()
+        search(KuroGenreQuery(included = setOf(key)))
     }
 
-    fun setStatusFilter(status: KuroGenreStatusFilter) {
-        _state.update { it.copy(statusFilter = status) }
+    fun openSavedSearch(saved: KuroSavedGenreSearch) {
+        val status = KuroGenreStatusFilter.entries.find { it.name == saved.statusFilterName }
+        search(
+            KuroGenreQuery(
+                text = saved.searchQuery,
+                included = saved.includedGenres.toSet(),
+                excluded = saved.excludedGenres.toSet(),
+                status = status ?: KuroGenreStatusFilter.ANY,
+                pinnedOnly = saved.pinnedOnly,
+            ),
+        )
     }
 
-    fun togglePinnedOnly() {
-        _state.update { it.copy(pinnedOnly = !it.pinnedOnly) }
-    }
-
-    fun toggleViewMode() {
-        _state.update { it.copy(unifiedGridMode = !it.unifiedGridMode) }
-    }
-
-    fun saveCurrentSearch(name: String): Boolean {
-        val snapshot = _state.value
+    fun saveSearch(name: String): Boolean {
+        val query = _state.value.query ?: return false
         return savedGenreSearchStore.save(
             name = name,
-            searchQuery = snapshot.searchQuery,
-            includedGenres = snapshot.includedGenres,
-            excludedGenres = snapshot.excludedGenres,
-            customGenres = snapshot.customGenres,
-            statusFilterName = snapshot.statusFilter.name,
-            pinnedOnly = snapshot.pinnedOnly,
+            searchQuery = query.text,
+            includedGenres = query.included,
+            excludedGenres = query.excluded,
+            customGenres = emptyList(),
+            statusFilterName = query.status.name,
+            pinnedOnly = query.pinnedOnly,
         ) != null
-    }
-
-    fun applySavedSearch(saved: KuroSavedGenreSearch) {
-        val resolvedStatus = runCatching {
-            KuroGenreStatusFilter.valueOf(saved.statusFilterName)
-        }.getOrDefault(KuroGenreStatusFilter.ANY)
-        _state.update { current ->
-            current.copy(
-                searchQuery = saved.searchQuery,
-                customGenres = saved.customGenres,
-                includedGenres = saved.includedGenres.toSet(),
-                excludedGenres = saved.excludedGenres.toSet(),
-                statusFilter = resolvedStatus,
-                pinnedOnly = saved.pinnedOnly,
-            )
-        }
-        executeSearch()
     }
 
     fun deleteSavedSearch(id: String) {
         savedGenreSearchStore.delete(id)
     }
 
-    fun clearAll() {
-        activeSearchJob?.cancel()
+    fun closeResults() {
+        searchJob?.cancel()
+        session = null
+        _state.update { it.withoutResults() }
+    }
+
+    fun selectSource(sourceId: Long?) {
+        _state.update { it.copy(selectedSourceId = sourceId) }
+    }
+
+    fun search(query: KuroGenreQuery) {
+        searchJob?.cancel()
+        _state.update { it.withoutResults().copy(query = query, isLoading = true) }
+        searchJob = viewModelScope.launch(Dispatchers.Default) {
+            val newSession = Session(query, findSources(query.pinnedOnly).map(::SourcePages))
+            session = newSession
+            loadRound(newSession)
+        }
+    }
+
+    fun loadMore() {
+        val currentSession = session ?: return
+        if (_state.value.isLoading || currentSession.sources.none { it.hasNextPage }) return
+        _state.update { it.copy(isLoading = true) }
+        searchJob = viewModelScope.launch(Dispatchers.Default) { loadRound(currentSession) }
+    }
+
+    private suspend fun loadRound(session: Session) {
+        val round = LinkedHashMap<Long, List<Manga>>()
+        session.rounds += round
+        publish(session, isLoading = true)
+
+        channelFlow {
+            session.sources.filter { it.hasNextPage }.forEach { pages ->
+                launch(searchDispatcher) { send(pages to loadPage(pages, session.query)) }
+            }
+        }
+            .collect { (pages, mangas) ->
+                if (mangas.isNotEmpty()) round[pages.source.id] = mangas
+                publish(session, isLoading = true)
+            }
+        publish(session, isLoading = false)
+    }
+
+    private fun publish(session: Session, isLoading: Boolean) {
+        val merged = KuroGenreResults.merge(session.rounds.map { it.values.toList() }) { it.title }
+        val sources = session.sources.map { pages ->
+            KuroGenreSource(
+                source = pages.source,
+                status = pages.status,
+                resultCount = session.rounds.sumOf { it[pages.source.id].orEmpty().size },
+            )
+        }
         _state.update { current ->
+            // A newer search may have started while this one was still answering
+            if (current.query != session.query) return@update current
             current.copy(
-                searchQuery = "",
-                includedGenres = emptySet(),
-                excludedGenres = emptySet(),
-                statusFilter = KuroGenreStatusFilter.ANY,
-                isSearching = false,
-                hasSearched = false,
-                entries = emptyList(),
+                sources = sources,
+                results = merged.map(::KuroGenreResult),
+                isLoading = isLoading,
+                canLoadMore = session.sources.any { it.hasNextPage },
             )
         }
     }
 
-    fun executeSearch() {
-        val snapshot = _state.value
-        val hasGenreOrStatus = snapshot.includedGenres.isNotEmpty() ||
-            snapshot.excludedGenres.isNotEmpty() ||
-            snapshot.statusFilter != KuroGenreStatusFilter.ANY
-        val textQuery = snapshot.searchQuery.trim()
-        if (!hasGenreOrStatus && textQuery.isEmpty()) return
-
-        activeSearchJob?.cancel()
-        activeSearchJob = viewModelScope.launch(Dispatchers.IO) {
-            val enabledLanguages = sourcePreferences.enabledLanguages.get()
-            val disabledSources = sourcePreferences.disabledSources.get()
-            val pinnedSources = sourcePreferences.pinnedSources.get()
-            val primaryId = sourcePreferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L }
-            val priorityOrder = sourcePreferences.kuroSourcePriorityOrder.get()
-
-            val targetSources = KuroSourcePriorityEngine.sortByPriority(
-                items = sourceManager.getAll()
-                    .filter { src ->
-                        !src.isLocal() &&
-                            src !is StubSource &&
-                            src.legacyLang in enabledLanguages &&
-                            "${src.id}" !in disabledSources &&
-                            (!snapshot.pinnedOnly || "${src.id}" in pinnedSources)
-                    },
-                idSelector = { it.id },
-                nameSelector = { it.name },
-                primarySourceId = primaryId,
-                customOrder = priorityOrder,
-                pinnedIds = pinnedSources,
-            )
-
-            if (targetSources.isEmpty()) {
-                _state.update {
-                    it.copy(
-                        isSearching = false,
-                        hasSearched = true,
-                        entries = emptyList(),
-                    )
-                }
-                return@launch
-            }
-
-            val initialEntries = targetSources.map { src ->
-                KuroGenreSourceEntry(
-                    source = src,
-                    isPinned = "${src.id}" in pinnedSources,
-                    status = KuroGenreSourceStatus.Loading,
-                )
-            }
-            _state.update {
-                it.copy(
-                    isSearching = true,
-                    hasSearched = true,
-                    entries = initialEntries,
-                )
-            }
-
-            targetSources.map { source ->
-                async {
-                    val outcome = querySource(
-                        source = source,
-                        textQuery = textQuery,
-                        includedGenres = snapshot.includedGenres,
-                        excludedGenres = snapshot.excludedGenres,
-                        statusFilter = snapshot.statusFilter,
-                    )
-                    if (isActive) {
-                        updateEntry(
-                            sourceId = source.id,
-                            status = outcome,
-                            pinnedSources = pinnedSources,
-                            primarySourceId = primaryId,
-                            priorityOrder = priorityOrder,
-                        )
-                    }
-                }
-            }.awaitAll()
-
-            if (isActive) {
-                _state.update { it.copy(isSearching = false) }
-            }
-        }
-    }
-
-    private suspend fun querySource(
-        source: Source,
-        textQuery: String,
-        includedGenres: Set<String>,
-        excludedGenres: Set<String>,
-        statusFilter: KuroGenreStatusFilter,
-    ): KuroGenreSourceStatus {
-        val filters = runCatching { source.getFilterList() }.getOrNull()
-            ?: return KuroGenreSourceStatus.Unsupported
-        val matchResult = KuroCrossSourceGenreMatcher.applyGenresToFilterList(
-            filters = filters,
-            includedGenres = includedGenres,
-            excludedGenres = excludedGenres,
-            statusFilter = statusFilter,
+    private suspend fun findSources(pinnedOnly: Boolean): List<Source> {
+        val enabledLanguages = sourcePreferences.enabledLanguages.get()
+        val disabledSources = sourcePreferences.disabledSources.get()
+        val pinnedSources = sourcePreferences.pinnedSources.get()
+        return KuroSourcePriorityEngine.sortByPriority(
+            items = sourceManager.getAll()
+                .filter { source ->
+                    !source.isLocal() &&
+                        source !is StubSource &&
+                        source.legacyLang in enabledLanguages &&
+                        "${source.id}" !in disabledSources &&
+                        (!pinnedOnly || "${source.id}" in pinnedSources)
+                },
+            idSelector = { it.id },
+            nameSelector = { it.name },
+            primarySourceId = sourcePreferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L },
+            customOrder = sourcePreferences.kuroSourcePriorityOrder.get(),
+            pinnedIds = pinnedSources,
         )
+    }
 
-        if (!matchResult.hasNativeMatch && textQuery.isEmpty()) {
-            return KuroGenreSourceStatus.Unsupported
-        }
-
+    private suspend fun loadPage(pages: SourcePages, query: KuroGenreQuery): List<Manga> {
         return try {
-            val page = withTimeoutOrNull(12_000L) {
-                withContext(searchDispatcher) {
-                    source.getSearchManga(1, textQuery, filters)
-                }
-            } ?: return KuroGenreSourceStatus.Error(isTimeout = true)
+            val source = pages.source
+            val filters = source.getFilterList()
+            val match = KuroCrossSourceGenreMatcher.applyGenresToFilterList(
+                filters = filters,
+                includedGenres = query.included,
+                excludedGenres = query.excluded,
+                statusFilter = query.status,
+            )
+            val isMissingGenre = !match.matchedIncluded.containsAll(query.included)
+            val isMissingStatus = query.status != KuroGenreStatusFilter.ANY && !match.matchedStatus
+            val hasNothingToGoBy = !match.hasNativeMatch && query.text.isBlank()
+            if (isMissingGenre || isMissingStatus || hasNothingToGoBy) {
+                pages.status = KuroGenreSourceStatus.Unsupported
+                return emptyList()
+            }
 
-            val persisted = page.mangas
+            val page = withTimeout(SOURCE_TIMEOUT) {
+                source.getSearchManga(pages.nextPage, query.text, filters)
+            }
+            pages.nextPage++
+            pages.status = if (page.hasNextPage) KuroGenreSourceStatus.HasMore else KuroGenreSourceStatus.Finished
+
+            val mangas = page.mangas
                 .map { it.toDomainManga(source.id) }
                 .distinctBy { it.url }
-                .let { list ->
-                    if (list.isEmpty()) emptyList() else networkToLocalManga(list)
-                }
+                .filterNot { KuroCrossSourceGenreMatcher.containsAny(it.genre.orEmpty(), query.excluded) }
+            if (mangas.isEmpty()) return emptyList()
             val hiddenIds = kuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga)
-            val masked = if (hiddenIds.isEmpty()) {
-                persisted
-            } else {
-                persisted.map { if (it.id in hiddenIds) it.copy(favoriteAt = null) else it }
-            }
-
-            if (masked.isEmpty()) {
-                KuroGenreSourceStatus.Empty(matchResult.displayMatchedLabels)
-            } else {
-                KuroGenreSourceStatus.Success(
-                    mangas = masked,
-                    matchedLabels = matchResult.displayMatchedLabels,
-                )
-            }
-        } catch (e: CancellationException) {
-            throw e
+            networkToLocalManga(mangas).map { if (it.id in hiddenIds) it.copy(favoriteAt = null) else it }
         } catch (e: Exception) {
-            KuroGenreSourceStatus.Error(message = e.message)
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to load a genre from ${pages.source.name}" }
+            pages.status = KuroGenreSourceStatus.Failed
+            emptyList()
         }
     }
 
-    private fun updateEntry(
-        sourceId: Long,
-        status: KuroGenreSourceStatus,
-        pinnedSources: Set<String>,
-        primarySourceId: Long?,
-        priorityOrder: List<Long>,
+    private class Session(
+        val query: KuroGenreQuery,
+        val sources: List<SourcePages>,
     ) {
-        _state.update { current ->
-            val updated = current.entries.map { entry ->
-                if (entry.source.id == sourceId) entry.copy(status = status) else entry
-            }.sortedWith(
-                compareBy<KuroGenreSourceEntry>(
-                    { it.status.sortBucket() },
-                    { entry ->
-                        KuroSourcePriorityEngine.rankKey(
-                            entry.source.id,
-                            primarySourceId,
-                            priorityOrder,
-                            pinnedSources,
-                        ).first
-                    },
-                    { entry ->
-                        KuroSourcePriorityEngine.rankKey(
-                            entry.source.id,
-                            primarySourceId,
-                            priorityOrder,
-                            pinnedSources,
-                        ).second
-                    },
-                    { it.source.name.lowercase() },
-                ),
-            )
-            current.copy(entries = updated)
-        }
+        val rounds = mutableListOf<MutableMap<Long, List<Manga>>>()
+    }
+
+    private class SourcePages(val source: Source) {
+        var nextPage = 1
+
+        @Volatile
+        var status = KuroGenreSourceStatus.Loading
+
+        val hasNextPage get() = status == KuroGenreSourceStatus.Loading || status == KuroGenreSourceStatus.HasMore
     }
 }
 
-sealed interface KuroGenreSourceStatus {
-    data object Loading : KuroGenreSourceStatus
-    data object Unsupported : KuroGenreSourceStatus
-    data class Empty(val matchedLabels: List<String>) : KuroGenreSourceStatus
-    data class Error(
-        val message: String? = null,
-        val isTimeout: Boolean = false,
-    ) : KuroGenreSourceStatus
-    data class Success(
-        val mangas: List<Manga>,
-        val matchedLabels: List<String>,
-    ) : KuroGenreSourceStatus
+private const val PARALLEL_SOURCES = 5
+private val SOURCE_TIMEOUT = 15.seconds
 
-    fun sortBucket(): Int = when (this) {
-        is Success -> 0
-        Loading -> 1
-        is Empty -> 2
-        is Error -> 3
-        Unsupported -> 4
-    }
+enum class KuroGenreSourceStatus {
+    Loading,
+    HasMore,
+    Finished,
+
+    /** Its filters don't offer the genres asked for. */
+    Unsupported,
+    Failed,
 }
 
 @Immutable
-data class KuroGenreSourceEntry(
-    val source: Source,
-    val isPinned: Boolean,
-    val status: KuroGenreSourceStatus,
+data class KuroGenreQuery(
+    val text: String = "",
+    val included: Set<String> = emptySet(),
+    val excluded: Set<String> = emptySet(),
+    val status: KuroGenreStatusFilter = KuroGenreStatusFilter.ANY,
+    val pinnedOnly: Boolean = false,
 )
 
 @Immutable
+data class KuroGenreSource(
+    val source: Source,
+    val status: KuroGenreSourceStatus,
+    val resultCount: Int,
+)
+
+/** One title, as found on one or more sources. */
+@Immutable
+data class KuroGenreResult(val mangas: List<Manga>) {
+    val sourceCount = mangas.distinctBy { it.source }.size
+}
+
+@Immutable
 data class KuroGenreExploreState(
-    val searchQuery: String = "",
-    val customGenres: List<String> = emptyList(),
-    val includedGenres: Set<String> = emptySet(),
-    val excludedGenres: Set<String> = emptySet(),
-    val statusFilter: KuroGenreStatusFilter = KuroGenreStatusFilter.ANY,
-    val pinnedOnly: Boolean = false,
-    val unifiedGridMode: Boolean = false,
-    val isSearching: Boolean = false,
-    val hasSearched: Boolean = false,
-    val entries: List<KuroGenreSourceEntry> = emptyList(),
+    val genres: List<KuroShelfGenre> = emptyList(),
     val savedSearches: List<KuroSavedGenreSearch> = emptyList(),
+    val query: KuroGenreQuery? = null,
+    val sources: List<KuroGenreSource> = emptyList(),
+    val results: List<KuroGenreResult> = emptyList(),
+    val selectedSourceId: Long? = null,
+    val isLoading: Boolean = false,
+    val canLoadMore: Boolean = false,
 ) {
-    val activeSelectionCount: Int
-        get() = includedGenres.size + excludedGenres.size + if (statusFilter != KuroGenreStatusFilter.ANY) 1 else 0
+    val sourcesWithResults = sources.filter { it.resultCount > 0 }
 
-    val finishedCount: Int
-        get() = entries.count { it.status !is KuroGenreSourceStatus.Loading }
-
-    val nativeMatchedCount: Int
-        get() = entries.count {
-            it.status is KuroGenreSourceStatus.Success || it.status is KuroGenreSourceStatus.Empty
+    val visibleResults = when (selectedSourceId) {
+        null -> results
+        else -> results.mapNotNull { result ->
+            result.mangas.filter { it.source == selectedSourceId }.takeIf { it.isNotEmpty() }?.let(::KuroGenreResult)
         }
+    }
 
-    val unsupportedCount: Int
-        get() = entries.count { it.status is KuroGenreSourceStatus.Unsupported }
+    val answeredCount = sources.count { it.status != KuroGenreSourceStatus.Loading }
+
+    val hasFailedSources = sources.any { it.status == KuroGenreSourceStatus.Failed }
+
+    fun withoutResults() = copy(
+        query = null,
+        sources = emptyList(),
+        results = emptyList(),
+        selectedSourceId = null,
+        isLoading = false,
+        canLoadMore = false,
+    )
 }
