@@ -45,14 +45,12 @@ import kotlinx.coroutines.launch
 import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
-import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MomentsRoute
 import mihon.core.navigation.RecommendationsRoute
 import mihon.core.navigation.ReleaseRadarRoute
 import mihon.core.navigation.SecretShelfRoute
 import mihon.core.navigation.StatsRoute
-import mihon.core.navigation.SupportUsRoute
 import mihon.core.navigation.UpNextRoute
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.domain.history.interactor.GetHistory
@@ -74,7 +72,6 @@ fun MoreTab() {
         incognitoMode = viewModel.incognitoMode,
         onIncognitoModeChange = { viewModel.incognitoMode = it },
         onClickRecommendations = { navigator.push(RecommendationsRoute) },
-        onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
         onClickUpNext = { navigator.push(UpNextRoute) },
         onClickReleaseRadar = { navigator.push(ReleaseRadarRoute) },
         onClickMoments = { navigator.push(MomentsRoute) },
@@ -86,7 +83,6 @@ fun MoreTab() {
             navigator.openSettings(SettingsDataScreen, isTabletUi)
         },
         onClickSettings = { navigator.openSettings(twoPane = isTabletUi) },
-        onClickSupport = { navigator.push(SupportUsRoute) },
         onClickAbout = { navigator.openSettings(AboutRoute, isTabletUi) },
     )
 

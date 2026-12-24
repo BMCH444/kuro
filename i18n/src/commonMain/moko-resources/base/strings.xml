@@ -36,7 +36,7 @@
     <string name="label_extensions">Extensions</string>
     <string name="label_extension_info">Extension info</string>
     <string name="label_help">Help</string>
-    <string name="label_support_us">Support Us</string>
+    <string name="label_support_us">Support Mihon</string>
     <string name="label_default">Default</string>
     <string name="label_warning">Warning</string>
     <string name="label_auto">Auto</string>
@@ -124,7 +124,6 @@
     <string name="action_display_cover_only_grid">Cover-only grid</string>
     <string name="action_display_download_badge">Downloaded chapters</string>
     <string name="action_display_unread_badge">Unread chapters</string>
-    <string name="action_display_local_badge">Local source</string>
     <string name="action_display_language_badge">Language</string>
     <string name="action_display_show_tabs">Show category tabs</string>
     <string name="action_display_show_number_of_items">Show number of items</string>
@@ -1150,6 +1149,7 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_about_support_summary">The free project Kuro is built on</string>
     <string name="kuro_pick_title">Not sure what to read?</string>
     <string name="kuro_pick_count">%1$d waiting in your library</string>
     <string name="kuro_pick_action">Pick for me</string>
@@ -1232,7 +1232,7 @@
     <string name="kuro_reader_skipped_blank_page">Skipped blank page</string>
 
     <!-- Kuro Phase 3: Smart Downloads -->
-    <string name="kuro_pref_category_smart_downloads">Kuro Smart Downloads</string>
+    <string name="kuro_pref_category_smart_downloads">Smart downloads</string>
     <string name="kuro_dl_smart_enabled">Enable Kuro Smart Downloads</string>
     <string name="kuro_dl_smart_enabled_summary">Storage cap, retention limits, scheduling, priority queue, and auto-resume</string>
     <string name="kuro_dl_storage_used">Downloads storage usage</string>
@@ -1279,7 +1279,7 @@
     <string name="kuro_dl_complete_body">Downloaded %1$d chapter(s)</string>
 
     <!-- Kuro Phase 4: Reading Statistics -->
-    <string name="kuro_pref_category_stats">Kuro Reading Statistics</string>
+    <string name="kuro_pref_category_stats">Reading statistics</string>
     <string name="kuro_stats_enabled">Enable Kuro Statistics dashboard</string>
     <string name="kuro_stats_enabled_summary">Track reading streaks, daily/weekly goals, activity charts, genres, sources, and badges</string>
     <string name="kuro_stats_manga_card">Show reading stats on manga pages</string>
@@ -1349,7 +1349,7 @@
     <string name="kuro_stats_manga_sessions">Sessions</string>
     <string name="kuro_stats_titles_count">%1$d titles</string>
     <string name="kuro_ai_title">Quick Screen Translation</string>
-    <string name="kuro_ai_pref_group">Kuro Quick Translation</string>
+    <string name="kuro_ai_pref_group">Quick translation</string>
     <string name="kuro_ai_enable">Enable Quick Screen Translation</string>
     <string name="kuro_ai_enable_summary">Drag to select any word or speech bubble in the reader to translate instantly</string>
     <string name="kuro_ai_show_vocab">Show Word Breakdown</string>
@@ -1410,7 +1410,7 @@
     <string name="kuro_ai_error_invalid_key">API key rejected by provider (HTTP 401/403). Please check your key.</string>
     <string name="kuro_ai_error_rate_limit">Provider rate limit reached (HTTP 429). Try Cost-Saving Mode or wait a moment.</string>
     <string name="kuro_ai_copied_text">Copied translated text</string>
-    <string name="kuro_rec_section_home">Recommended For You</string>
+    <string name="kuro_rec_section_home">Picked for you</string>
     <string name="kuro_rec_similar_title">Similar Manga</string>
     <string name="kuro_rec_your_rating">Your Local Rating &amp; Taste</string>
     <string name="kuro_rec_refresh">Shuffle</string>
@@ -1432,11 +1432,11 @@
     <string name="kuro_rec_undo">Undo</string>
     <string name="kuro_rec_empty_title">No recommendations yet</string>
     <string name="kuro_rec_empty_subtitle">Add manga to your library or tap Discover More to analyze candidates locally.</string>
-    <string name="kuro_rec_pref_group">Kuro Smart Recommendations</string>
-    <string name="kuro_rec_pref_enable">Enable Smart Recommendations</string>
+    <string name="kuro_rec_pref_group">Recommendations</string>
+    <string name="kuro_rec_pref_enable">Suggest titles to read</string>
     <string name="kuro_rec_pref_enable_summary">Analyze your library and history locally to suggest manga you might love</string>
-    <string name="kuro_rec_pref_home">Show on Kuro Home</string>
-    <string name="kuro_rec_pref_home_summary">Display Recommended For You section inside Kuro Home</string>
+    <string name="kuro_rec_pref_home">Show on Home</string>
+    <string name="kuro_rec_pref_home_summary">A row of suggestions on the Home page</string>
     <string name="kuro_rec_pref_similar">Show Similar Manga on Details</string>
     <string name="kuro_rec_pref_similar_summary">Show ratings, Like/Dislike, and Similar Manga on manga pages</string>
     <string name="kuro_rec_pref_exclude_read">Exclude Already Read Manga</string>
@@ -1445,17 +1445,14 @@
     <string name="kuro_rec_pref_reset_summary">Clear your local ratings, likes, dislikes, and rotation memory</string>
     <string name="kuro_rec_pref_reset_confirm">Clear all local likes, dislikes, 1–5★ ratings, and recommendation history?</string>
     <string name="kuro_rec_pref_reset_done">Recommendation profile reset</string>
-    <string name="kuro_pref_motion_enabled">Kuro Motion &amp; Micro-Animations</string>
-    <string name="kuro_pref_motion_enabled_summary">Spring button physics, icon bounce, and subtle glow shimmer</string>
+    <string name="kuro_pref_motion_enabled">Motion</string>
+    <string name="kuro_pref_motion_enabled_summary">Animated buttons, covers and pages</string>
     <string name="kuro_hub_subtitle">Personal Manga Reader</string>
-    <string name="kuro_hub_explore_genres_desc">Browse by genre</string>
     <string name="kuro_hub_rec_desc">Local taste picks</string>
-    <string name="kuro_hub_stats_desc">Streaks &amp; habits</string>
-    <string name="kuro_hub_section_library">Library &amp; Storage</string>
-    <string name="kuro_hub_section_app">Kuro &amp; Settings</string>
+    <string name="kuro_hub_section_library">My library</string>
+    <string name="kuro_hub_section_app">App</string>
     <string name="kuro_genre_search_all_sources">Filter this genre across all sources</string>
     <string name="kuro_genre_explorer_title">Genres</string>
-    <string name="kuro_genre_explorer_short">Genres</string>
     <string name="kuro_genre_tap_hint">Tap once to include, twice to leave out</string>
     <string name="kuro_genre_pinned_only">Pinned sources only</string>
     <string name="kuro_genre_tag_action">Action</string>
@@ -1496,7 +1493,7 @@
     <string name="kuro_reader_eta_less_than_min">&lt;1m left</string>
     <string name="kuro_reader_neon_progress">Progress line</string>
     <string name="kuro_reader_neon_progress_summary">Display a sleek purple reading progress line along the bottom edge</string>
-    <string name="kuro_up_next_title">Up Next Queue</string>
+    <string name="kuro_up_next_title">Up next</string>
     <string name="kuro_up_next_reader_banner">Up Next: %1$s</string>
     <string name="kuro_up_next_jump_action">Jump</string>
     <string name="kuro_up_next_count">%1$d in queue</string>
@@ -1514,7 +1511,7 @@
     <!-- Kuro Wave 2: Creative & Premium Suite -->
 
     <!-- #3 Smart Release Radar -->
-    <string name="kuro_radar_title">Release Radar</string>
+    <string name="kuro_radar_title">Release calendar</string>
     <string name="kuro_radar_subtitle">Smart chapter drop predictions from your library</string>
     <string name="kuro_radar_refresh">Update Library</string>
     <string name="kuro_radar_include_all">All statuses</string>
@@ -1535,11 +1532,11 @@
     <string name="kuro_radar_empty_sub">Ongoing library manga with at least 2 chapter uploads will appear here with predicted dates.</string>
 
     <!-- #8 Kuro Moments -->
-    <string name="kuro_moments_title">Kuro Moments</string>
+    <string name="kuro_moments_title">Moments</string>
     <string name="kuro_moments_subtitle">Your personal gallery of favorite manga panels</string>
     <string name="kuro_moments_count">%1$d moments</string>
     <string name="kuro_moments_save_action">Save as Moment (p. %1$d)</string>
-    <string name="kuro_moments_dialog_title">Save to Kuro Moments</string>
+    <string name="kuro_moments_dialog_title">Save this moment</string>
     <string name="kuro_moments_edit_title">Edit Moment</string>
     <string name="kuro_moments_note_hint">Add a short note or quote (optional)…</string>
     <string name="kuro_moments_tag_label">Moment tag</string>
@@ -1549,7 +1546,7 @@
     <string name="kuro_moments_tag_art">Art</string>
     <string name="kuro_moments_tag_emotional">Emotional</string>
     <string name="kuro_moments_tag_quote">Quote</string>
-    <string name="kuro_moments_saved_toast">Saved to Kuro Moments</string>
+    <string name="kuro_moments_saved_toast">Saved to Moments</string>
     <string name="kuro_moments_save_error">Could not capture page image</string>
     <string name="kuro_moments_updated_toast">Moment updated</string>
     <string name="kuro_moments_deleted_toast">Moment removed</string>
@@ -1572,7 +1569,7 @@
     <!-- #10 Kuro Roulette -->
 
     <!-- #5 Home Screen Widget -->
-    <string name="kuro_widget_continue_title">Kuro Continue Reading</string>
+    <string name="kuro_widget_continue_title">Continue reading</string>
     <string name="kuro_widget_continue_description">Resume your latest chapter directly from your home screen</string>
     <string name="kuro_widget_continue_empty">Open Kuro and start reading to show your latest manga here</string>
     <string name="kuro_widget_resume">Resume</string>
@@ -1603,18 +1600,18 @@
     <string name="kuro_stealth_no_auth">Set up a device lock screen or biometric first to protect your Secret Shelf</string>
 
     <!-- Kuro Vault Backup & Restore -->
-    <string name="kuro_vault_group">Kuro Vault (Features Backup)</string>
-    <string name="kuro_vault_export">Export Kuro Vault</string>
-    <string name="kuro_vault_export_summary">Back up Home layout, Presets, Moments metadata, Up Next, Stats sessions, Feedback, and Saved filters</string>
-    <string name="kuro_vault_import">Restore Kuro Vault</string>
-    <string name="kuro_vault_import_summary">Restore saved Kuro personalization from a JSON vault file</string>
+    <string name="kuro_vault_group">Personalisation file</string>
+    <string name="kuro_vault_export">Export personalisation</string>
+    <string name="kuro_vault_export_summary">Home layout, moments without pictures, up next, reading sessions, ratings and saved searches. A normal backup already holds all of these.</string>
+    <string name="kuro_vault_import">Restore personalisation</string>
+    <string name="kuro_vault_import_summary">From a file exported here</string>
     <string name="kuro_vault_include_secret">Include Secret Shelf IDs in export</string>
-    <string name="kuro_vault_export_dialog_msg">Your Kuro personalization data will be exported as a portable JSON file.</string>
-    <string name="kuro_vault_export_done">Kuro Vault exported successfully</string>
-    <string name="kuro_vault_export_error">Failed to export Kuro Vault</string>
-    <string name="kuro_vault_import_done_title">Kuro Vault Restored</string>
+    <string name="kuro_vault_export_dialog_msg">Everything you personalised is saved to one file.</string>
+    <string name="kuro_vault_export_done">Personalisation exported</string>
+    <string name="kuro_vault_export_error">Could not export the personalisation</string>
+    <string name="kuro_vault_import_done_title">Personalisation restored</string>
     <string name="kuro_vault_import_done_msg">Restored %1$d filters, %2$d Up Next items, %3$d moments, %4$d sessions, and %5$d bookmarks.</string>
-    <string name="kuro_vault_import_error">Invalid or unreadable Kuro Vault file</string>
+    <string name="kuro_vault_import_error">This is not a personalisation file, or it cannot be read</string>
 
     <!-- Kuro Browse Storefront & Priority Search -->
     <string name="kuro_browse_search_all_hint">Search all sources…</string>

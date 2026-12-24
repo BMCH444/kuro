@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,11 +27,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.kuro.KuroAchievement
 import eu.kanade.domain.kuro.KuroMoment
@@ -42,7 +40,6 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
-import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
@@ -50,14 +47,10 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Photo
-import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
-import mihon.icons.materialsymbols.rounded.TravelExplore
 import mihon.icons.materialsymbols.rounded.VerifiedUser
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
-import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -86,21 +79,18 @@ fun KuroMoreHubScreen(
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickRecommendations: () -> Unit,
-    onClickGenreExplorer: () -> Unit,
-    onClickUpNext: () -> Unit = {},
-    onClickReleaseRadar: () -> Unit = {},
-    onClickMoments: () -> Unit = {},
-    onClickSecretShelf: () -> Unit = {},
+    onClickUpNext: () -> Unit,
+    onClickReleaseRadar: () -> Unit,
+    onClickMoments: () -> Unit,
+    onClickSecretShelf: () -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
     onClickDataAndStorage: () -> Unit,
     onClickSettings: () -> Unit,
-    onClickSupport: () -> Unit,
     onClickAbout: () -> Unit,
 ) {
     val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val downloadQueueState = downloadQueueStateProvider()
     val downloadSubtitle = when (downloadQueueState) {
         DownloadQueueState.Stopped -> stringResource(MR.strings.kuro_hub_downloads_idle)
@@ -119,6 +109,60 @@ fun KuroMoreHubScreen(
             pluralStringResource(MR.plurals.download_queue_summary, count = pending, pending)
         }
     }
+
+    val libraryRows = listOfNotNull(
+        HubRow(
+            title = stringResource(MR.strings.kuro_home_shortcut_for_you),
+            subtitle = stringResource(MR.strings.kuro_hub_rec_desc),
+            icon = painterResource(R.drawable.ic_kuro_sparkles),
+            onClick = onClickRecommendations,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.kuro_up_next_title),
+            icon = rememberVectorPainter(MaterialSymbols.RoundedFilled.PlayArrow),
+            badge = hubStats.upNextCount,
+            onClick = onClickUpNext,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.kuro_radar_title),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.CalendarMonth),
+            onClick = onClickReleaseRadar,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.label_download_queue),
+            subtitle = downloadSubtitle,
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
+            onClick = onClickDownloadQueue,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.kuro_moments_title),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Photo),
+            badge = hubStats.momentsCount,
+            onClick = onClickMoments,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.categories),
+            icon = rememberVectorPainter(MaterialSymbols.AutoMirroredRounded.Label),
+            onClick = onClickCategories,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.kuro_stealth_title),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.VerifiedUser),
+            onClick = onClickSecretShelf,
+        ).takeIf { hubStats.stealthEnabled },
+    )
+    val appRows = listOf(
+        HubRow(
+            title = stringResource(MR.strings.label_data_storage),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Storage),
+            onClick = onClickDataAndStorage,
+        ),
+        HubRow(
+            title = stringResource(MR.strings.pref_category_about),
+            icon = rememberVectorPainter(MaterialSymbols.Rounded.Info),
+            onClick = onClickAbout,
+        ),
+    )
 
     Scaffold { contentPadding ->
         LazyColumn(
@@ -194,152 +238,12 @@ fun KuroMoreHubScreen(
                 }
             }
 
-            item(key = "kuro_hub_features_row1") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HubFeatureGridTile(
-                        title = stringResource(MR.strings.kuro_home_shortcut_for_you),
-                        subtitle = stringResource(MR.strings.kuro_hub_rec_desc),
-                        icon = painterResource(R.drawable.ic_kuro_sparkles),
-                        onClick = onClickRecommendations,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HubFeatureGridTile(
-                        title = stringResource(MR.strings.kuro_genre_explorer_short),
-                        subtitle = stringResource(MR.strings.kuro_hub_explore_genres_desc),
-                        icon = rememberVectorPainter(MaterialSymbols.Rounded.TravelExplore),
-                        onClick = onClickGenreExplorer,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            item(key = "kuro_hub_library") {
+                HubGroup(title = stringResource(MR.strings.kuro_hub_section_library), rows = libraryRows)
             }
 
-            item(key = "kuro_hub_features_row2") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HubFeatureGridTile(
-                        title = stringResource(MR.strings.label_stats),
-                        subtitle = stringResource(MR.strings.kuro_hub_stats_desc),
-                        icon = rememberVectorPainter(MaterialSymbols.Rounded.QueryStats),
-                        onClick = onClickStats,
-                        modifier = Modifier.weight(1f),
-                    )
-                    HubFeatureGridTile(
-                        title = stringResource(MR.strings.label_download_queue),
-                        subtitle = downloadSubtitle,
-                        icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
-                        onClick = onClickDownloadQueue,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            item(key = "kuro_hub_library_group") {
-                Text(
-                    text = stringResource(MR.strings.kuro_hub_section_library),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                KuroGlassCard {
-                    HubActionRow(
-                        title = stringResource(MR.strings.categories),
-                        icon = MaterialSymbols.AutoMirroredRounded.Label,
-                        onClick = onClickCategories,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
-                        title = stringResource(MR.strings.kuro_up_next_title),
-                        icon = MaterialSymbols.RoundedFilled.PlayArrow,
-                        badge = if (hubStats.upNextCount > 0) hubStats.upNextCount.toString() else null,
-                        onClick = onClickUpNext,
-                    )
-                    if (hubStats.stealthEnabled) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                        HubActionRow(
-                            title = stringResource(MR.strings.kuro_stealth_title),
-                            icon = MaterialSymbols.Rounded.VerifiedUser,
-                            onClick = onClickSecretShelf,
-                        )
-                    }
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
-                        title = stringResource(MR.strings.label_data_storage),
-                        icon = MaterialSymbols.Rounded.Storage,
-                        onClick = onClickDataAndStorage,
-                    )
-                }
-            }
-
-            item(key = "kuro_hub_creative_group") {
-                KuroGlassCard {
-                    HubActionRow(
-                        title = stringResource(MR.strings.kuro_radar_title),
-                        icon = MaterialSymbols.Rounded.CalendarMonth,
-                        onClick = onClickReleaseRadar,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
-                        title = stringResource(MR.strings.kuro_moments_title),
-                        icon = MaterialSymbols.Rounded.Photo,
-                        badge = hubStats.momentsCount.takeIf { it > 0 }?.toString(),
-                        onClick = onClickMoments,
-                    )
-                }
-            }
-
-            item(key = "kuro_hub_app_group") {
-                Text(
-                    text = stringResource(MR.strings.kuro_hub_section_app),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                KuroGlassCard {
-                    HubActionRow(
-                        title = stringResource(MR.strings.label_support_us),
-                        icon = MaterialSymbols.RoundedFilled.VolunteerActivism,
-                        onClick = onClickSupport,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
-                        title = stringResource(MR.strings.pref_category_about),
-                        icon = MaterialSymbols.Rounded.Info,
-                        onClick = onClickAbout,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
-                        title = stringResource(MR.strings.label_help),
-                        icon = MaterialSymbols.AutoMirroredRounded.Help,
-                        onClick = { uriHandler.openUri(Constants.URL_HELP) },
-                    )
-                }
+            item(key = "kuro_hub_app") {
+                HubGroup(title = stringResource(MR.strings.kuro_hub_section_app), rows = appRows)
             }
         }
     }
@@ -379,85 +283,79 @@ private fun HubSwitchRow(
     }
 }
 
+private class HubRow(
+    val title: String,
+    val icon: Painter,
+    val onClick: () -> Unit,
+    val subtitle: String? = null,
+    val badge: Int = 0,
+)
+
 @Composable
-private fun HubFeatureGridTile(
+private fun HubGroup(
     title: String,
-    subtitle: String,
-    icon: Painter,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    rows: List<HubRow>,
 ) {
-    KuroGlassCard(
-        modifier = modifier,
-        onClick = onClick,
-    ) {
-        Row(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                .semantics { heading() }
+                .padding(horizontal = 4.dp),
+        )
+        KuroGlassCard {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                HubActionRow(row)
             }
         }
     }
 }
 
 @Composable
-private fun HubActionRow(
-    title: String,
-    icon: ImageVector,
-    badge: String? = null,
-    onClick: () -> Unit,
-) {
+private fun HubActionRow(row: HubRow) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = row.onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = row.icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp),
         )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-        )
-        if (badge != null) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = row.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            if (row.subtitle != null) {
+                Text(
+                    text = row.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (row.badge > 0) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Text(
-                    text = badge,
+                    text = row.badge.toString(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,

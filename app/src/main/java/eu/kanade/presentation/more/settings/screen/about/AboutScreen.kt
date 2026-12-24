@@ -58,6 +58,7 @@ import mihon.core.navigation.LocalBackButtonVisibility
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.NewUpdateRoute
 import mihon.core.navigation.OpenSourceLicensesRoute
+import mihon.core.navigation.SupportUsRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.simpleicons.Discord
@@ -191,6 +192,25 @@ fun AboutScreen() {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.privacy_policy),
                         onPreferenceClick = { uriHandler.openUri("https://mihon.app/privacy/") },
+                    )
+                }
+            }
+
+            item {
+                KuroAboutActionCard {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_help),
+                        onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+                    )
+                }
+            }
+
+            item {
+                KuroAboutActionCard {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_support_us),
+                        subtitle = stringResource(MR.strings.kuro_about_support_summary),
+                        onPreferenceClick = { navigator.push(SupportUsRoute) },
                     )
                 }
             }

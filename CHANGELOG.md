@@ -47,6 +47,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- The Me tab lists everything in two groups, My library and App, and help and support moved into About
 - Home is shorter: reading history moved to the top bar, and what already has its own page is gone
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
 - The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
