@@ -69,6 +69,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @Immutable
@@ -142,7 +143,9 @@ fun KuroMoreHubScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "kuro_hub_hero") {
-                val readTimeText = hubStats.totalReadingMinutes.minutes.toDurationString(context, fallback = "0m")
+                val readTime = hubStats.totalReadingMinutes.minutes
+                val roundedReadTime = if (readTime >= 1.hours) readTime.inWholeHours.hours else readTime
+                val readTimeText = roundedReadTime.toDurationString(context, fallback = "0m")
                 KuroGlassCard(highlightBorder = true) {
                     Box(
                         modifier = Modifier
