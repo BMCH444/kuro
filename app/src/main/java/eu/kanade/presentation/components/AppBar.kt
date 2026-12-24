@@ -279,6 +279,7 @@ fun SearchToolbar(
     onSearch: (String) -> Unit = {},
     onClickCloseSearch: () -> Unit = { onChangeSearchQuery(null) },
     actions: @Composable RowScope.() -> Unit = {},
+    backgroundColor: Color? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
@@ -418,6 +419,7 @@ fun SearchToolbar(
             key("actions") { actions() }
         },
         isActionMode = false,
+        backgroundColor = backgroundColor,
         scrollBehavior = scrollBehavior,
     )
 }

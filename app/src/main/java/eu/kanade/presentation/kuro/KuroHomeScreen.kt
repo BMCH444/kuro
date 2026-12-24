@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -44,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,13 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -126,6 +125,15 @@ fun KuroHomeScreen(
 ) {
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
 
+    val isHeroAtTop = !state.isLoading &&
+        !state.isSearchOrFilterActive &&
+        !filtersExpanded &&
+        state.heroItems.isNotEmpty() &&
+        state.visibleSections.firstOrNull() == KuroHomeSection.HERO_WIDGET
+    val isTopBarClear by remember(isHeroAtTop) {
+        derivedStateOf { isHeroAtTop && listState.firstVisibleItemIndex == 0 }
+    }
+
     BackHandler(enabled = state.searchQuery != null || filtersExpanded || state.activeFilterCount > 0) {
         if (state.searchQuery != null) {
             onSearchQueryChange(null)
@@ -183,6 +191,7 @@ fun KuroHomeScreen(
                         )
                     }
                 },
+                backgroundColor = Color.Transparent.takeIf { isTopBarClear },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -194,7 +203,7 @@ fun KuroHomeScreen(
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(
-                    top = contentPadding.calculateTopPadding() + 8.dp,
+                    top = if (isHeroAtTop) 0.dp else contentPadding.calculateTopPadding() + 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 24.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -260,7 +269,7 @@ fun KuroHomeScreen(
                         }
                     }
 
-                    state.totalInLibrary == 0 && state.heroItem == null && state.continueReading.isEmpty() -> {
+                    state.totalInLibrary == 0 && state.heroItems.isEmpty() && state.continueReading.isEmpty() -> {
                         item(key = "empty_home") {
                             EmptyScreen(
                                 message = stringResource(MR.strings.kuro_home_empty_title) +
@@ -298,14 +307,21 @@ fun KuroHomeScreen(
                         state.visibleSections.forEach { section ->
                             when (section) {
                                 KuroHomeSection.HERO_WIDGET -> {
-                                    val hero = state.heroItem
-                                    if (hero != null) {
+                                    if (state.heroItems.isNotEmpty()) {
                                         item(key = "section_hero") {
-                                            KuroHeroResumeWidget(
-                                                item = hero,
-                                                onClickManga = { onClickManga(hero.history.mangaId) },
+                                            KuroHomeHero(
+                                                items = state.heroItems,
+                                                topPadding = contentPadding.calculateTopPadding(),
+                                                onClickManga = { onClickManga(it.history.mangaId) },
                                                 onClickResume = {
-                                                    onClickResume(hero.history.mangaId, hero.history.chapterId)
+                                                    onClickResume(it.history.mangaId, it.history.chapterId)
+                                                },
+                                                scrollOffsetProvider = {
+                                                    if (isHeroAtTop && listState.firstVisibleItemIndex == 0) {
+                                                        listState.firstVisibleItemScrollOffset.toFloat()
+                                                    } else {
+                                                        0f
+                                                    }
                                                 },
                                             )
                                         }
@@ -316,7 +332,7 @@ fun KuroHomeScreen(
                                     val goal = state.dailyGoal
                                     if (goal != null) {
                                         item(key = "section_daily_goal") {
-                                            KuroDailyGoalCard(goal = goal, onClick = onClickViewStats)
+                                            KuroDailyGoalLine(goal = goal, onClick = onClickViewStats)
                                         }
                                     }
                                 }
@@ -723,162 +739,66 @@ private fun KuroSearchResultsHeader(
 }
 
 @Composable
-private fun KuroHeroResumeWidget(
-    item: KuroContinueItem,
-    onClickManga: () -> Unit,
-    onClickResume: () -> Unit,
-) {
-    val brush = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-    )
-    ElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
-        onClick = onClickManga,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(brush)
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MangaCover.Book(
-                data = item.history.coverData,
-                modifier = Modifier.width(82.dp),
-                shape = RoundedCornerShape(12.dp),
-                onClick = onClickManga,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringResource(MR.strings.kuro_home_section_continue),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = item.history.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.history.chapterNumber > -1) {
-                    Text(
-                        text = stringResource(
-                            MR.strings.kuro_home_chapter_fmt,
-                            formatChapterNumber(item.history.chapterNumber),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val lib = item.libraryManga
-                if (lib != null && lib.unreadCount > 0) {
-                    val progress = (lib.readCount.toFloat() / lib.totalChapters.toFloat()).coerceIn(0f, 1f)
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
-                    )
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Button(
-                    onClick = onClickResume,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(MR.strings.kuro_home_resume))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KuroDailyGoalCard(
+private fun KuroDailyGoalLine(
     goal: KuroDailyGoal,
     onClick: () -> Unit,
 ) {
-    val remaining = (goal.target - goal.chaptersRead).coerceAtLeast(0)
-    Surface(
-        onClick = onClick,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(20.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { (goal.chaptersRead.toFloat() / goal.target).coerceIn(0f, 1f) },
-                    modifier = Modifier.size(56.dp),
-                    strokeWidth = 5.dp,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
-                Text(
-                    text = "${goal.chaptersRead}/${goal.target}",
-                    style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
-            Column(
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = stringResource(MR.strings.kuro_home_section_goal),
+                style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            )
+            if (goal.streakDays > 0) {
                 Text(
-                    text = stringResource(MR.strings.kuro_home_section_goal),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = if (remaining == 0) {
-                        stringResource(MR.strings.kuro_home_goal_done)
-                    } else {
-                        pluralStringResource(MR.plurals.kuro_home_goal_remaining, count = remaining, remaining)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(MR.strings.kuro_home_streak) + " " +
+                        pluralStringResource(MR.plurals.day, count = goal.streakDays, goal.streakDays),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (goal.streakDays > 0) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(MR.strings.kuro_home_streak),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = pluralStringResource(MR.plurals.day, count = goal.streakDays, goal.streakDays),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+            Text(
+                text = if (goal.chaptersRead >= goal.target) {
+                    stringResource(MR.strings.kuro_home_goal_done)
+                } else {
+                    stringResource(MR.strings.kuro_manga_read_of_total, goal.chaptersRead, goal.target)
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (goal.target <= MAX_GOAL_SEGMENTS) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(goal.target) { index ->
+                    val color = if (index < goal.chaptersRead) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(color),
                     )
                 }
             }
+        } else {
+            LinearProgressIndicator(
+                progress = { (goal.chaptersRead.toFloat() / goal.target).coerceIn(0f, 1f) },
+                drawStopIndicator = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp),
+            )
         }
     }
 }
@@ -1102,7 +1022,7 @@ private fun KuroSectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
         TextButton(onClick = onClickAction) {
@@ -1146,13 +1066,25 @@ private fun KuroContinueGridCard(
                 onClick = onClickResume,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(6.dp)
+                    .padding(horizontal = 6.dp, vertical = 10.dp)
                     .size(34.dp),
             ) {
                 Icon(
                     imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
                     contentDescription = stringResource(MR.strings.kuro_home_resume),
                     modifier = Modifier.size(18.dp),
+                )
+            }
+            val libraryManga = item.libraryManga
+            if (libraryManga != null && libraryManga.totalChapters > 0) {
+                LinearProgressIndicator(
+                    progress = { libraryManga.readCount.toFloat() / libraryManga.totalChapters },
+                    drawStopIndicator = {},
+                    trackColor = Color.Black.copy(alpha = 0.5f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(4.dp),
                 )
             }
         }
@@ -1395,3 +1327,5 @@ private fun statusDisplayName(status: MangaStatus): String = when (status) {
     MangaStatus.Upcoming -> stringResource(MR.strings.upcoming)
     else -> stringResource(MR.strings.unknown)
 }
+
+private const val MAX_GOAL_SEGMENTS = 10

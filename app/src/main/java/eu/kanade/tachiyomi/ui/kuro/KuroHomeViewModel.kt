@@ -33,7 +33,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -181,9 +186,25 @@ class KuroHomeViewModel(
         )
     }
 
+    // Kept so the resume button does not lose its chapter each time the page is shown again
+    private var lastNextChapterNumbers = emptyMap<Long, Double?>()
+
+    private val nextChapterNumbersFlow = dataFlow
+        .map { snapshot -> snapshot.recentHistory.take(HERO_ITEMS).map { it.mangaId to it.chapterId } }
+        .distinctUntilChanged()
+        .mapLatest { entries ->
+            entries.associate { (mangaId, chapterId) ->
+                val nextChapter = getNextChapters.await(mangaId, chapterId, onlyUnread = false).firstOrNull()
+                mangaId to nextChapter?.chapterNumber
+            }
+        }
+        .onEach { lastNextChapterNumbers = it }
+        .onStart { emit(lastNextChapterNumbers) }
+
     private val homeOptionsFlow = combine(
         kuroFeaturePreferences.rouletteEnabled.changes(),
         kuroStatsPreferences.dailyChapterGoal.changes(),
+        nextChapterNumbersFlow,
         ::HomeOptions,
     )
 
@@ -218,9 +239,7 @@ class KuroHomeViewModel(
         val library = snapshot.library
         val libraryById = library.associateBy { it.id }
 
-        val continueItems = snapshot.history
-            .distinctBy { it.mangaId }
-            .take(15)
+        val continueItems = snapshot.recentHistory
             .map { h ->
                 val libManga = libraryById[h.mangaId]
                 val srcName = libManga?.let { snapshot.sourceNames[it.manga.source] } ?: ""
@@ -228,11 +247,15 @@ class KuroHomeViewModel(
                     history = h,
                     libraryManga = libManga,
                     sourceName = srcName,
+                    nextChapterNumber = options.nextChapterNumbers[h.mangaId],
                 )
             }
 
-        val heroItem = continueItems.firstOrNull()
-            .takeIf { KuroHomeSection.HERO_WIDGET !in layout.hiddenSections }
+        val heroItems = if (KuroHomeSection.HERO_WIDGET in layout.hiddenSections) {
+            emptyList()
+        } else {
+            continueItems.take(HERO_ITEMS)
+        }
 
         val recentlyAdded = library
             .sortedByDescending { it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
@@ -381,9 +404,9 @@ class KuroHomeViewModel(
             availableLanguages = languages,
             availableSources = sourceOptions,
             categories = snapshot.categories,
-            heroItem = heroItem,
+            heroItems = heroItems,
             dailyGoal = dailyGoal,
-            continueReading = continueItems.filterNot { it == heroItem },
+            continueReading = continueItems.drop(heroItems.size),
             recentlyAdded = recentlyAdded,
             favorites = favorites,
             recommendationsEnabled = rec.enabled,
@@ -498,11 +521,14 @@ class KuroHomeViewModel(
         val sourceNames: Map<Long, String>,
         val sourceLanguages: Map<Long, String>,
         val hiddenMangaIds: Set<Long> = emptySet(),
-    )
+    ) {
+        val recentHistory = history.distinctBy { it.mangaId }.take(15)
+    }
 
     private data class HomeOptions(
         val rouletteEnabled: Boolean,
         val dailyChapterGoal: Int,
+        val nextChapterNumbers: Map<Long, Double?>,
     )
 
     private data class FilterCriteria(
@@ -547,6 +573,7 @@ data class KuroContinueItem(
     val history: HistoryWithRelations,
     val libraryManga: LibraryManga?,
     val sourceName: String,
+    val nextChapterNumber: Double?,
 )
 
 @Immutable
@@ -580,7 +607,7 @@ data class KuroHomeState(
     val availableLanguages: List<String> = emptyList(),
     val availableSources: List<KuroSourceOption> = emptyList(),
     val categories: List<Category> = emptyList(),
-    val heroItem: KuroContinueItem? = null,
+    val heroItems: List<KuroContinueItem> = emptyList(),
     val dailyGoal: KuroDailyGoal? = null,
     val continueReading: List<KuroContinueItem> = emptyList(),
     val recentlyAdded: List<LibraryManga> = emptyList(),
@@ -601,3 +628,5 @@ data class KuroHomeState(
     val visibleSections: List<KuroHomeSection>
         get() = sectionOrder.filterNot { it in hiddenSections }
 }
+
+private const val HERO_ITEMS = 4
