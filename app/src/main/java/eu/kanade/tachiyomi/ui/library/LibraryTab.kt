@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
@@ -23,12 +22,14 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
+import eu.kanade.presentation.library.LibrarySettingsPage
 import eu.kanade.presentation.library.components.LibraryContent
+import eu.kanade.presentation.library.components.LibraryQuickFilters
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
-import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
+import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -42,10 +43,11 @@ import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
 import mihon.core.navigation.UpdatesRoute
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.Help
+import mihon.icons.materialsymbols.rounded.Explore
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -116,7 +118,7 @@ fun LibraryTab() {
                 onClickUnselectAll = viewModel::clearSelection,
                 onClickSelectAll = viewModel::selectAll,
                 onClickInvertSelection = viewModel::invertSelection,
-                onClickFilter = viewModel::showSettingsDialog,
+                onClickFilter = { viewModel.showSettingsDialog() },
                 onClickRefresh = { scope.launch { val _ = onClickRefresh(state.activeCategory) } },
                 onClickGlobalUpdate = { scope.launch { val _ = onClickRefresh(null) } },
                 onClickOpenRandomManga = {
@@ -182,15 +184,14 @@ fun LibraryTab() {
                 LoadingScreen(Modifier.padding(contentPadding))
             }
             state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                val handler = LocalUriHandler.current
                 EmptyScreen(
                     stringRes = MR.strings.information_empty_library,
                     modifier = Modifier.padding(contentPadding),
                     actions = listOf(
                         EmptyScreenAction(
-                            stringRes = MR.strings.getting_started_guide,
-                            icon = MaterialSymbols.AutoMirroredRounded.Help,
-                            onClick = { handler.openUri(GETTING_STARTED_URL) },
+                            stringRes = MR.strings.kuro_tab_discover,
+                            icon = MaterialSymbols.Rounded.Explore,
+                            onClick = { resultBus.sendResult<TabEvent>(TabEvent.Browse()) },
                         ),
                     ),
                 )
@@ -224,6 +225,14 @@ fun LibraryTab() {
                     onClickNewChapters = { navigator.push(UpdatesRoute) },
                     newestUpdate = state.libraryData.newestUpdate?.takeIf { it.hasChaptersNewerThan(1.days) },
                     onReadManga = onReadManga,
+                    quickFilters = {
+                        LibraryQuickFilters(
+                            preferences = settingsViewModel.libraryPreferences,
+                            sort = state.activeCategory.sort,
+                            onClickSort = { viewModel.showSettingsDialog(LibrarySettingsPage.Sort) },
+                            onToggleFilter = settingsViewModel::toggleFilter,
+                        )
+                    },
                 )
             }
         }
@@ -236,6 +245,7 @@ fun LibraryTab() {
                 onDismissRequest = onDismissRequest,
                 viewModel = settingsViewModel,
                 category = state.activeCategory,
+                initialPage = dialog.page,
             )
         }
         is LibraryViewModel.Dialog.ChangeCategory -> {

@@ -42,10 +42,11 @@ fun LibraryPager(
     onClickManga: (Category, LibraryManga) -> Unit,
     onLongClickManga: (Category, LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
-    header: (@Composable () -> Unit)?,
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     HorizontalPager(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         state = state,
         verticalAlignment = Alignment.Top,
     ) { page ->
@@ -62,6 +63,7 @@ fun LibraryPager(
                 hasActiveFilters = hasActiveFilters,
                 contentPadding = contentPadding,
                 onGlobalSearchClicked = onGlobalSearchClicked,
+                header = header,
             )
             return@HorizontalPager
         }
@@ -132,6 +134,7 @@ private fun LibraryPagerEmptyScreen(
     hasActiveFilters: Boolean,
     contentPadding: PaddingValues,
     onGlobalSearchClicked: () -> Unit,
+    header: @Composable () -> Unit,
 ) {
     val msg = when {
         !searchQuery.isNullOrEmpty() -> MR.strings.no_results_found
@@ -145,6 +148,7 @@ private fun LibraryPagerEmptyScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
+        header()
         if (!searchQuery.isNullOrEmpty()) {
             GlobalSearchItem(
                 modifier = Modifier

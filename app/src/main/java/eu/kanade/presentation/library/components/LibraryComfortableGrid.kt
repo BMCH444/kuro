@@ -23,7 +23,7 @@ internal fun LibraryComfortableGrid(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
-    header: (@Composable () -> Unit)?,
+    header: @Composable () -> Unit,
 ) {
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
@@ -35,14 +35,19 @@ internal fun LibraryComfortableGrid(
 
         items(
             items = items,
+            key = { it.id },
             contentType = { "library_comfortable_grid_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             MangaComfortableGridItem(
+                modifier = Modifier.animateItem(),
                 isSelected = manga.id in selection,
                 title = manga.title,
                 titleMaxLines = 1,
                 subtitle = readingStateText(libraryItem),
+                readFraction = with(libraryItem.libraryManga) {
+                    if (totalChapters > 0) readCount / totalChapters.toFloat() else 0f
+                },
                 coverData = MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,

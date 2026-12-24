@@ -23,7 +23,7 @@ internal fun LibraryList(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
-    header: (@Composable () -> Unit)?,
+    header: @Composable () -> Unit,
 ) {
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -39,16 +39,16 @@ internal fun LibraryList(
             }
         }
 
-        if (header != null) {
-            item(contentType = "library_header") { header() }
-        }
+        item(contentType = "library_header") { header() }
 
         items(
             items = items,
+            key = { it.id },
             contentType = { "library_list_item" },
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             MangaListItem(
+                modifier = Modifier.animateItem(),
                 isSelected = manga.id in selection,
                 title = manga.title,
                 coverData = MangaCover(

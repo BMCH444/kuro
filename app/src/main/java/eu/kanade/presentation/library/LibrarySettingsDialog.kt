@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -38,14 +39,18 @@ import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
+enum class LibrarySettingsPage { Filter, Sort, Display }
+
 @Composable
 fun LibrarySettingsDialog(
     onDismissRequest: () -> Unit,
     viewModel: LibrarySettingsViewModel,
     category: Category?,
+    initialPage: LibrarySettingsPage,
 ) {
     TabbedDialog(
         onDismissRequest = onDismissRequest,
+        pagerState = rememberPagerState(initialPage.ordinal) { LibrarySettingsPage.entries.size },
         tabTitles = listOf(
             stringResource(MR.strings.action_filter),
             stringResource(MR.strings.action_sort),
@@ -57,15 +62,15 @@ fun LibrarySettingsDialog(
                 .padding(vertical = TabbedDialogPaddings.Vertical)
                 .verticalScroll(rememberScrollState()),
         ) {
-            when (page) {
-                0 -> FilterPage(
+            when (LibrarySettingsPage.entries[page]) {
+                LibrarySettingsPage.Filter -> FilterPage(
                     viewModel = viewModel,
                 )
-                1 -> SortPage(
+                LibrarySettingsPage.Sort -> SortPage(
                     category = category,
                     viewModel = viewModel,
                 )
-                2 -> DisplayPage(
+                LibrarySettingsPage.Display -> DisplayPage(
                     viewModel = viewModel,
                 )
             }

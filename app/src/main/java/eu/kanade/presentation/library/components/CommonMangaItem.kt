@@ -83,6 +83,7 @@ fun MangaCompactGridItem(
     coverData: MangaCoverModel,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     title: String? = null,
     onClickContinueReading: (() -> Unit)? = null,
@@ -95,6 +96,7 @@ fun MangaCompactGridItem(
         isSelected = isSelected,
         onClick = onClick,
         onLongClick = onLongClick,
+        modifier = modifier,
     ) {
         MangaGridCover(
             cover = {
@@ -207,6 +209,8 @@ fun MangaComfortableGridItem(
     title: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    readFraction: Float? = null,
     isSelected: Boolean = false,
     titleMaxLines: Int = 2,
     subtitle: String? = null,
@@ -220,6 +224,7 @@ fun MangaComfortableGridItem(
         isSelected = isSelected,
         onClick = onClick,
         onLongClick = onLongClick,
+        modifier = modifier,
     ) {
         Column {
             MangaGridCover(
@@ -247,6 +252,12 @@ fun MangaComfortableGridItem(
                     }
                 },
             )
+            if (readFraction != null) {
+                ReadProgressLine(
+                    fraction = readFraction,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp),
+                )
+            }
             GridItemTitle(
                 modifier = Modifier.padding(4.dp),
                 title = title,
@@ -265,6 +276,28 @@ fun MangaComfortableGridItem(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ReadProgressLine(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
     }
 }
 
@@ -408,6 +441,7 @@ fun MangaListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     badge: @Composable (RowScope.() -> Unit),
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
@@ -417,7 +451,7 @@ fun MangaListItem(
         val interactionSource = remember { MutableInteractionSource() }
         val cardShape = RoundedCornerShape(16.dp)
         Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.96f),
@@ -479,7 +513,7 @@ fun MangaListItem(
         return
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .selectedBackground(isSelected)
             .height(56.dp)
             .combinedClickable(

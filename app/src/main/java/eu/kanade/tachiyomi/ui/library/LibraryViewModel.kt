@@ -17,6 +17,7 @@ import eu.kanade.core.util.fastFilterNot
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.presentation.library.LibrarySettingsPage
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
@@ -651,8 +652,8 @@ class LibraryViewModel(
         return state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
     }
 
-    fun showSettingsDialog() {
-        dialog.update { Dialog.SettingsSheet }
+    fun showSettingsDialog(page: LibrarySettingsPage = LibrarySettingsPage.Filter) {
+        dialog.update { Dialog.SettingsSheet(page) }
     }
 
     private data class LastSelection(val categoryId: Long, val mangaId: Long)
@@ -782,7 +783,7 @@ class LibraryViewModel(
     }
 
     sealed interface Dialog {
-        data object SettingsSheet : Dialog
+        data class SettingsSheet(val page: LibrarySettingsPage) : Dialog
         data class ChangeCategory(
             val manga: List<Manga>,
             val initialSelection: List<CheckboxState<Category>>,

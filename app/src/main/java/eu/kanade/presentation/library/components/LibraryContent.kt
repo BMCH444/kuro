@@ -1,5 +1,6 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -14,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.coroutines.delay
@@ -46,8 +49,9 @@ fun LibraryContent(
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
     newChaptersCount: Int,
-    onClickNewChapters: (() -> Unit)?,
+    onClickNewChapters: () -> Unit,
     newestUpdate: LibraryItem?,
+    quickFilters: @Composable () -> Unit,
     onReadManga: (LibraryManga) -> Unit,
 ) {
     Column(
@@ -62,20 +66,23 @@ fun LibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
-        val hasPages = categories.size > 1 || categories.any { !it.isSystemCategory }
-        if (showPageTabs && categories.isNotEmpty() && (hasPages || onClickNewChapters != null)) {
+        val shelvesState = rememberLibraryShelvesState()
+        LaunchedEffect(pagerState.currentPage) { shelvesState.open() }
+        if (showPageTabs && categories.isNotEmpty()) {
             LaunchedEffect(categories) {
                 if (categories.size <= pagerState.currentPage) {
                     pagerState.scrollToPage(categories.size - 1)
                 }
             }
-            LibraryTabs(
+            LibraryShelves(
+                state = shelvesState,
                 categories = categories,
-                pagerState = pagerState,
+                currentPage = pagerState.currentPage.coerceAtMost(categories.lastIndex),
                 getItemCountForCategory = getItemCountForCategory,
+                getItemsForCategory = getItemsForCategory,
                 newChaptersCount = newChaptersCount,
                 onClickNewChapters = onClickNewChapters,
-                onTabItemClick = {
+                onClickCategory = {
                     scope.launch {
                         pagerState.animateScrollToPage(it)
                     }
@@ -98,6 +105,7 @@ fun LibraryContent(
         ) {
             LibraryPager(
                 state = pagerState,
+                modifier = Modifier.nestedScroll(shelvesState.nestedScrollConnection),
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 hasActiveFilters = hasActiveFilters,
                 selection = selection,
@@ -116,17 +124,22 @@ fun LibraryContent(
                 },
                 onLongClickManga = onToggleRangeSelection,
                 onClickContinueReading = onContinueReadingClicked,
-                header = newestUpdate
-                    ?.takeIf { selection.isEmpty() && searchQuery.isNullOrEmpty() }
-                    ?.let { item ->
-                        {
+                header = {
+                    Column(
+                        modifier = Modifier.padding(bottom = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        quickFilters()
+                        if (newestUpdate != null && searchQuery.isNullOrEmpty()) {
                             LibraryNewChapterCard(
-                                item = item,
-                                onClick = { onClickManga(item.id) },
-                                onClickRead = { onReadManga(item.libraryManga) },
+                                item = newestUpdate,
+                                onClick = { onClickManga(newestUpdate.id) },
+                                onClickRead = { onReadManga(newestUpdate.libraryManga) },
+                                modifier = Modifier.padding(horizontal = 6.dp),
                             )
                         }
-                    },
+                    }
+                },
             )
         }
 
