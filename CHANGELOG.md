@@ -53,6 +53,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - The Me tab lists everything in two groups, My library and App, and help and support moved into About
 - Home is shorter: reading history moved to the top bar, and what already has its own page is gone
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
+- Reading mode and rotation in the reader show what is in use and change with one tap
 - The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
 - The reader light button opens one sheet with brightness, warmth and page colours, and the reader settings no longer repeat what already has its own button
 - Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read
