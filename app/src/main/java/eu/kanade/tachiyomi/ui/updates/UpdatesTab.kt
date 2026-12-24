@@ -6,19 +6,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation3.runtime.result.LocalResultEventBus
-import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.updates.UpdateScreen
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.UpdatesFilterDialog
-import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
-import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel.Event
 import kotlinx.coroutines.flow.collectLatest
-import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.UpcomingRoute
@@ -31,7 +26,6 @@ fun UpdatesTab(
 ) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
-    val resultBus = LocalResultEventBus.current
     val viewModel = metroViewModel<UpdatesViewModel>()
     val settingsViewModel = metroViewModel<UpdatesSettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,20 +88,10 @@ fun UpdatesTab(
         }
     }
 
-    LaunchedEffect(state.selectionMode) {
-        resultBus.sendResult(
-            result = ShowBottomNavEvent(!state.selectionMode),
-        )
-    }
-
     LaunchedEffect(state.isLoading) {
         if (!state.isLoading) {
             (context as? MainActivity)?.ready = true
         }
-    }
-
-    ResultEffect<Unit>(resultKey = TopLevelRoute.Updates.reselectEventKey) {
-        navigator.push(DownloadQueueRoute)
     }
 
     DisposableEffect(Unit) {

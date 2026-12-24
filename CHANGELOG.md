@@ -46,6 +46,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- New floating bottom bar, where a moon glides to the tab you open
 - Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
 - Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
@@ -79,6 +80,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- The old tab layout and the update count on Discover, which now shows waiting source updates in its own card
 - Remove the old Browse page with its separate Sources, Extensions and Migrate tabs; they are all under Manage in Discover
 - Remove "Custom hardware bitmap threshold" and "Custom display profile" advanced settings ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3786](https://github.com/mihonapp/mihon/pull/3786))
 - Drop support for extensions built for extension library 1.4 ([@AntsyLich](https://github.com/AntsyLich))

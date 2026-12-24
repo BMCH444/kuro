@@ -74,7 +74,6 @@ fun LibraryTab() {
     val securityPreferences = remember { context.appGraph.securityPreferences }
     val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
     val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
-    val hasKuroTabs by remember { context.appGraph.uiPreferences }.kuroHomeEnabled.collectAsState()
     val newChaptersCount by remember { context.appGraph.libraryPreferences }.newUpdatesCount.collectAsState()
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
@@ -222,7 +221,7 @@ fun LibraryTab() {
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
                     newChaptersCount = newChaptersCount,
-                    onClickNewChapters = { navigator.push(UpdatesRoute) }.takeIf { hasKuroTabs },
+                    onClickNewChapters = { navigator.push(UpdatesRoute) },
                     newestUpdate = state.libraryData.newestUpdate?.takeIf { it.hasChaptersNewerThan(1.days) },
                     onReadManga = onReadManga,
                 )

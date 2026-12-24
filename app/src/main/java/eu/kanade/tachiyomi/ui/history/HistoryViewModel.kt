@@ -150,12 +150,6 @@ class HistoryViewModel(
         return stealth.secretMangaIds + fromCats
     }
 
-    suspend fun getNextChapter(): Chapter? {
-        val hiddenIds = currentHiddenMangaIds()
-        return getNextChapters.await(onlyUnread = false)
-            .firstOrNull { it.mangaId !in hiddenIds }
-    }
-
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {
         viewModelScope.launch {
             sendNextChapterEvent(getNextChapters.await(mangaId, chapterId, onlyUnread = false))

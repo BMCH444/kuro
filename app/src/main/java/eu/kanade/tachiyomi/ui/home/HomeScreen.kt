@@ -5,22 +5,29 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -28,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -40,14 +46,10 @@ import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
-import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.kuro.KuroHomeTab
 import eu.kanade.tachiyomi.ui.library.LibrarySearchEvent
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
-import eu.kanade.tachiyomi.ui.updates.UpdatesTab
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.DownloadQueueRoute
@@ -67,6 +69,7 @@ import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.LocalFloatingBarHeight
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -105,30 +108,6 @@ sealed interface TopLevelRoute : NavKey {
     }
 
     @Serializable
-    data object Updates : TopLevelRoute {
-        @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.animated_updates)
-            return TabOptions(
-                title = stringResource(MR.strings.label_recent_updates),
-                icon = rememberAnimatedVectorPainter(image, isSelected),
-            )
-        }
-    }
-
-    @Serializable
-    data object History : TopLevelRoute {
-        @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.animated_history)
-            return TabOptions(
-                title = stringResource(MR.strings.label_recent_manga),
-                icon = rememberAnimatedVectorPainter(image, isSelected),
-            )
-        }
-    }
-
-    @Serializable
     data object Browse : TopLevelRoute {
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
@@ -156,54 +135,57 @@ sealed interface TopLevelRoute : NavKey {
 
 @Composable
 fun HomeScreen() {
-    val context = LocalContext.current
-    val uiPreferences = remember { context.appGraph.uiPreferences }
-    val kuroHomeEnabled by uiPreferences.kuroHomeEnabled.collectAsState()
-    val tabs = if (kuroHomeEnabled) KURO_TABS else CLASSIC_TABS
-    val updatesTab = if (kuroHomeEnabled) TopLevelRoute.Library else TopLevelRoute.Updates
-
-    val tabNavigator = rememberNavigator(if (kuroHomeEnabled) TopLevelRoute.Home else TopLevelRoute.Library)
+    val tabNavigator = rememberNavigator(TopLevelRoute.Home)
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
-    val tabletUi = isTabletUi()
-    val navigationSuiteType = if (tabletUi) {
-        NavigationSuiteType.NavigationRail
-    } else {
-        NavigationSuiteType.NavigationBar
-    }
-    val navigationSuiteState = rememberNavigationSuiteScaffoldState()
-    LaunchedEffect(navigationSuiteState, tabletUi) {
-        if (tabletUi) navigationSuiteState.show()
-    }
-    LaunchedEffect(kuroHomeEnabled) {
-        if (kuroHomeEnabled && tabNavigator.current !in KURO_TABS) {
-            tabNavigator.replaceAll(TopLevelRoute.Home)
-        } else if (!kuroHomeEnabled && tabNavigator.current == TopLevelRoute.Home) {
-            tabNavigator.replaceAll(TopLevelRoute.Library)
-        }
-    }
-
-    ResultEffect<ShowBottomNavEvent> {
-        if (tabletUi || it.visible) {
-            navigationSuiteState.show()
+    var isBarVisible by remember { mutableStateOf(true) }
+    val selectedTab = TABS.find { it == tabNavigator.current } ?: TopLevelRoute.Home
+    val onClickTab: (TopLevelRoute) -> Unit = { tab ->
+        if (tab == selectedTab) {
+            resultEventBus.sendResult(resultKey = tab.reselectEventKey, result = Unit)
         } else {
-            navigationSuiteState.hide()
+            tabNavigator.replaceAll(tab)
         }
     }
 
-    NavigationSuiteScaffold(
-        navigationSuiteType = navigationSuiteType,
-        state = navigationSuiteState,
-        navigationSuiteColors = NavigationSuiteDefaults.colors(
-            navigationRailContainerColor = MaterialTheme.colorScheme
-                .surfaceColorAtElevation(3.dp),
-        ),
-        navigationItemVerticalArrangement = Arrangement.Center,
-        navigationItems = {
-            tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType, updatesTab) }
-        },
-    ) {
-        HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
+    ResultEffect<ShowBottomNavEvent> { isBarVisible = it.visible }
+
+    if (isTabletUi()) {
+        Row {
+            NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(
+                    modifier = Modifier.fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    TABS.fastForEach { tab ->
+                        RailItem(tab = tab, isSelected = tab == selectedTab, onClick = { onClickTab(tab) })
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .consumeWindowInsets(NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)),
+            ) {
+                HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
+            }
+        }
+    } else {
+        Box {
+            CompositionLocalProvider(
+                LocalFloatingBarHeight provides if (isBarVisible) KuroNavigationBarHeight else 0.dp,
+            ) {
+                HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
+            }
+            KuroNavigationBar(
+                tabs = TABS,
+                selectedTab = selectedTab,
+                isVisible = isBarVisible,
+                badge = { tabBadge(it) },
+                onClickTab = onClickTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 
     ResultEffect<TabEvent> {
@@ -214,18 +196,12 @@ fun HomeScreen() {
                 TopLevelRoute.Library
             }
             TabEvent.Updates -> {
-                if (kuroHomeEnabled) {
-                    navigator.push(UpdatesRoute)
-                    return@ResultEffect
-                }
-                TopLevelRoute.Updates
+                navigator.push(UpdatesRoute)
+                return@ResultEffect
             }
             TabEvent.History -> {
-                if (kuroHomeEnabled) {
-                    navigator.push(HistoryRoute)
-                    return@ResultEffect
-                }
-                TopLevelRoute.History
+                navigator.push(HistoryRoute)
+                return@ResultEffect
             }
             is TabEvent.Browse -> {
                 if (it.toExtensions) resultEventBus.sendResult(BrowseShowExtensionsEvent)
@@ -269,14 +245,6 @@ private fun HomeTabNavigatorDisplay(tabNavigator: Navigator) {
                 LibraryTab()
             }
 
-            entry<TopLevelRoute.Updates> {
-                UpdatesTab()
-            }
-
-            entry<TopLevelRoute.History> {
-                HistoryTab()
-            }
-
             entry<TopLevelRoute.Browse> {
                 BrowseTab()
             }
@@ -289,113 +257,47 @@ private fun HomeTabNavigatorDisplay(tabNavigator: Navigator) {
 }
 
 @Composable
-private fun NavigationSuiteItem(
+private fun RailItem(
     tab: TopLevelRoute,
-    tabNavigator: Navigator,
-    navigationSuiteType: NavigationSuiteType,
-    updatesTab: TopLevelRoute,
+    isSelected: Boolean,
+    onClick: () -> Unit,
 ) {
-    val resultEventBus = LocalResultEventBus.current
-    val selected = tabNavigator.current == tab
-    val options = tab.options(selected)
-
-    NavigationSuiteItem(
-        navigationSuiteType = navigationSuiteType,
-        selected = selected,
-        onClick = {
-            if (!selected) {
-                tabNavigator.replaceAll(tab)
-            } else {
-                resultEventBus.sendResult(
-                    resultKey = tab.reselectEventKey,
-                    result = Unit,
-                )
+    val options = tab.options(isSelected)
+    val badge = tabBadge(tab)
+    NavigationRailItem(
+        selected = isSelected,
+        onClick = onClick,
+        icon = {
+            BadgedBox(
+                badge = {
+                    if (badge != null) {
+                        Badge {
+                            Text(
+                                text = badge.text,
+                                modifier = Modifier.semantics { contentDescription = badge.description },
+                            )
+                        }
+                    }
+                },
+            ) {
+                Icon(painter = options.icon, contentDescription = null)
             }
         },
-        icon = {
-            Icon(
-                painter = options.icon,
-                contentDescription = options.title,
-            )
-        },
-        label = {
-            Text(
-                text = options.title,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        badge = tabBadge(tab, updatesTab),
+        label = { Text(text = options.title, maxLines = 1) },
     )
 }
 
 @Composable
-private fun tabBadgeCount(
-    tab: TopLevelRoute,
-    updatesTab: TopLevelRoute,
-): Int {
-    val context = LocalContext.current
-    val count by produceState(initialValue = 0, tab, updatesTab) {
-        val graph = context.appGraph
-        when (tab) {
-            updatesTab -> {
-                combine(
-                    graph.libraryPreferences.newShowUpdatesCount.changes(),
-                    graph.libraryPreferences.newUpdatesCount.changes(),
-                ) { show, count ->
-                    if (show) count else 0
-                }
-                    .collectLatest { value = it }
-            }
-
-            is TopLevelRoute.Browse -> {
-                graph.sourcePreferences.extensionUpdatesCount.changes()
-                    .collectLatest { value = it }
-            }
-
-            else -> value = 0
-        }
-    }
-    return count
-}
-
-@Composable
-private fun tabBadge(
-    tab: TopLevelRoute,
-    updatesTab: TopLevelRoute,
-): (@Composable () -> Unit)? {
-    val count = tabBadgeCount(tab, updatesTab)
-    if (count <= 0) return null
-    val badgeText = if (count > 99) "99+" else count.toString()
-    return {
-        Badge {
-            val desc = when (tab) {
-                updatesTab -> pluralStringResource(
-                    MR.plurals.notification_chapters_generic,
-                    count = count,
-                    count,
-                )
-
-                is TopLevelRoute.Browse -> pluralStringResource(
-                    MR.plurals.update_check_notification_ext_updates,
-                    count = count,
-                    count,
-                )
-
-                else -> null
-            }
-            Text(
-                text = badgeText,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier.semantics {
-                    if (desc != null) contentDescription = desc
-                },
-            )
-        }
-    }
+private fun tabBadge(tab: TopLevelRoute): TabBadge? {
+    if (tab != TopLevelRoute.Library) return null
+    val libraryPreferences = LocalContext.current.appGraph.libraryPreferences
+    val showsCount by remember { libraryPreferences.newShowUpdatesCount }.collectAsState()
+    val count by remember { libraryPreferences.newUpdatesCount }.collectAsState()
+    if (!showsCount || count <= 0) return null
+    return TabBadge(
+        text = if (count > 99) "99+" else count.toString(),
+        description = pluralStringResource(MR.plurals.notification_chapters_generic, count = count, count),
+    )
 }
 
 sealed interface TabEvent {
@@ -422,17 +324,9 @@ private val spec = materialFadeThroughIn(
     durationMillis = TabFadeDuration,
 ) togetherWith materialFadeThroughOut(durationMillis = TabFadeDuration)
 
-private val KURO_TABS: List<TopLevelRoute> = listOf(
+private val TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Home,
     TopLevelRoute.Library,
-    TopLevelRoute.Browse,
-    TopLevelRoute.More,
-)
-
-private val CLASSIC_TABS: List<TopLevelRoute> = listOf(
-    TopLevelRoute.Library,
-    TopLevelRoute.Updates,
-    TopLevelRoute.History,
     TopLevelRoute.Browse,
     TopLevelRoute.More,
 )

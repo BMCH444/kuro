@@ -33,8 +33,6 @@ class UiPreferences(
 
     val appFont: Preference<AppFont> = preferenceStore.getEnum("pref_kuro_app_font", AppFont.DEFAULT)
 
-    val kuroHomeEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_home_enabled", true)
-
     val kuroCinematicUiEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_cinematic_ui_enabled", true)
 
     val kuroMotionEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_motion_enabled", true)

@@ -126,11 +126,6 @@ data object SettingsAppearanceScreen : SearchableSettings {
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.kuroHomeEnabled,
-                    title = stringResource(MR.strings.kuro_pref_home_enabled),
-                    subtitle = stringResource(MR.strings.kuro_pref_home_enabled_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.kuroCinematicUiEnabled,
                     title = stringResource(MR.strings.kuro_pref_cinematic_ui),
                     subtitle = stringResource(MR.strings.kuro_pref_cinematic_ui_summary),
