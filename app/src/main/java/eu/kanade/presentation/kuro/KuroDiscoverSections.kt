@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.domain.kuro.KuroShelfGenre
+import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.tachiyomi.ui.kuro.KuroStorefrontFeedMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredroundedfilled.ViewList
@@ -115,7 +115,7 @@ fun KuroDiscoverSources(
 
 @Composable
 fun KuroDiscoverGenres(
-    genres: List<KuroShelfGenre>,
+    genres: List<KuroCanonicalGenre>,
     onOpenGenre: (String) -> Unit,
     onOpenAll: () -> Unit,
 ) {
@@ -135,12 +135,11 @@ fun KuroDiscoverGenres(
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(genres.take(DISCOVER_GENRES), key = { it.genre.id }) { item ->
+            items(genres.take(DISCOVER_GENRES), key = { it.id }) { genre ->
                 KuroGenreTile(
-                    item = item,
-                    onClick = { onOpenGenre(item.genre.id) },
-                    coverWidth = 40.dp,
-                    modifier = Modifier.size(width = 136.dp, height = 64.dp),
+                    genre = genre,
+                    onClick = { onOpenGenre(genre.id) },
+                    modifier = Modifier.width(136.dp),
                 )
             }
         }

@@ -49,6 +49,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Genres are shown with their own icon and colour instead of covers from your library
 - Give Home, Library and Me new icons that share the moon of the app logo
 - Livelier details: a moon rises as the app opens, waxes while pages load and greets you on empty ones, and badges and the heart move too
 - The Me tab lists everything in two groups, My library and App, and help and support moved into About

@@ -10,13 +10,13 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreResults
 import eu.kanade.domain.kuro.KuroGenreShelf
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
-import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.source.service.SourcePreferences
@@ -299,7 +299,7 @@ data class KuroGenreResult(val mangas: List<Manga>) {
 
 @Immutable
 data class KuroGenreExploreState(
-    val genres: List<KuroShelfGenre> = emptyList(),
+    val genres: List<KuroCanonicalGenre> = emptyList(),
     val savedSearches: List<KuroSavedGenreSearch> = emptyList(),
     val query: KuroGenreQuery? = null,
     val sources: List<KuroGenreSource> = emptyList(),

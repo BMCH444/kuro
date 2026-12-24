@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -56,18 +55,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreChipState
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
-import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.presentation.browse.components.InLibraryBadge
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.AppBar
@@ -225,9 +222,9 @@ private fun GenreShelf(
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     val normalizedFilter = remember(filter) { KuroCrossSourceGenreMatcher.normalizeToken(filter) }
-    val matches = state.genres.filter { item ->
-        val label = KuroCrossSourceGenreMatcher.normalizeToken(stringResource(item.genre.labelRes))
-        normalizedFilter in label || item.genre.normalizedAliases.any { normalizedFilter in it }
+    val matches = state.genres.filter { genre ->
+        val label = KuroCrossSourceGenreMatcher.normalizeToken(stringResource(genre.labelRes))
+        normalizedFilter in label || genre.normalizedAliases.any { normalizedFilter in it }
     }
 
     LazyVerticalGrid(
@@ -285,14 +282,13 @@ private fun GenreShelf(
                 }
             }
         }
-        items(matches, key = { it.genre.id }) { item ->
+        items(matches, key = { it.id }) { genre ->
             KuroGenreTile(
-                item = item,
-                onClick = { onOpenGenre(item.genre.id) },
+                genre = genre,
+                onClick = { onOpenGenre(genre.id) },
                 modifier = Modifier
                     .animateItem()
-                    .fillMaxWidth()
-                    .height(92.dp),
+                    .fillMaxWidth(),
             )
         }
         if (filter.isNotBlank() && matches.isEmpty()) {
@@ -305,54 +301,42 @@ private fun GenreShelf(
     }
 }
 
-/** A genre as a coloured card, with a cover from the library leaning in its corner. */
+/** A genre as a coloured card, with its icon showing faintly in the corner. */
 @Composable
 fun KuroGenreTile(
-    item: KuroShelfGenre,
+    genre: KuroCanonicalGenre,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    coverWidth: Dp = 58.dp,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val hue = remember(item.genre.id) {
-        val position = KuroCrossSourceGenreMatcher.CANONICAL_GENRES.indexOfFirst { it.id == item.genre.id }
-        (position * HUE_STEP) % 360f
-    }
+    val look = kuroGenreLook(genre.id)
     Box(
         modifier = modifier
+            .height(GenreTileHeight)
             .kuroSpringPress(interactionSource)
             .clip(GenreTileShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color.hsv(hue, saturation = 0.62f, value = 0.62f),
-                        Color.hsv((hue + 28f) % 360f, saturation = 0.75f, value = 0.3f),
-                    ),
-                ),
-            )
+            .background(look.brush)
             .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        if (item.cover != null) {
-            MangaCover.Book(
-                data = item.cover,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = coverWidth * 0.18f, y = coverWidth * 0.28f)
-                    .rotate(18f)
-                    .width(coverWidth),
-            )
-        }
+        Icon(
+            imageVector = look.icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.32f),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = 6.dp, y = 6.dp)
+                .rotate(-12f)
+                .size(GenreTileHeight),
+        )
         Text(
-            text = stringResource(item.genre.labelRes),
-            style = MaterialTheme.typography.titleMedium,
+            text = stringResource(genre.labelRes),
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = Color.White,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 14.dp, top = 12.dp, end = coverWidth * 0.8f),
+            modifier = Modifier.padding(start = 14.dp, end = 44.dp),
         )
     }
 }
@@ -604,12 +588,12 @@ private fun SourceChoiceSheet(
 @Composable
 private fun GenreFilterSheet(
     initialQuery: KuroGenreQuery,
-    genres: List<KuroShelfGenre>,
+    genres: List<KuroCanonicalGenre>,
     onApply: (KuroGenreQuery) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
     var query by remember { mutableStateOf(initialQuery) }
-    val knownIds = genres.map { it.genre.id }
+    val knownIds = genres.map { it.id }
     val customGenres = (initialQuery.included + initialQuery.excluded).filterNot { it in knownIds }
 
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
@@ -753,10 +737,9 @@ private fun SaveSearchDialog(
     )
 }
 
+private val GenreTileHeight = 60.dp
 private val GenreTileShape = RoundedCornerShape(18.dp)
 private val CoverShape = RoundedCornerShape(14.dp)
 
-// Keeps neighbouring genres far apart on the colour wheel
-private const val HUE_STEP = 137.5f
 private const val SKELETON_COUNT = 9
 private const val LOAD_MORE_DISTANCE = 6

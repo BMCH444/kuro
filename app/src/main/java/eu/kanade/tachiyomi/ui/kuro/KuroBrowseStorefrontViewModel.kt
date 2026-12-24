@@ -13,8 +13,8 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroGenreShelf
-import eu.kanade.domain.kuro.KuroShelfGenre
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.kuro.hiddenMangaIdsFlow
@@ -184,7 +184,7 @@ data class KuroBrowseStorefrontState(
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.CompactGrid,
     val extensionUpdatesCount: Int = 0,
     val isUpdatingExtensions: Boolean = false,
-    val genres: List<KuroShelfGenre> = emptyList(),
+    val genres: List<KuroCanonicalGenre> = emptyList(),
     val customPriorityOrder: List<Long> = emptyList(),
     val switcherOpen: Boolean = false,
     val switcherTab: KuroSwitcherTab = KuroSwitcherTab.CHOOSE_SITE,
