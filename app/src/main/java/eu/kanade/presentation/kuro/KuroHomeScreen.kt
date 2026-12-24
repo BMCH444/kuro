@@ -1,7 +1,6 @@
 package eu.kanade.presentation.kuro
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -201,8 +200,8 @@ fun KuroHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "filter_bar") {
-                    AnimatedVisibility(visible = filtersExpanded || state.activeFilterCount > 0) {
+                if (filtersExpanded || state.activeFilterCount > 0) {
+                    item(key = "filter_bar") {
                         KuroFilterBar(
                             state = state,
                             onSelectGenre = onSelectGenre,
