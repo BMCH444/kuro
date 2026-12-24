@@ -55,7 +55,6 @@ internal fun LibraryCompactGrid(
                 coverBadgeEnd = {
                     StatusBadge(status = libraryItem.badges.status)
                     LanguageBadge(
-                        isLocal = libraryItem.badges.isLocal,
                         sourceLanguage = libraryItem.badges.sourceLanguage,
                     )
                 },

@@ -9,7 +9,6 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.DoneAll
-import mihon.icons.materialsymbols.rounded.Folder
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import tachiyomi.domain.manga.model.MangaStatus
@@ -44,16 +43,9 @@ internal fun UnreadBadge(count: Long) {
 
 @Composable
 internal fun LanguageBadge(
-    isLocal: Boolean,
     sourceLanguage: String,
 ) {
-    if (isLocal) {
-        Badge(
-            imageVector = MaterialSymbols.Rounded.Folder,
-            color = MaterialTheme.colorScheme.tertiary,
-            iconColor = MaterialTheme.colorScheme.onTertiary,
-        )
-    } else if (sourceLanguage.isNotEmpty()) {
+    if (sourceLanguage.isNotEmpty()) {
         Badge(
             text = sourceLanguage.uppercase(),
             color = MaterialTheme.colorScheme.tertiary,
@@ -87,8 +79,7 @@ private fun BadgePreview() {
         Column {
             DownloadsBadge(count = 10)
             UnreadBadge(count = 10)
-            LanguageBadge(isLocal = true, sourceLanguage = "EN")
-            LanguageBadge(isLocal = false, sourceLanguage = "EN")
+            LanguageBadge(sourceLanguage = "EN")
         }
     }
 }

@@ -488,7 +488,6 @@
     <string name="theme_strawberrydaiquiri">Jordbær-Daiquiri</string>
     <string name="theme_midnightdusk">Midnattsskumring</string>
     <string name="theme_greenapple">Grønt eple</string>
-    <string name="action_display_local_badge">Lokal kilde</string>
     <string name="error_no_match">Ingen treff funnet</string>
     <string name="notification_incognito_text">Skru av inkognito-modus</string>
     <string name="theme_yotsuba">Yotsuba</string>

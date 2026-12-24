@@ -460,7 +460,6 @@
     <string name="off">Uit</string>
     <string name="on">Aan</string>
     <string name="categorized_display_settings">Instellingen per categorie voor sorteren en weergeven</string>
-    <string name="action_display_local_badge">Lokale bron</string>
     <string name="information_empty_category_dialog">Er zijn nog geen categorieën.</string>
     <string name="action_start_downloading_now">Begin nu met downloaden</string>
     <string name="about_dont_kill_my_app">Sommige fabrikanten hebben extra beperkingen op apps die achtergronddiensten uitschakelen. Informatie over hoe je dit kan oplossen kan je vinden op de deze website.</string>

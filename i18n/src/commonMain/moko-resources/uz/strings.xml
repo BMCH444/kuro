@@ -89,7 +89,6 @@
     <string name="action_previous_chapter">Oldingi bob</string>
     <string name="action_next_chapter">Keyingi bob</string>
     <string name="action_migrate">Ko\'chirish</string>
-    <string name="action_display_local_badge">Foydalanuvchi manbaasi</string>
     <string name="action_display_language_badge">Til</string>
     <string name="action_disable">O\'chirish</string>
     <string name="action_sort">Saralash</string>

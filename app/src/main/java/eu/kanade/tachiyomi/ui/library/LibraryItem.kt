@@ -31,7 +31,6 @@ data class LibraryItem(
     data class Badges(
         val downloadCount: Int,
         val unreadCount: Long,
-        val isLocal: Boolean,
         val sourceLanguage: String,
         val status: MangaStatus? = null,
     )

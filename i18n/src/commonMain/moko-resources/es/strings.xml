@@ -455,7 +455,6 @@
     <string name="pref_app_theme">Esquema de colores</string>
     <string name="action_start_downloading_now">Empezar la descarga</string>
     <string name="cancel_all_for_series">Cancelar todo para esta serie</string>
-    <string name="action_display_local_badge">Contenido local</string>
     <string name="about_dont_kill_my_app">Algunos fabricantes restringen aún más ciertas aplicaciones y detienen sus servicios en segundo plano. Esta página web tiene más información sobre cómo solucionarlo.</string>
     <string name="information_empty_category_dialog">Todavía no existen categorías.</string>
     <string name="error_no_match">No se han encontrado coincidencias</string>

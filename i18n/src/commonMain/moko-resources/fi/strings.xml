@@ -460,7 +460,6 @@
     <string name="theme_monet">Dynaaminen</string>
     <string name="theme_greenapple">Vihreä omena</string>
     <string name="label_default">Oletus</string>
-    <string name="action_display_local_badge">Laitteelle tallennettu manga</string>
     <string name="action_sort_count">Yhteenlaskettu manga</string>
     <string name="action_start_downloading_now">Aloita lataaminen nyt</string>
     <string name="theme_yinyang">Ying ja Yang</string>

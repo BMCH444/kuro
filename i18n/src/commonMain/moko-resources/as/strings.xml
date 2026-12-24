@@ -151,7 +151,6 @@
     <string name="action_display_list">তালিকা</string>
     <string name="action_display_cover_only_grid">কেৱল কভাৰ গ্ৰিড</string>
     <string name="action_display_download_badge">ডাউনলোড কৰা অধ্যায়</string>
-    <string name="action_display_local_badge">স্থানীয় উৎস</string>
     <string name="action_display_language_badge">ভাষা</string>
     <string name="action_display_show_tabs">শ্ৰেণীৰ টেব দেখুৱাওক</string>
     <string name="action_display_show_number_of_items">আইটেমৰ সংখ্যা দেখুৱাওক</string>

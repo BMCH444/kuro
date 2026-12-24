@@ -458,7 +458,6 @@
     <string name="manga_cover">Pabalat</string>
     <string name="off">Naka-off</string>
     <string name="on">Naka-on</string>
-    <string name="action_display_local_badge">Lokal na source</string>
     <string name="categorized_display_settings">Mga setting ng bawat kategorya para sa pagbubukod-bukod</string>
     <string name="information_empty_category_dialog">Wala ka pang kategorya.</string>
     <string name="tracking_guide">Gabay sa pag-track</string>

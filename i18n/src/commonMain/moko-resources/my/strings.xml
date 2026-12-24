@@ -133,7 +133,6 @@
     <string name="action_cancel_all">အားလုံးဖျက်မည်</string>
     <string name="cancel_all_for_series">ဤအကြောင်းအရာအားလုံးကိုဖျက်မည်</string>
     <string name="action_sort">စီမည်။</string>
-    <string name="action_display_local_badge">ဒေသခံဘေ့ခ််ပြသမည်</string>
     <string name="action_order_by_upload_date">ရက် အလိုက်</string>
     <string name="action_order_by_chapter_number">အခန်းနံပါတ် အလိုက်</string>
     <string name="action_newest">အသစ်ဆုံး</string>

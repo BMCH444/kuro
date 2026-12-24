@@ -63,7 +63,6 @@ internal fun LibraryList(
                     UnreadBadge(count = libraryItem.badges.unreadCount)
                     StatusBadge(status = libraryItem.badges.status)
                     LanguageBadge(
-                        isLocal = libraryItem.badges.isLocal,
                         sourceLanguage = libraryItem.badges.sourceLanguage,
                     )
                 },

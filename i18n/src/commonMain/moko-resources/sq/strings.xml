@@ -100,7 +100,6 @@
     <string name="action_filter">Filter</string>
     <string name="action_order_by_chapter_number">Sipas numrit të kapitullit</string>
     <string name="action_display_download_badge">Kapitujt e shkarkuar</string>
-    <string name="action_display_local_badge">Burimi lokal</string>
     <string name="action_display_comfortable_grid">Rrjetë e rehatshme</string>
     <string name="action_display_show_tabs">Shfaq skedat e kategorive</string>
     <string name="action_display_list">Lista</string>

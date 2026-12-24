@@ -102,7 +102,6 @@
     <string name="action_display_cover_only_grid">Toreya tenê wêneyî</string>
     <string name="action_display_download_badge">Beşên daxistî</string>
     <string name="action_display_unread_badge">Beşên nexwendî</string>
-    <string name="action_display_local_badge">Çavkanîya heremî</string>
     <string name="action_display_language_badge">Ziman</string>
     <string name="action_display_show_number_of_items">Jimara hêmanan nîşan bide</string>
     <string name="action_display_show_continue_reading_button">Bişkoka berdewamkirinê</string>

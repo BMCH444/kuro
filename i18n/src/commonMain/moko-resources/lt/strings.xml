@@ -107,7 +107,6 @@
     <string name="action_disable">Išjungti</string>
     <string name="action_display_show_number_of_items">Rodyti įrašų skaičių</string>
     <string name="action_display_show_tabs">Rodyti kategorijų korteles</string>
-    <string name="action_display_local_badge">Vietinis šaltinis</string>
     <string name="action_display_download_badge">Atsisiųsti skyriai</string>
     <string name="action_display_list">Sąrašas</string>
     <string name="action_display_comfortable_grid">Patogus tinklelis</string>

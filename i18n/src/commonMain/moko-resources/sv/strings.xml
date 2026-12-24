@@ -452,7 +452,6 @@
     <string name="local_invalid_format">Ogiltigt kapitelformat</string>
     <string name="chapter_not_found">Kapitlet hittades inte</string>
     <string name="restrictions">Begränsningar: %s</string>
-    <string name="action_display_local_badge">Lokal källa</string>
     <string name="off">Av</string>
     <string name="on">På</string>
     <string name="error_sharing_cover">Fel vid delning av omslag</string>

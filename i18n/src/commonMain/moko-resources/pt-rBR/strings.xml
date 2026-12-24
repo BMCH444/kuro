@@ -452,7 +452,6 @@
     <string name="local_invalid_format">Formato de capítulo inválido</string>
     <string name="chapter_not_found">Capítulo não encontrado</string>
     <string name="restrictions">Restrições: %s</string>
-    <string name="action_display_local_badge">Fonte local</string>
     <string name="off">Desligado</string>
     <string name="on">Ligado</string>
     <string name="error_sharing_cover">Erro ao compartilhar a capa</string>

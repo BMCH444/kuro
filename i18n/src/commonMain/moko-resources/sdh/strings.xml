@@ -93,7 +93,6 @@
     <string name="action_retry">دووبارەکردنەوە</string>
     <string name="action_display">پیشاندان</string>
     <string name="action_display_list">لیست</string>
-    <string name="action_display_local_badge">مانگای ناوخۆیی</string>
     <string name="action_display_language_badge">زمان</string>
     <string name="action_display_show_tabs">پیشاندانی خشتەبەندی کاتیگۆرییەکان</string>
     <string name="action_order_by_chapter_number">بە پێی ژمارەی چاپتەر</string>

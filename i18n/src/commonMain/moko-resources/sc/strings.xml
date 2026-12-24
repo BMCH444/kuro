@@ -454,7 +454,6 @@
     <string name="off">Istudadu</string>
     <string name="on">Allutu</string>
     <string name="restrictions">Restritziones: %s</string>
-    <string name="action_display_local_badge">Fontes locales</string>
     <string name="error_sharing_cover">B\'at àpidu un\'errore cumpartende sa cobertedda</string>
     <string name="error_saving_cover">B\'at àpidu un\'errore sarvende sa cobertedda</string>
     <string name="cover_saved">Cobertedda sarvada</string>

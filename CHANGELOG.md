@@ -86,6 +86,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- The pink folder badge on titles from the local source
 - The setting that switched back to the old look
 - Changing brightness and volume by swiping along the edges of the reader, and the reader presets
 - The old tab layout and the update count on Discover, which now shows waiting source updates in its own card

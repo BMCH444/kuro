@@ -458,7 +458,6 @@
     <string name="information_empty_category_dialog">Non hai ancora nessuna categoria.</string>
     <string name="on">Attivo</string>
     <string name="restrictions">Restrizioni: %s</string>
-    <string name="action_display_local_badge">Fonte locale</string>
     <string name="manga_cover">Copertina</string>
     <string name="local_invalid_format">Formato capitolo non valido</string>
     <string name="tracking_guide">Guida al tracking</string>

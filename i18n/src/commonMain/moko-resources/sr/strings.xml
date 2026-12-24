@@ -342,7 +342,6 @@
     <string name="confirm_lock_change">Оверите да бисте потврдили промене</string>
     <string name="action_sort_count">Укупно наслова</string>
     <string name="action_sort_chapter_fetch_date">Датум преузимања</string>
-    <string name="action_display_local_badge">Локални извор</string>
     <string name="action_order_by_upload_date">По датуму постављања</string>
     <string name="action_display_language_badge">Језик</string>
     <string name="action_order_by_chapter_number">По броју поглавља</string>

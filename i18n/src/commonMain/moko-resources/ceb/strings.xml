@@ -85,7 +85,6 @@
     <string name="action_move_category">Ibutang ang mga kategorya</string>
     <string name="action_pause">Paghunong</string>
     <string name="action_open_in_browser">Ablihi sa browser</string>
-    <string name="action_display_local_badge">Lokal nga tinubdan</string>
     <string name="action_open_in_web_view">Ablihi sa WebView</string>
     <string name="action_display_comfortable_grid">Komportable nga grid</string>
     <string name="action_display_mode">Display mode</string>

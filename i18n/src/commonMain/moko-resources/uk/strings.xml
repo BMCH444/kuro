@@ -460,7 +460,6 @@
     <string name="on">Увімкнено</string>
     <string name="categorized_display_settings">Налаштування сортування для кожної категорії</string>
     <string name="restrictions">Обмеження %s</string>
-    <string name="action_display_local_badge">Локальне джерело</string>
     <string name="information_empty_category_dialog">У вашій бібліотеці ще немає категорій.</string>
     <string name="about_dont_kill_my_app">У деяких виробників є додаткові обмеження застосунків, котрі вбивають фонові сервіси. На цьому сайті більше інформації з приводу того, як це виправити.</string>
     <string name="label_background_activity">Фонова активність</string>

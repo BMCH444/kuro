@@ -108,7 +108,6 @@
     <string name="action_display_grid">കോംപാക്റ്റ് ഗ്രിഡ്</string>
     <string name="action_display_comfortable_grid">സുഖപ്രദമായ ഗ്രിഡ്</string>
     <string name="action_display_download_badge">ഡൌൺലോഡ് ചെയ്ത അധ്യായങ്ങൾ</string>
-    <string name="action_display_local_badge">ലോക്കൽ സോഴ്സ്</string>
     <string name="action_disable">ഡിസേബിൾ</string>
     <string name="action_pin">പിൻ ചെയ്യുക</string>
     <string name="action_apply">അപ്ലൈ</string>

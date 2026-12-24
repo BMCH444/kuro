@@ -303,7 +303,6 @@
     <string name="action_order_by_upload_date">Podľa dátumu nahratia</string>
     <string name="action_start">Začať</string>
     <string name="action_display_cover_only_grid">Mriežka len s obalmi</string>
-    <string name="action_display_local_badge">Lokálny zdroj</string>
     <string name="action_display_language_badge">Jazyk</string>
     <string name="action_pin">Pripnúť</string>
     <string name="cancel_all_for_series">Zrušiť všetko pre túto sériu</string>

@@ -444,7 +444,6 @@
     <string name="action_sort_chapter_fetch_date">Ngày nhập chương</string>
     <string name="action_filter_tracked">Đã theo dõi</string>
     <string name="cancel_all_for_series">Hủy bỏ tất cả cho phần truyền này</string>
-    <string name="action_display_local_badge">Truyện cục bộ</string>
     <string name="error_no_match">Không tìm thấy</string>
     <string name="unread">Chưa đọc</string>
     <string name="error_sharing_cover">Lỗi khi chia sẻ ảnh bìa</string>

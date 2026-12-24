@@ -293,7 +293,6 @@
     <string name="vertical_plus_viewer">Garā strīpā ar pārtraukumu</string>
     <string name="pref_webtoon_side_padding">Sānu platums</string>
     <string name="pref_remove_exclude_categories">Izslēgtās kategorijas</string>
-    <string name="action_display_local_badge">Lokālais avots</string>
     <string name="pref_create_folder_per_manga">Saglabāt lappuses atsevišķās mapēs</string>
     <string name="nav_zone_prev">Iepriekšējais</string>
     <string name="pref_viewer_type">Noklusējuma lasīšanas režīms</string>

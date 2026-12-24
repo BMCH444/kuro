@@ -61,7 +61,6 @@
     <string name="action_display_list">பட்டியல்</string>
     <string name="action_display_cover_only_grid">கவர்-மட்டும் கட்டம்</string>
     <string name="action_display_download_badge">பதிவிறக்கம் செய்யப்பட்ட அத்தியாயங்கள்</string>
-    <string name="action_display_local_badge">உள்ளக மூல</string>
     <string name="action_display_language_badge">மொழி</string>
     <string name="pref_category_advanced">மேம்பட்ட</string>
     <string name="pref_remove_bookmarked_chapters">புக்மார்க்கு செய்யப்பட்ட அத்தியாயங்களை நீக்க அனுமதிக்கவும்</string>

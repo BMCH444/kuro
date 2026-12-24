@@ -452,7 +452,6 @@
     <string name="local_invalid_format">Geçersiz bölüm biçimi</string>
     <string name="chapter_not_found">Bölüm bulunamadı</string>
     <string name="restrictions">Kısıtlamalar: %s</string>
-    <string name="action_display_local_badge">Yerel kaynak</string>
     <string name="on">Açık</string>
     <string name="off">Kapalı</string>
     <string name="error_sharing_cover">Kapak paylaşılamadı</string>

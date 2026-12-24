@@ -62,7 +62,6 @@ internal fun LibraryComfortableGrid(
                 coverBadgeEnd = {
                     StatusBadge(status = libraryItem.badges.status)
                     LanguageBadge(
-                        isLocal = libraryItem.badges.isLocal,
                         sourceLanguage = libraryItem.badges.sourceLanguage,
                     )
                 },

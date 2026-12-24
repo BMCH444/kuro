@@ -408,7 +408,6 @@ class LibraryViewModel(
         return combine(
             libraryPreferences.downloadBadge.changes(),
             libraryPreferences.unreadBadge.changes(),
-            libraryPreferences.localBadge.changes(),
             libraryPreferences.languageBadge.changes(),
             libraryPreferences.statusBadge.changes(),
             libraryPreferences.autoUpdateMangaRestrictions.changes(),
@@ -424,17 +423,16 @@ class LibraryViewModel(
             ItemPreferences(
                 downloadBadge = it[0] as Boolean,
                 unreadBadge = it[1] as Boolean,
-                localBadge = it[2] as Boolean,
-                languageBadge = it[3] as Boolean,
-                statusBadge = it[4] as Boolean,
-                skipOutsideReleasePeriod = LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in (it[5] as Set<*>),
-                globalFilterDownloaded = it[6] as Boolean,
-                filterDownloaded = it[7] as TriState,
-                filterUnread = it[8] as TriState,
-                filterStarted = it[9] as TriState,
-                filterBookmarked = it[10] as TriState,
-                filterCompleted = it[11] as TriState,
-                filterIntervalCustom = it[12] as TriState,
+                languageBadge = it[2] as Boolean,
+                statusBadge = it[3] as Boolean,
+                skipOutsideReleasePeriod = LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in (it[4] as Set<*>),
+                globalFilterDownloaded = it[5] as Boolean,
+                filterDownloaded = it[6] as TriState,
+                filterUnread = it[7] as TriState,
+                filterStarted = it[8] as TriState,
+                filterBookmarked = it[9] as TriState,
+                filterCompleted = it[10] as TriState,
+                filterIntervalCustom = it[11] as TriState,
             )
         }
     }
@@ -471,11 +469,6 @@ class LibraryViewModel(
                             manga.unreadCount
                         } else {
                             0
-                        },
-                        isLocal = if (preferences.localBadge) {
-                            manga.manga.isLocal()
-                        } else {
-                            false
                         },
                         sourceLanguage = if (preferences.languageBadge) {
                             source.legacyLang
@@ -796,7 +789,6 @@ class LibraryViewModel(
     private data class ItemPreferences(
         val downloadBadge: Boolean,
         val unreadBadge: Boolean,
-        val localBadge: Boolean,
         val languageBadge: Boolean,
         val statusBadge: Boolean,
         val skipOutsideReleasePeriod: Boolean,
