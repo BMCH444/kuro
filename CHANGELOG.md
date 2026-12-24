@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Genres that only your sources know are offered too, and the list grows as you add sources
 - The end of a chapter shows your daily goal, and its moon lights up once you reach it
 - Covers grow into the page of their title and shrink back when it closes
 - Backups now hold the pictures of your saved moments too

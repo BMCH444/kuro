@@ -80,6 +80,28 @@ object KuroCrossSourceGenreMatcher {
         return KuroFilterMatchResult(matchedIncluded, matchedExcluded, matchedStatus)
     }
 
+    /** What the source calls its genres, leaving out the lists that hold something else, like years or languages. */
+    fun genreLabels(filters: FilterList): List<String> {
+        val (groups, ungrouped) = filters.partition { it is Filter.Group<*> }
+        val lists = groups.filterIsInstance<Filter.Group<*>>().flatMap { group ->
+            val (nested, plain) = group.state.filterIsInstance<Filter<*>>().partition { it is Filter.Select<*> }
+            nested.map { OptionList(it.name, it.options()) } +
+                OptionList(group.name, plain.flatMap { it.options(isStatus = group.name.hasWord(STATUS_WORDS)) })
+        } + ungrouped.map { OptionList(it.name, it.options()) }
+
+        return lists
+            .filter { list -> list.options.none { it.isStatus } && list.isAboutGenres() }
+            .flatMap { list -> list.options.map { it.label } }
+            .distinct()
+    }
+
+    private class OptionList(val name: String, val options: List<FilterOption>)
+
+    private fun OptionList.isAboutGenres(): Boolean {
+        return name.hasWord(GENRE_WORDS) ||
+            options.count { resolveCanonicalId(it.label) != null } >= KNOWN_GENRES_IN_A_GENRE_LIST
+    }
+
     private fun keysOf(genre: String): List<String> {
         val known = genresById[genre] ?: genresById[resolveCanonicalId(genre)]
         return known?.aliasKeys?.toList() ?: listOf(genre.genreKey()).filter { it.isNotEmpty() }
@@ -163,6 +185,12 @@ object KuroCrossSourceGenreMatcher {
     private val COMPLETED_WORDS =
         setOf("completed", "complete", "finished", "مكتمل", "مكتمله", "منتهي", "منتهيه", "termine", "completo", "tamat")
     private val STATUS_WORDS = setOf("status", "state", "حاله", "الحاله", "statut", "estado", "durum", "статус")
+    private val GENRE_WORDS = setOf(
+        "genre", "genres", "tag", "tags", "theme", "themes", "genero", "generos",
+        "نوع", "انواع", "الانواع", "تصنيف", "التصنيف", "تصنيفات", "التصنيفات",
+    )
     private val EXCLUSION_WORDS =
         setOf("exclude", "excluded", "exclusion", "without", "استبعاد", "بدون", "excluir", "exclure", "sans", "sem")
+
+    private const val KNOWN_GENRES_IN_A_GENRE_LIST = 3
 }

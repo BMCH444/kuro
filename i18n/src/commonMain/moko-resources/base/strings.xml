@@ -1173,6 +1173,7 @@
     <string name="kuro_genre_show_results">Show results</string>
     <string name="kuro_genre_nowhere">None of your sources can filter by this</string>
     <string name="kuro_genre_unreachable">The sources did not answer</string>
+    <string name="kuro_genre_from_sources">More from your sources</string>
     <string name="kuro_ext_auto_update">Update extensions automatically</string>
     <string name="kuro_ext_auto_update_summary">When Kuro opens on Wi-Fi, without asking</string>
     <string name="kuro_ext_add_all">Add all</string>
