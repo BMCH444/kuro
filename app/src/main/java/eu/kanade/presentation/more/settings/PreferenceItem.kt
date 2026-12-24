@@ -32,7 +32,6 @@ import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TitleFontSize
 import eu.kanade.presentation.more.settings.widget.TrackingPreferenceWidget
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.tachiyomi.data.track.RefreshResult
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
@@ -76,7 +75,6 @@ internal fun PreferenceItem(
         item = item,
         highlightKey = highlightKey,
     ) {
-        val cinematic = LocalKuroCinematicUi.current
         val renderContent: @Composable () -> Unit = {
             when (item) {
                 is Preference.PreferenceItem.SwitchPreference -> {
@@ -224,7 +222,7 @@ internal fun PreferenceItem(
             }
         }
 
-        if (cinematic && item !is Preference.PreferenceItem.InfoPreference) {
+        if (item !is Preference.PreferenceItem.InfoPreference) {
             val cardShape = when (cardPosition) {
                 PreferenceCardPosition.SINGLE -> RoundedCornerShape(18.dp)
                 PreferenceCardPosition.TOP -> RoundedCornerShape(

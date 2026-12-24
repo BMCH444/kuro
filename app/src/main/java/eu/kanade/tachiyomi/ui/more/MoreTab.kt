@@ -24,7 +24,7 @@ import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.domain.kuro.hiddenMangaIds
 import eu.kanade.presentation.kuro.KuroHubStats
-import eu.kanade.presentation.more.MoreScreen
+import eu.kanade.presentation.kuro.KuroMoreHubScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
@@ -66,7 +66,7 @@ fun MoreTab() {
     val viewModel = metroViewModel<MoreViewModel>()
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
     val hubStats by viewModel.hubStats.collectAsState()
-    MoreScreen(
+    KuroMoreHubScreen(
         hubStats = hubStats,
         downloadQueueStateProvider = { downloadQueueState },
         downloadedOnly = viewModel.downloadedOnly,

@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -54,7 +53,6 @@ internal fun BasePreferenceWidget(
     val contentAlpha = if (enabled) 1f else DisabledAlpha
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
-    val cinematic = LocalKuroCinematicUi.current
     val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier
@@ -63,9 +61,7 @@ internal fun BasePreferenceWidget(
             .clickable(
                 enabled = enabled && onClick != null,
                 onClick = {
-                    if (cinematic) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick?.invoke()
                 },
             )
@@ -73,29 +69,20 @@ internal fun BasePreferenceWidget(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            if (cinematic) {
-                Surface(
-                    modifier = Modifier
-                        .padding(start = PrefsHorizontalPadding)
-                        .size(36.dp)
-                        .alpha(contentAlpha),
-                    shape = RoundedCornerShape(11.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        icon()
-                    }
-                }
-            } else {
+            Surface(
+                modifier = Modifier
+                    .padding(start = PrefsHorizontalPadding)
+                    .size(36.dp)
+                    .alpha(contentAlpha),
+                shape = RoundedCornerShape(11.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            ) {
                 Box(
-                    modifier = Modifier
-                        .padding(start = PrefsHorizontalPadding, end = 8.dp)
-                        .alpha(contentAlpha),
-                    content = { icon() },
-                )
+                    modifier = Modifier.padding(7.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    icon()
+                }
             }
         }
         Column(

@@ -37,7 +37,6 @@ import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import mihon.app.di.appGraph
 import tachiyomi.presentation.core.util.collectAsState
 
-val LocalKuroCinematicUi = compositionLocalOf { true }
 val LocalKuroMotionEnabled = compositionLocalOf { true }
 
 @Composable
@@ -54,14 +53,12 @@ fun TachiyomiTheme(
     val selectedAmoled by uiPreferences.themeDarkAmoled.collectAsState()
     val selectedCustomColor by uiPreferences.customThemeColor.collectAsState()
     val selectedFont by uiPreferences.appFont.collectAsState()
-    val selectedCinematicUi by uiPreferences.kuroCinematicUiEnabled.collectAsState()
     val selectedMotion by uiPreferences.kuroMotionEnabled.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: selectedTheme,
         isAmoled = amoled ?: selectedAmoled,
         customSeedColor = customSeedColor ?: selectedCustomColor,
         appFont = appFont ?: selectedFont,
-        kuroCinematicUi = selectedCinematicUi,
         kuroMotion = selectedMotion,
         content = content,
     )
@@ -73,10 +70,9 @@ fun TachiyomiPreviewTheme(
     isAmoled: Boolean = false,
     customSeedColor: Int = 0xFFA855F7.toInt(),
     appFont: AppFont = AppFont.DEFAULT,
-    kuroCinematicUi: Boolean = true,
     kuroMotion: Boolean = true,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, kuroCinematicUi, kuroMotion, content)
+) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, kuroMotion, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
@@ -84,7 +80,6 @@ private fun BaseTachiyomiTheme(
     isAmoled: Boolean,
     customSeedColor: Int,
     appFont: AppFont,
-    kuroCinematicUi: Boolean,
     kuroMotion: Boolean,
     content: @Composable () -> Unit,
 ) {
@@ -101,7 +96,6 @@ private fun BaseTachiyomiTheme(
     }
     val typography = remember(appFont) { kuroTypography(appFont) }
     CompositionLocalProvider(
-        LocalKuroCinematicUi provides kuroCinematicUi,
         LocalKuroMotionEnabled provides kuroMotion,
     ) {
         if (typography != null) {

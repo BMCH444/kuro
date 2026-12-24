@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,19 +14,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,8 +37,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.more.settings.screen.about.getVersionName
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import kotlinx.serialization.Serializable
 import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.LocalNavigator
@@ -89,7 +83,6 @@ data object SettingsMainScreen : NavKey {
     fun Content() {
         val navigator = LocalNavigator.current
         val twoPane = isTabletUi()
-        val cinematic = LocalKuroCinematicUi.current
         val containerColor = if (twoPane) getPalerSurface() else MaterialTheme.colorScheme.surface
         val topBarState = rememberTopAppBarState()
 
@@ -138,19 +131,15 @@ data object SettingsMainScreen : NavKey {
 
                 LazyColumn(
                     state = state,
-                    contentPadding = if (cinematic) {
-                        PaddingValues(
-                            start = 14.dp,
-                            end = 14.dp,
-                            top = contentPadding.calculateTopPadding() + 8.dp,
-                            bottom = contentPadding.calculateBottomPadding() + 16.dp,
-                        )
-                    } else {
-                        contentPadding
-                    },
-                    verticalArrangement = if (cinematic) Arrangement.spacedBy(10.dp) else Arrangement.Top,
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = contentPadding.calculateTopPadding() + 8.dp,
+                        bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (cinematic && !twoPane) {
+                    if (!twoPane) {
                         item(key = "kuro_settings_search_bar") {
                             KuroGlassCard(
                                 onClick = { navigator.navigate(SettingsSearchRoute, twoPane = false) },
@@ -184,87 +173,58 @@ data object SettingsMainScreen : NavKey {
                         key = { _, item -> item.hashCode() },
                     ) { index, item ->
                         val selected = indexSelected == index
-                        if (cinematic) {
-                            KuroGlassCard(
-                                highlightBorder = twoPane && selected,
-                                onClick = { navigator.navigate(item.screen, twoPane) },
-                                shape = RoundedCornerShape(18.dp),
+                        KuroGlassCard(
+                            highlightBorder = twoPane && selected,
+                            onClick = { navigator.navigate(item.screen, twoPane) },
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                Surface(
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(
+                                        alpha = if (twoPane && selected) 1f else 0.72f,
+                                    ),
+                                    modifier = Modifier.size(42.dp),
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(13.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(
-                                            alpha = if (twoPane && selected) 1f else 0.72f,
-                                        ),
-                                        modifier = Modifier.size(42.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = item.icon,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(22.dp),
-                                            )
-                                        }
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(22.dp),
+                                        )
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(item.titleRes),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val subtitle = item.formatSubtitle()
+                                    if (!subtitle.isNullOrBlank()) {
                                         Text(
-                                            text = stringResource(item.titleRes),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        val subtitle = item.formatSubtitle()
-                                        if (!subtitle.isNullOrBlank()) {
-                                            Text(
-                                                text = subtitle,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
                                     }
-                                    Icon(
-                                        imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(18.dp),
-                                    )
                                 }
-                            }
-                        } else {
-                            var modifier: Modifier = Modifier
-                            var contentColor = LocalContentColor.current
-                            if (twoPane) {
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .then(
-                                        if (selected) {
-                                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                if (selected) {
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            }
-                            CompositionLocalProvider(LocalContentColor provides contentColor) {
-                                TextPreferenceWidget(
-                                    modifier = modifier,
-                                    title = stringResource(item.titleRes),
-                                    subtitle = item.formatSubtitle(),
-                                    icon = item.icon,
-                                    onPreferenceClick = { navigator.navigate(item.screen, twoPane) },
+                                Icon(
+                                    imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }

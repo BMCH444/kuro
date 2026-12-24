@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,9 +36,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.kuro.KuroGlassCard
-import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.rememberIs24HourSystem
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
@@ -90,7 +87,6 @@ fun AboutScreen() {
     var isCheckingUpdates by remember { mutableStateOf(false) }
     val crashLogUtil = remember { context.appGraph.crashLogUtil }
     val is24HourSystem = rememberIs24HourSystem()
-    val cinematic = LocalKuroCinematicUi.current
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -106,20 +102,14 @@ fun AboutScreen() {
     ) { contentPadding ->
         ScrollbarLazyColumn(
             contentPadding = contentPadding,
-            verticalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Top,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                if (cinematic) {
-                    KuroAboutHeroCard()
-                } else {
-                    LogoHeader(
-                        iconPadding = PaddingValues(vertical = 56.dp),
-                    )
-                }
+                KuroAboutHeroCard()
             }
 
             item {
-                KuroAboutActionCard(cinematic = cinematic) {
+                KuroAboutActionCard {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.version),
                         // Keyed on the system 12/24h setting, which can change while the app is backgrounded.
@@ -137,7 +127,7 @@ fun AboutScreen() {
 
             if (updaterEnabled) {
                 item {
-                    KuroAboutActionCard(cinematic = cinematic) {
+                    KuroAboutActionCard {
                         TextPreferenceWidget(
                             title = stringResource(MR.strings.check_for_updates),
                             widget = {
@@ -178,7 +168,7 @@ fun AboutScreen() {
 
             if (!BuildConfig.DEBUG) {
                 item {
-                    KuroAboutActionCard(cinematic = cinematic) {
+                    KuroAboutActionCard {
                         TextPreferenceWidget(
                             title = stringResource(MR.strings.whats_new),
                             onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
@@ -188,7 +178,7 @@ fun AboutScreen() {
             }
 
             item {
-                KuroAboutActionCard(cinematic = cinematic) {
+                KuroAboutActionCard {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.licenses),
                         onPreferenceClick = { navigator.push(OpenSourceLicensesRoute) },
@@ -197,7 +187,7 @@ fun AboutScreen() {
             }
 
             item {
-                KuroAboutActionCard(cinematic = cinematic) {
+                KuroAboutActionCard {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.privacy_policy),
                         onPreferenceClick = { uriHandler.openUri("https://mihon.app/privacy/") },
@@ -400,13 +390,8 @@ private fun KuroAboutHeroCard() {
 
 @Composable
 private fun KuroAboutActionCard(
-    cinematic: Boolean,
     content: @Composable () -> Unit,
 ) {
-    if (!cinematic) {
-        content()
-        return
-    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()

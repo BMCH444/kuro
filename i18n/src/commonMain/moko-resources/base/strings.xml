@@ -1410,7 +1410,6 @@
     <string name="kuro_ai_error_invalid_key">API key rejected by provider (HTTP 401/403). Please check your key.</string>
     <string name="kuro_ai_error_rate_limit">Provider rate limit reached (HTTP 429). Try Cost-Saving Mode or wait a moment.</string>
     <string name="kuro_ai_copied_text">Copied translated text</string>
-    <string name="kuro_rec_title">Recommended For You</string>
     <string name="kuro_rec_section_home">Recommended For You</string>
     <string name="kuro_rec_similar_title">Similar Manga</string>
     <string name="kuro_rec_your_rating">Your Local Rating &amp; Taste</string>
@@ -1446,8 +1445,6 @@
     <string name="kuro_rec_pref_reset_summary">Clear your local ratings, likes, dislikes, and rotation memory</string>
     <string name="kuro_rec_pref_reset_confirm">Clear all local likes, dislikes, 1–5★ ratings, and recommendation history?</string>
     <string name="kuro_rec_pref_reset_done">Recommendation profile reset</string>
-    <string name="kuro_pref_cinematic_ui">Luxurious Kuro UI</string>
-    <string name="kuro_pref_cinematic_ui_summary">Floating pill navigation bar, Kuro Hub, and cinematic manga pages</string>
     <string name="kuro_pref_motion_enabled">Kuro Motion &amp; Micro-Animations</string>
     <string name="kuro_pref_motion_enabled_summary">Spring button physics, icon bounce, and subtle glow shimmer</string>
     <string name="kuro_hub_subtitle">Personal Manga Reader</string>

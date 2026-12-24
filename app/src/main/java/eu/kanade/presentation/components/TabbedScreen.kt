@@ -20,11 +20,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,13 +38,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.kuro.kuroSpringPress
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
@@ -84,27 +79,11 @@ fun TabbedScreen(
                 end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
             ),
         ) {
-            if (LocalKuroCinematicUi.current) {
-                KuroSegmentedBrowseTabs(
-                    tabs = tabs,
-                    selectedIndex = state.currentPage,
-                    onSelectTab = { index -> scope.launch { state.animateScrollToPage(index) } },
-                )
-            } else {
-                PrimaryTabRow(
-                    selectedTabIndex = state.currentPage,
-                    modifier = Modifier.zIndex(1f),
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        Tab(
-                            selected = state.currentPage == index,
-                            onClick = { scope.launch { state.animateScrollToPage(index) } },
-                            text = { TabText(text = stringResource(tab.titleRes), badgeCount = tab.badgeNumber) },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
+            KuroSegmentedBrowseTabs(
+                tabs = tabs,
+                selectedIndex = state.currentPage,
+                onSelectTab = { index -> scope.launch { state.animateScrollToPage(index) } },
+            )
 
             HorizontalPager(
                 modifier = Modifier.fillMaxSize(),

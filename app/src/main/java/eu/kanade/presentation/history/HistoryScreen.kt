@@ -21,7 +21,6 @@ import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.history.components.HistoryItem
 import eu.kanade.presentation.kuro.KuroSectionDividerHeader
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.rememberIs24HourSystem
 import eu.kanade.tachiyomi.ui.history.HistoryViewModel
@@ -32,7 +31,6 @@ import mihon.icons.materialsymbols.rounded.DeleteSweep
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
-import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -134,17 +132,10 @@ private fun HistoryScreenContent(
         ) { item ->
             when (item) {
                 is HistoryUiModel.Header -> {
-                    if (LocalKuroCinematicUi.current) {
-                        KuroSectionDividerHeader(
-                            text = relativeDateText(item.date),
-                            modifier = Modifier.animateItem(),
-                        )
-                    } else {
-                        ListGroupHeader(
-                            modifier = Modifier.animateItem(),
-                            text = relativeDateText(item.date),
-                        )
-                    }
+                    KuroSectionDividerHeader(
+                        text = relativeDateText(item.date),
+                        modifier = Modifier.animateItem(),
+                    )
                 }
                 is HistoryUiModel.Item -> {
                     val value = item.item

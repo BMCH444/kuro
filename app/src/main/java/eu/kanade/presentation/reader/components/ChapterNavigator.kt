@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.kuro.rememberKuroGlassBorderBrush
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.SkipNext
@@ -93,8 +92,6 @@ fun ChapterNavigator(
 
     val isTabletUi = isTabletUi()
     val mainAxisPadding = if (isTabletUi) 24.dp else 8.dp
-
-    val cinematic = LocalKuroCinematicUi.current
 
     // Match with toolbar background color set in ReaderActivity
     val backgroundColor = MaterialTheme.colorScheme
@@ -140,7 +137,6 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
-            cinematic = cinematic,
             modifier = modifier,
         )
     }
@@ -337,7 +333,6 @@ fun VerticalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
-    cinematic: Boolean = LocalKuroCinematicUi.current,
 ) {
     val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
         alpha = if (isSystemInDarkTheme()) 0.90f else 0.95f,
@@ -349,77 +344,34 @@ fun VerticalChapterNavigator(
             .fillMaxHeight()
             .padding(vertical = mainAxisPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Top,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (cinematic) {
-            KuroGlassNavCircleButton(
-                enabled = enabledPrevious,
-                onClick = onPreviousChapter,
-                contentDescription = stringResource(MR.strings.action_previous_chapter),
-                icon = MaterialSymbols.Rounded.SkipPrevious,
-                iconRotation = 90f,
-            )
-        } else {
-            FilledIconButton(
-                enabled = enabledPrevious,
-                onClick = onPreviousChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                    contentDescription = stringResource(MR.strings.action_previous_chapter),
-                    modifier = Modifier.rotate(90f),
-                )
-            }
-        }
+        KuroGlassNavCircleButton(
+            enabled = enabledPrevious,
+            onClick = onPreviousChapter,
+            contentDescription = stringResource(MR.strings.action_previous_chapter),
+            icon = MaterialSymbols.Rounded.SkipPrevious,
+            iconRotation = 90f,
+        )
 
         if (state != null) {
-            if (cinematic) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(26.dp),
-                    color = glassColor,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, glassBorder),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = currentPage.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-
-                        VerticalSlider(
-                            state = state,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(vertical = 8.dp),
-                            onValueChange = { onPageChange(it.roundToInt()) },
-                            onValueChangeFinished = onPageChangeFinished,
-                            interactionSource = interactionSource,
-                        )
-
-                        Text(
-                            text = totalPages.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(26.dp),
+                color = glassColor,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, glassBorder),
+            ) {
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(backgroundColor)
-                        .padding(vertical = 16.dp),
+                    modifier = Modifier.padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(text = currentPage.toString())
+                    Text(
+                        text = currentPage.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
 
                     VerticalSlider(
                         state = state,
@@ -431,34 +383,24 @@ fun VerticalChapterNavigator(
                         interactionSource = interactionSource,
                     )
 
-                    Text(text = totalPages.toString())
+                    Text(
+                        text = totalPages.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         } else {
             Spacer(Modifier.weight(1f))
         }
 
-        if (cinematic) {
-            KuroGlassNavCircleButton(
-                enabled = enabledNext,
-                onClick = onNextChapter,
-                contentDescription = stringResource(MR.strings.action_next_chapter),
-                icon = MaterialSymbols.Rounded.SkipNext,
-                iconRotation = 90f,
-            )
-        } else {
-            FilledIconButton(
-                enabled = enabledNext,
-                onClick = onNextChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipNext,
-                    contentDescription = stringResource(MR.strings.action_next_chapter),
-                    modifier = Modifier.rotate(90f),
-                )
-            }
-        }
+        KuroGlassNavCircleButton(
+            enabled = enabledNext,
+            onClick = onNextChapter,
+            contentDescription = stringResource(MR.strings.action_next_chapter),
+            icon = MaterialSymbols.Rounded.SkipNext,
+            iconRotation = 90f,
+        )
     }
 }
 

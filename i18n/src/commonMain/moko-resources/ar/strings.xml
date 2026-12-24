@@ -1165,7 +1165,6 @@
     <string name="kuro_ai_error_invalid_key">مفتاح API مرفوض من المزود (HTTP 401/403). تأكد من صحة المفتاح.</string>
     <string name="kuro_ai_error_rate_limit">تم تجاوز حد الطلبات المؤقت (HTTP 429). فعّل وضع توفير التكاليف أو انتظر قليلاً.</string>
     <string name="kuro_ai_copied_text">تم نسخ النص المترجم</string>
-    <string name="kuro_rec_title">توصيات خصيصاً لك</string>
     <string name="kuro_rec_section_home">توصيات خصيصاً لك</string>
     <string name="kuro_rec_similar_title">مانغا مشابهة</string>
     <string name="kuro_rec_your_rating">تقييمك المحلي وذوقك</string>
@@ -1201,8 +1200,6 @@
     <string name="kuro_rec_pref_reset_summary">مسح تقييماتك المحلية، الإعجابات، الاستبعادات، وسجل التكرار</string>
     <string name="kuro_rec_pref_reset_confirm">هل تريد مسح جميع تقييمات النجوم والإعجابات والرفض وسجل التوصيات المحلي؟</string>
     <string name="kuro_rec_pref_reset_done">تمت إعادة ضبط سجل التوصيات</string>
-    <string name="kuro_pref_cinematic_ui">تصميم Kuro الفخم المخصّص</string>
-    <string name="kuro_pref_cinematic_ui_summary">شريط تنقل عائم، مركز Kuro، وصفحة مانغا سينمائية مستقلة تماماً عن Mihon</string>
     <string name="kuro_pref_motion_enabled">تأثيرات الموشن غرافيك والحركة</string>
     <string name="kuro_pref_motion_enabled_summary">حركات مرنة للأزرار وارتداد الأيقونات ولمعان خفيف انسيابي</string>
     <string name="kuro_hub_subtitle">قارئ المانجا الخاص بك</string>

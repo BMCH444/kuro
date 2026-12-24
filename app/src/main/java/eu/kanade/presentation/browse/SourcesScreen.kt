@@ -11,11 +11,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,7 +27,6 @@ import eu.kanade.presentation.browse.components.BaseSourceItem
 import eu.kanade.presentation.kuro.KuroSectionDividerHeader
 import eu.kanade.presentation.kuro.kuroBounceOnTrigger
 import eu.kanade.presentation.kuro.kuroSpringPress
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.tachiyomi.ui.browse.source.SourcesViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -111,18 +108,9 @@ private fun SourceHeader(
 ) {
     val context = LocalContext.current
     val displayName = LocaleHelper.getSourceDisplayName(language, context)
-    if (LocalKuroCinematicUi.current) {
-        KuroSectionDividerHeader(
-            text = displayName,
-            modifier = modifier,
-        )
-        return
-    }
-    Text(
+    KuroSectionDividerHeader(
         text = displayName,
-        modifier = modifier
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
-        style = MaterialTheme.typography.header,
+        modifier = modifier,
     )
 }
 
@@ -134,7 +122,6 @@ private fun SourceItem(
     onClickPin: (Source) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
     BaseSourceItem(
         modifier = modifier,
         source = source,
@@ -142,37 +129,26 @@ private fun SourceItem(
         onLongClickItem = { onLongClickItem(source) },
         action = {
             if (source.supportsLatest) {
-                if (cinematic) {
-                    val interactionSource = remember { MutableInteractionSource() }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .kuroSpringPress(interactionSource, pressedScale = 0.92f)
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                onClick = { onClickItem(source, Listing.Latest) },
-                            ),
-                    ) {
-                        Text(
-                            text = stringResource(MR.strings.latest),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                } else {
-                    TextButton(onClick = { onClickItem(source, Listing.Latest) }) {
-                        Text(
-                            text = stringResource(MR.strings.latest),
-                            style = LocalTextStyle.current.copy(
-                                color = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
-                    }
+                val interactionSource = remember { MutableInteractionSource() }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier
+                        .kuroSpringPress(interactionSource, pressedScale = 0.92f)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onClickItem(source, Listing.Latest) },
+                        ),
+                ) {
+                    Text(
+                        text = stringResource(MR.strings.latest),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
                 }
             }
             SourcePinButton(

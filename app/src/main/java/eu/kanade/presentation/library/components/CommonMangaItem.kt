@@ -22,19 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -46,13 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.manga.components.MangaCover
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.selectedBackground
 import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
 
 object CommonMangaItemDefaults {
@@ -91,7 +85,6 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
     GridItemSelectable(
         isSelected = isSelected,
         onClick = onClick,
@@ -105,7 +98,7 @@ fun MangaCompactGridItem(
                         .fillMaxWidth()
                         .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
-                    shape = if (cinematic) RoundedCornerShape(14.dp) else MaterialTheme.shapes.extraSmall,
+                    shape = RoundedCornerShape(14.dp),
                 )
             },
             badgesStart = coverBadgeStart,
@@ -139,31 +132,19 @@ private fun BoxScope.CoverTextOverlay(
     title: String,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
     Box(
         modifier = Modifier
             .clip(
-                if (cinematic) {
-                    RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)
-                } else {
-                    RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)
-                },
+                RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),
             )
             .background(
-                if (cinematic) {
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.5f to Color(0x550B0714),
-                        1f to Color(0xEB0B0714),
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        1f to Color(0xAA000000),
-                    )
-                },
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.5f to Color(0x550B0714),
+                    1f to Color(0xEB0B0714),
+                ),
             )
-            .fillMaxHeight(if (cinematic) 0.40f else 0.33f)
+            .fillMaxHeight(0.40f)
             .fillMaxWidth()
             .align(Alignment.BottomCenter),
     )
@@ -178,7 +159,7 @@ private fun BoxScope.CoverTextOverlay(
             title = title,
             style = MaterialTheme.typography.titleSmall.copy(
                 color = Color.White,
-                fontWeight = if (cinematic) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = FontWeight.SemiBold,
                 shadow = Shadow(
                     color = Color.Black,
                     blurRadius = 4f,
@@ -219,7 +200,6 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
     GridItemSelectable(
         isSelected = isSelected,
         onClick = onClick,
@@ -234,7 +214,7 @@ fun MangaComfortableGridItem(
                             .fillMaxWidth()
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
-                        shape = if (cinematic) RoundedCornerShape(14.dp) else MaterialTheme.shapes.extraSmall,
+                        shape = RoundedCornerShape(14.dp),
                     )
                 },
                 badgesStart = coverBadgeStart,
@@ -370,66 +350,35 @@ private fun GridItemSelectable(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
-    if (cinematic) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val cardShape = RoundedCornerShape(16.dp)
-        Box(
-            modifier = modifier
-                .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.95f)
-                .clip(cardShape)
-                .background(
-                    if (isSelected) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    } else {
-                        Color.Transparent
-                    },
-                )
-                .border(
-                    width = 2.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    shape = cardShape,
-                )
-                .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                .padding(5.dp),
-        ) {
-            content()
-        }
-        return
-    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val cardShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.95f)
+            .clip(cardShape)
+            .background(
+                if (isSelected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .border(
+                width = 2.dp,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                shape = cardShape,
+            )
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .selectedOutline(isSelected = isSelected, color = MaterialTheme.colorScheme.secondary)
-            .padding(4.dp),
+            .padding(5.dp),
     ) {
-        val contentColor = if (isSelected) {
-            MaterialTheme.colorScheme.onSecondary
-        } else {
-            LocalContentColor.current
-        }
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            content()
-        }
+        content()
     }
 }
-
-/**
- * @see GridItemSelectable
- */
-private fun Modifier.selectedOutline(
-    isSelected: Boolean,
-    color: Color,
-) = drawBehind { if (isSelected) drawRect(color = color) }
 
 /**
  * Layout of list item.
@@ -446,106 +395,66 @@ fun MangaListItem(
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
-    if (cinematic) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val cardShape = RoundedCornerShape(16.dp)
-        Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-                .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.96f),
-            shape = cardShape,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            border = BorderStroke(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
-                },
-            ),
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(68.dp)
-                    .combinedClickable(
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MangaCover.Square(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .alpha(coverAlpha),
-                    data = coverData,
-                    shape = RoundedCornerShape(10.dp),
-                )
-                Text(
-                    text = title,
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                BadgeGroup(content = badge)
-                if (onClickContinueReading != null) {
-                    ContinueReadingButton(
-                        size = ContinueReadingButtonSizeSmall,
-                        iconSize = ContinueReadingButtonIconSizeSmall,
-                        onClick = onClickContinueReading,
-                        modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
-                    )
-                }
-            }
-        }
-        return
-    }
-    Row(
+    val interactionSource = remember { MutableInteractionSource() }
+    val cardShape = RoundedCornerShape(16.dp)
+    Surface(
         modifier = modifier
-            .selectedBackground(isSelected)
-            .height(56.dp)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .kuroSpringPress(interactionSource = interactionSource, pressedScale = 0.96f),
+        shape = cardShape,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+            },
+        ),
     ) {
-        MangaCover.Square(
+        Row(
             modifier = Modifier
-                .fillMaxHeight()
-                .alpha(coverAlpha),
-            data = coverData,
-        )
-        Text(
-            text = title,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        BadgeGroup(content = badge)
-        if (onClickContinueReading != null) {
-            ContinueReadingButton(
-                size = ContinueReadingButtonSizeSmall,
-                iconSize = ContinueReadingButtonIconSizeSmall,
-                onClick = onClickContinueReading,
-                modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
+                .height(68.dp)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MangaCover.Square(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .alpha(coverAlpha),
+                data = coverData,
+                shape = RoundedCornerShape(10.dp),
             )
+            Text(
+                text = title,
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            BadgeGroup(content = badge)
+            if (onClickContinueReading != null) {
+                ContinueReadingButton(
+                    size = ContinueReadingButtonSizeSmall,
+                    iconSize = ContinueReadingButtonIconSizeSmall,
+                    onClick = onClickContinueReading,
+                    modifier = Modifier.padding(start = ContinueReadingButtonListSpacing),
+                )
+            }
         }
     }
 }
@@ -557,33 +466,20 @@ private fun ContinueReadingButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cinematic = LocalKuroCinematicUi.current
     val interactionSource = remember { MutableInteractionSource() }
     Box(modifier = modifier) {
         FilledIconButton(
             onClick = onClick,
             interactionSource = interactionSource,
-            shape = if (cinematic) CircleShape else MaterialTheme.shapes.small,
+            shape = CircleShape,
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (cinematic) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f)
-                },
-                contentColor = if (cinematic) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    contentColorFor(MaterialTheme.colorScheme.primaryContainer)
-                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
             modifier = Modifier
                 .size(size)
                 .then(
-                    if (cinematic) {
-                        Modifier.kuroSpringPress(interactionSource, pressedScale = 0.88f)
-                    } else {
-                        Modifier
-                    },
+                    Modifier.kuroSpringPress(interactionSource, pressedScale = 0.88f),
                 ),
         ) {
             Icon(

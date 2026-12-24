@@ -1,7 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,7 +50,6 @@ import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.components.UpIcon
 import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.more.settings.Preference
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import kotlinx.coroutines.flow.collectLatest
 import mihon.core.navigation.LocalBackButtonVisibility
 import mihon.core.navigation.LocalNavigator
@@ -180,72 +178,43 @@ private fun SearchResult(
                 EmptyScreen(stringResource(MR.strings.no_results_found))
             }
             else -> {
-                val cinematic = LocalKuroCinematicUi.current
                 val layoutDirection = LocalLayoutDirection.current
-                val resolvedPadding = if (cinematic) {
-                    PaddingValues(
-                        start = contentPadding.calculateStartPadding(layoutDirection) + 14.dp,
-                        end = contentPadding.calculateEndPadding(layoutDirection) + 14.dp,
-                        top = contentPadding.calculateTopPadding() + 10.dp,
-                        bottom = contentPadding.calculateBottomPadding() + 10.dp,
-                    )
-                } else {
-                    contentPadding
-                }
+                val resolvedPadding = PaddingValues(
+                    start = contentPadding.calculateStartPadding(layoutDirection) + 14.dp,
+                    end = contentPadding.calculateEndPadding(layoutDirection) + 14.dp,
+                    top = contentPadding.calculateTopPadding() + 10.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 10.dp,
+                )
                 LazyColumn(
                     modifier = modifier.fillMaxSize(),
                     state = listState,
                     contentPadding = resolvedPadding,
-                    verticalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Top,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     items(items = it) { item ->
-                        if (cinematic) {
-                            KuroGlassCard(
-                                onClick = { onItemClick(item) },
-                                shape = RoundedCornerShape(16.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                                ) {
-                                    Text(
-                                        text = item.title,
-                                        overflow = TextOverflow.Ellipsis,
-                                        maxLines = 1,
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(
-                                        text = item.breadcrumbs,
-                                        modifier = Modifier.paddingFromBaseline(top = 16.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                        } else {
+                        KuroGlassCard(
+                            onClick = { onItemClick(item) },
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onItemClick(item) }
-                                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
                             ) {
                                 Text(
                                     text = item.title,
                                     overflow = TextOverflow.Ellipsis,
                                     maxLines = 1,
-                                    fontWeight = FontWeight.Normal,
+                                    fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
                                     text = item.breadcrumbs,
                                     modifier = Modifier.paddingFromBaseline(top = 16.dp),
                                     maxLines = 1,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
