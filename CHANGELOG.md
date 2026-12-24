@@ -68,6 +68,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Remove the "Refresh library covers" advanced setting, since a library update with "Automatically refresh metadata" turned on does the same ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Fixed
+- Keep the Goal Crusher badge once it is earned
 - Keep a copy of the reading history file when it is damaged instead of overwriting it
 - Keep the names of Secret Shelf manga out of download notifications while the shelf is locked
 - Center text in the Tajawal font, which sat too high in buttons and tabs

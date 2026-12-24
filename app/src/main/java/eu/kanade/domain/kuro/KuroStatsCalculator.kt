@@ -366,6 +366,7 @@ object KuroStatsCalculator {
 
         val totalMinutes = (totalReadDurationMs / 60_000L).toInt()
         val dailyGoalTarget = goals.dailyChapters.coerceAtLeast(1)
+        val bestDayChapters = dayMap.values.maxOfOrNull { it.chapters } ?: 0
         val achievements = listOf(
             KuroAchievement(
                 id = KuroAchievementId.FIRST_CHAPTER,
@@ -423,9 +424,9 @@ object KuroStatsCalculator {
             ),
             KuroAchievement(
                 id = KuroAchievementId.GOAL_CRUSHER,
-                current = todayChapters.coerceAtMost(dailyGoalTarget),
+                current = bestDayChapters.coerceAtMost(dailyGoalTarget),
                 target = dailyGoalTarget,
-                unlocked = todayChapters >= dailyGoalTarget,
+                unlocked = bestDayChapters >= dailyGoalTarget,
             ),
         )
 

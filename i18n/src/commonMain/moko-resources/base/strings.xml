@@ -1301,7 +1301,7 @@
     <string name="kuro_stats_badge_completed_5">Finisher</string>
     <string name="kuro_stats_badge_completed_5_desc">Complete 5 manga in your library</string>
     <string name="kuro_stats_badge_goal">Goal Crusher</string>
-    <string name="kuro_stats_badge_goal_desc">Hit your daily reading goal today</string>
+    <string name="kuro_stats_badge_goal_desc">Reach your daily reading goal</string>
     <string name="kuro_stats_manga_title">Reading stats</string>
     <string name="kuro_stats_manga_progress">Progress</string>
     <string name="kuro_stats_manga_time">Time spent</string>

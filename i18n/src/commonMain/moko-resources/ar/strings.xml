@@ -1055,7 +1055,7 @@
     <string name="kuro_stats_badge_completed_5">منجز الأعمال</string>
     <string name="kuro_stats_badge_completed_5_desc">أكمل قراءة 5 أعمال في مكتبتك</string>
     <string name="kuro_stats_badge_goal">محطّم الأهداف</string>
-    <string name="kuro_stats_badge_goal_desc">حقّق هدفك اليومي للفصول اليوم</string>
+    <string name="kuro_stats_badge_goal_desc">حقّق هدفك اليومي للفصول</string>
     <string name="kuro_stats_manga_title">إحصائيات القراءة لهذه المانغا</string>
     <string name="kuro_stats_manga_progress">التقدم</string>
     <string name="kuro_stats_manga_time">الوقت المقضي</string>
