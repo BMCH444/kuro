@@ -23,6 +23,7 @@ data class KuroSavedGenreSearch(
     val excludedGenres: List<String> = emptyList(),
     val customGenres: List<String> = emptyList(),
     val statusFilterName: String = KuroGenreStatusFilter.ANY.name,
+    val orderName: String = KuroGenreOrder.SOURCE_DEFAULT.name,
     val pinnedOnly: Boolean = false,
     val createdAt: Long = 0L,
 )
@@ -69,6 +70,7 @@ class KuroSavedGenreSearchStore private constructor(
         customGenres: Collection<String>,
         statusFilterName: String,
         pinnedOnly: Boolean,
+        orderName: String = KuroGenreOrder.SOURCE_DEFAULT.name,
         nowMillis: Long = System.currentTimeMillis(),
     ): KuroSavedGenreSearch? {
         val cleanName = name.trim()
@@ -81,6 +83,7 @@ class KuroSavedGenreSearchStore private constructor(
             excludedGenres = excludedGenres.toList(),
             customGenres = customGenres.toList(),
             statusFilterName = statusFilterName,
+            orderName = orderName,
             pinnedOnly = pinnedOnly,
             createdAt = nowMillis,
         )

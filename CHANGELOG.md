@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Narrow a genre down with one tap on the genres that go with it, and sort by popular, latest or top rated
 - See how the genre search went on each source, retry the ones that failed, and look inside those that have no such filter
 - Genres that only your sources know are offered too, and the list grows as you add sources
 - The end of a chapter shows your daily goal, and its moon lights up once you reach it

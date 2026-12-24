@@ -7,8 +7,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+
+/** [companions] holds, for each genre, the others that titles of the library most often have beside it. */
+data class KuroShelfContent(
+    val genres: List<KuroCanonicalGenre> = emptyList(),
+    val companions: Map<String, List<String>> = emptyMap(),
+)
 
 /** The genres to browse, starting with the ones the library has most of. */
 @Inject
@@ -16,24 +21,26 @@ class KuroGenreShelf(
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
 ) {
-    fun subscribe(): Flow<List<KuroCanonicalGenre>> {
+    fun subscribe(): Flow<KuroShelfContent> {
         return combine(getLibraryManga.subscribe(), kuroSecretShelfManager.filterState) { library, stealth ->
             val hiddenIds = stealth.hiddenMangaIds(library)
-            arrange(library.filterNot { it.id in hiddenIds })
+            val visibleLibrary = library.filterNot { it.id in hiddenIds }
+            arrange(visibleLibrary.map { KuroCrossSourceGenreMatcher.resolveCanonicalIds(it.manga.genre.orEmpty()) })
         }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
     }
 
-    private fun arrange(library: List<LibraryManga>): List<KuroCanonicalGenre> {
-        val libraryCounts = library
-            .flatMap { item ->
-                item.manga.genre.orEmpty()
-                    .mapNotNull(KuroCrossSourceGenreMatcher::resolveCanonicalId)
-                    .distinct()
-            }
-            .groupingBy { it }
-            .eachCount()
-        return KURO_GENRES.sortedByDescending { libraryCounts[it.id] ?: 0 }
+    companion object {
+        internal fun arrange(genresByTitle: List<Set<String>>): KuroShelfContent {
+            val titlesByGenre = KURO_GENRES.associate { genre -> genre.id to genresByTitle.filter { genre.id in it } }
+            return KuroShelfContent(
+                genres = KURO_GENRES.sortedByDescending { titlesByGenre.getValue(it.id).size },
+                companions = titlesByGenre.mapValues { (genreId, titles) ->
+                    val timesTogether = titles.flatten().groupingBy { it }.eachCount() - genreId
+                    timesTogether.entries.sortedByDescending { it.value }.map { it.key }
+                },
+            )
+        }
     }
 }

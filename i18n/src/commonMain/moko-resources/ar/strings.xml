@@ -929,6 +929,7 @@
     <string name="kuro_genre_nowhere">لا يوجد في مصادرك من يدعم هذا الاختيار</string>
     <string name="kuro_genre_unreachable">لم تستجب المصادر</string>
     <string name="kuro_genre_from_sources">المزيد من مصادرك</string>
+    <string name="kuro_genre_top_rated">الأعلى تقييما</string>
     <string name="kuro_genre_cannot_filter">%1$d لا يدعم هذا الاختيار</string>
     <string name="kuro_genre_no_answer">%1$d لم يستجب</string>
     <string name="kuro_genre_missing_filters">لا يفرز حسب: %1$s</string>

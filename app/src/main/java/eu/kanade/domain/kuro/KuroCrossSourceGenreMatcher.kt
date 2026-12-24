@@ -9,6 +9,13 @@ enum class KuroGenreStatusFilter {
     COMPLETED,
 }
 
+enum class KuroGenreOrder {
+    SOURCE_DEFAULT,
+    POPULAR,
+    LATEST,
+    TOP_RATED,
+}
+
 enum class KuroGenreChipState {
     OFF,
     INCLUDE,
@@ -33,6 +40,13 @@ object KuroCrossSourceGenreMatcher {
         .toMap()
 
     fun resolveCanonicalId(rawTag: String): String? = genreIdsByKey[rawTag.genreKey()]
+
+    /** The genres that a title's own [labels] stand for. */
+    fun resolveCanonicalIds(labels: List<String>): Set<String> {
+        return labels.flatMapTo(LinkedHashSet()) { label ->
+            resolveCanonicalId(label)?.let(::listOf) ?: label.genreParts().mapNotNull(::resolveCanonicalId)
+        }
+    }
 
     fun normalizeToken(raw: String): String = normalizeGenreLabel(raw)
 
@@ -81,6 +95,30 @@ object KuroCrossSourceGenreMatcher {
 
         if (matchedIncluded.size > 1) filters.forEach { it.requireEveryGenre() }
         return KuroFilterMatchResult(matchedIncluded, matchedExcluded, matchedStatus)
+    }
+
+    /** Sorts by [order] where the source allows it. */
+    fun applyOrder(filters: List<Filter<*>>, order: KuroGenreOrder) {
+        val words = when (order) {
+            KuroGenreOrder.SOURCE_DEFAULT -> return
+            KuroGenreOrder.POPULAR -> POPULAR_WORDS
+            KuroGenreOrder.LATEST -> LATEST_WORDS
+            KuroGenreOrder.TOP_RATED -> RATING_WORDS
+        }
+        filters.forEach { filter ->
+            when (filter) {
+                is Filter.Group<*> -> applyOrder(filter.state.filterIsInstance<Filter<*>>(), order)
+                is Filter.Sort -> {
+                    val index = filter.values.indexOfFirst { it.hasWord(words) }
+                    if (index >= 0) filter.state = Filter.Sort.Selection(index, ascending = false)
+                }
+                is Filter.Select<*> -> if (filter.name.hasWord(ORDER_WORDS)) {
+                    val index = filter.values.indexOfFirst { it.toString().hasWord(words) }
+                    if (index >= 0) filter.state = index
+                }
+                else -> Unit
+            }
+        }
     }
 
     /** What the source calls its genres, leaving out the lists that hold something else, like years or languages. */
@@ -188,6 +226,22 @@ object KuroCrossSourceGenreMatcher {
     private val COMPLETED_WORDS =
         setOf("completed", "complete", "finished", "مكتمل", "مكتمله", "منتهي", "منتهيه", "termine", "completo", "tamat")
     private val STATUS_WORDS = setOf("status", "state", "حاله", "الحاله", "statut", "estado", "durum", "статус")
+    private val ORDER_WORDS =
+        setOf("sort", "order", "orden", "ordenar", "ordem", "tri", "trier", "ترتيب", "الترتيب", "رتب", "urutkan")
+    private val POPULAR_WORDS = setOf(
+        "popular", "popularity", "views", "viewed", "view", "hot", "trending", "followed", "follows",
+        "شعبيه", "الشعبيه", "شهره", "مشاهده", "المشاهدات", "مشاهدات", "الشائع", "popularite", "popularidad",
+        "popularidade", "vues", "vistas", "populer", "terpopuler", "популярности",
+    )
+    private val LATEST_WORDS = setOf(
+        "latest", "update", "updated", "updates", "recent", "recently", "newest",
+        "احدث", "الاحدث", "اخر", "التحديث", "تحديث", "recents", "recientes", "recentes", "ultimas", "terbaru",
+        "обновления",
+    )
+    private val RATING_WORDS = setOf(
+        "rating", "rated", "score", "تقييم", "التقييم", "تقييما", "الاعلي", "note", "calificacion", "avaliacao",
+        "puntuacion", "puan", "рейтингу",
+    )
     private val GENRE_WORDS = setOf(
         "genre", "genres", "tag", "tags", "theme", "themes", "genero", "generos",
         "نوع", "انواع", "الانواع", "تصنيف", "التصنيف", "تصنيفات", "التصنيفات",

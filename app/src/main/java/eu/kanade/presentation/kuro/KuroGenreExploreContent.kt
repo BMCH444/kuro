@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -66,6 +67,7 @@ import eu.kanade.domain.kuro.KURO_GENRES
 import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreChipState
+import eu.kanade.domain.kuro.KuroGenreOrder
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
 import eu.kanade.domain.kuro.KuroSavedGenreSearch
 import eu.kanade.domain.kuro.KuroSourceGenre
@@ -157,6 +159,7 @@ fun KuroGenreExploreContent(
                     contentPadding = contentPadding,
                     onSelectSource = onSelectSource,
                     onShowSources = { showSources = true },
+                    onChangeGenres = { genres -> onSearch(shownQuery.copy(included = genres)) },
                     onLoadMore = onLoadMore,
                     onRetry = { onSearch(shownQuery) },
                     onAddSources = onAddSources,
@@ -420,6 +423,7 @@ private fun GenreResults(
     contentPadding: PaddingValues,
     onSelectSource: (Long?) -> Unit,
     onShowSources: () -> Unit,
+    onChangeGenres: (Set<String>) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onAddSources: () -> Unit,
@@ -461,6 +465,17 @@ private fun GenreResults(
                         state = state,
                         onSelectSource = onSelectSource,
                         onShowSources = onShowSources,
+                    )
+                }
+            }
+            // Both items come at once, as the list would stay on the second one if the first came later
+            val included = state.query?.included.orEmpty()
+            if (state.sources.isNotEmpty() && included.isNotEmpty()) {
+                item(key = "narrowing", span = { fullWidth(maxLineSpan) }) {
+                    NarrowingGenres(
+                        included = included,
+                        suggested = state.narrowingGenres,
+                        onChangeGenres = onChangeGenres,
                     )
                 }
             }
@@ -546,6 +561,46 @@ private fun ResultSources(
                     )
                 }
             }
+        }
+    }
+}
+
+/** The genres in use when they can be taken off again, then the ones to add for fewer but closer titles. */
+@Composable
+private fun NarrowingGenres(
+    included: Set<String>,
+    suggested: List<String>,
+    onChangeGenres: (Set<String>) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (included.size > 1) {
+            items(included.toList(), key = { it }) { genre ->
+                InputChip(
+                    selected = true,
+                    onClick = { onChangeGenres(included - genre) },
+                    label = { Text(text = genreLabel(genre)) },
+                    trailingIcon = {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Close,
+                            contentDescription = stringResource(MR.strings.action_remove),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                )
+            }
+        }
+        items(suggested, key = { it }) { genre ->
+            AssistChip(
+                onClick = { onChangeGenres(included + genre) },
+                label = { Text(text = genreLabel(genre)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Add,
+                        contentDescription = stringResource(MR.strings.action_add),
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
         }
     }
 }
@@ -833,7 +888,29 @@ private fun GenreFilterSheet(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text = stringResource(MR.strings.action_sort), style = MaterialTheme.typography.titleSmall)
+            GenreChips {
+                KuroGenreOrder.entries.forEach { order ->
+                    FilterChip(
+                        selected = query.order == order,
+                        onClick = { query = query.copy(order = order) },
+                        label = {
+                            Text(
+                                text = stringResource(
+                                    when (order) {
+                                        KuroGenreOrder.SOURCE_DEFAULT -> MR.strings.label_default
+                                        KuroGenreOrder.POPULAR -> MR.strings.popular
+                                        KuroGenreOrder.LATEST -> MR.strings.latest
+                                        KuroGenreOrder.TOP_RATED -> MR.strings.kuro_genre_top_rated
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            Text(text = stringResource(MR.strings.status), style = MaterialTheme.typography.titleSmall)
+            GenreChips {
                 KuroGenreStatusFilter.entries.forEach { status ->
                     FilterChip(
                         selected = query.status == status,
@@ -950,7 +1027,7 @@ private val GenreTileHeight = 60.dp
 private val GenreTileShape = RoundedCornerShape(18.dp)
 private val CoverShape = RoundedCornerShape(14.dp)
 
-private const val FEW_GENRES = 18
+private const val FEW_GENRES = 12
 private const val FEW_SOURCE_GENRES = 30
 private const val SKELETON_COUNT = 9
 private const val LOAD_MORE_DISTANCE = 6

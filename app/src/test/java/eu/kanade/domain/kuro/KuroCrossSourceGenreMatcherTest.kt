@@ -166,6 +166,20 @@ class KuroCrossSourceGenreMatcherTest {
         mode.state shouldBe 1
     }
 
+    @Test
+    fun `sorts through a sort filter or a dropdown`() {
+        val sort = TestSort("Sort by", arrayOf("Name", "Most views", "Last updated"))
+        val select = TestSelect("Order by", arrayOf("A-Z", "الأعلى تقييما", "Popular"))
+        val genres = TestSelect("Genre", arrayOf("All", "Popular"))
+        KuroCrossSourceGenreMatcher.applyOrder(FilterList(sort, select, genres), KuroGenreOrder.POPULAR)
+        sort.state?.index shouldBe 1
+        select.state shouldBe 2
+        genres.state shouldBe 0
+        KuroCrossSourceGenreMatcher.applyOrder(FilterList(sort, select, genres), KuroGenreOrder.TOP_RATED)
+        sort.state?.index shouldBe 1
+        select.state shouldBe 1
+    }
+
     private fun apply(
         filters: FilterList,
         included: Set<String> = emptySet(),

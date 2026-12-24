@@ -291,7 +291,7 @@ class KuroBrowseStorefrontViewModel(
     init {
         observeSourcesAndPrefs()
         genreShelf.subscribe()
-            .onEach { genres -> _state.update { it.copy(genres = genres) } }
+            .onEach { shelf -> _state.update { it.copy(genres = shelf.genres) } }
             .launchIn(viewModelScope)
     }
 

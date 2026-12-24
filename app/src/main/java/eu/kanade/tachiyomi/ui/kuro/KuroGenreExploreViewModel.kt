@@ -13,6 +13,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroFilterMatchResult
+import eu.kanade.domain.kuro.KuroGenreOrder
 import eu.kanade.domain.kuro.KuroGenreResults
 import eu.kanade.domain.kuro.KuroGenreShelf
 import eu.kanade.domain.kuro.KuroGenreStatusFilter
@@ -89,8 +90,8 @@ class KuroGenreExploreViewModel(
             }
         }
         viewModelScope.launch {
-            genreShelf.subscribe().collect { genres ->
-                _state.update { it.copy(genres = genres) }
+            genreShelf.subscribe().collect { shelf ->
+                _state.update { it.copy(genres = shelf.genres, companions = shelf.companions) }
             }
         }
         viewModelScope.launch {
@@ -107,12 +108,14 @@ class KuroGenreExploreViewModel(
 
     fun openSavedSearch(saved: KuroSavedGenreSearch) {
         val status = KuroGenreStatusFilter.entries.find { it.name == saved.statusFilterName }
+        val order = KuroGenreOrder.entries.find { it.name == saved.orderName }
         search(
             KuroGenreQuery(
                 text = saved.searchQuery,
                 included = saved.includedGenres.toSet(),
                 excluded = saved.excludedGenres.toSet(),
                 status = status ?: KuroGenreStatusFilter.ANY,
+                order = order ?: KuroGenreOrder.SOURCE_DEFAULT,
                 pinnedOnly = saved.pinnedOnly,
             ),
         )
@@ -128,6 +131,7 @@ class KuroGenreExploreViewModel(
             customGenres = emptyList(),
             statusFilterName = query.status.name,
             pinnedOnly = query.pinnedOnly,
+            orderName = query.order.name,
         ) != null
     }
 
@@ -301,6 +305,7 @@ class KuroGenreExploreViewModel(
             excludedGenres = query.excluded,
             statusFilter = query.status,
         )
+        KuroCrossSourceGenreMatcher.applyOrder(filters, query.order)
         pages.missingGenres = (query.included - match.matchedIncluded) + (query.excluded - match.matchedExcluded)
         pages.isMissingStatus = query.status != KuroGenreStatusFilter.ANY && !match.matchedStatus
         return match
@@ -382,6 +387,7 @@ class KuroGenreExploreViewModel(
 
 private const val PARALLEL_SOURCES = 5
 private const val PARALLEL_TITLES = 3
+private const val NARROWING_GENRES = 8
 private val SOURCE_TIMEOUT = 15.seconds
 
 enum class KuroGenreSourceStatus {
@@ -406,6 +412,7 @@ data class KuroGenreQuery(
     val included: Set<String> = emptySet(),
     val excluded: Set<String> = emptySet(),
     val status: KuroGenreStatusFilter = KuroGenreStatusFilter.ANY,
+    val order: KuroGenreOrder = KuroGenreOrder.SOURCE_DEFAULT,
     val pinnedOnly: Boolean = false,
 ) {
     fun accepts(genres: List<String>, mangaStatus: MangaStatus): Boolean {
@@ -440,6 +447,7 @@ data class KuroGenreResult(val mangas: List<Manga>) {
 @Immutable
 data class KuroGenreExploreState(
     val genres: List<KuroCanonicalGenre> = emptyList(),
+    val companions: Map<String, List<String>> = emptyMap(),
     val sourceGenres: List<KuroSourceGenre> = emptyList(),
     val savedSearches: List<KuroSavedGenreSearch> = emptyList(),
     val query: KuroGenreQuery? = null,
@@ -449,6 +457,14 @@ data class KuroGenreExploreState(
     val isLoading: Boolean = false,
     val canLoadMore: Boolean = false,
 ) {
+    /** Genres to narrow the results down with, starting with those the library has beside the ones chosen. */
+    val narrowingGenres: List<String> = query?.let { shown ->
+        (shown.included.flatMap { companions[it].orEmpty() } + genres.map { it.id })
+            .distinct()
+            .filterNot { it in shown.included || it in shown.excluded }
+            .take(NARROWING_GENRES)
+    }.orEmpty()
+
     val sourcesWithResults = sources.filter { it.resultCount > 0 }
 
     val visibleResults = when (selectedSourceId) {
