@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.kuro.KURO_GENRES
@@ -223,8 +225,11 @@ private fun genreLabel(genre: String): String {
 @Composable
 private fun queryLabel(query: KuroGenreQuery): String {
     val genres = query.included.map { genreLabel(it) }
+    val minChapters = query.minChapters.takeIf { it > 0 }
+        ?.let { stringResource(MR.strings.kuro_genre_min_chapters_label, it) }
     return when {
-        genres.isNotEmpty() -> genres.joinToString(" + ")
+        genres.isNotEmpty() -> listOfNotNull(genres.joinToString(" + "), minChapters).joinToString(" • ")
+        minChapters != null -> minChapters
         query.text.isNotBlank() -> query.text
         else -> stringResource(MR.strings.kuro_genre_explorer_title)
     }
@@ -445,6 +450,8 @@ private fun GenreResults(
     }
 
     val results = state.visibleResults
+    // Opening titles to count their chapters is slow and heavy on the sources, so it doesn't run on its own
+    val asksBeforeMore = results.isEmpty() || (state.query?.minChapters ?: 0) > 0
     val fullWidth: (Int) -> GridItemSpan = { GridItemSpan(it) }
     key(state.query) {
         LazyVerticalGrid(
@@ -480,7 +487,8 @@ private fun GenreResults(
                 }
             }
             itemsIndexed(results, key = { _, result -> result.mangas.first().id }) { index, result ->
-                if (index >= results.size - LOAD_MORE_DISTANCE && state.canLoadMore && !state.isLoading) {
+                val isNearEnd = index >= results.size - LOAD_MORE_DISTANCE
+                if (isNearEnd && state.canLoadMore && !state.isLoading && !asksBeforeMore) {
                     LaunchedEffect(results.size) { onLoadMore() }
                 }
                 ResultItem(
@@ -499,6 +507,13 @@ private fun GenreResults(
                         shape = CoverShape,
                         brush = rememberKuroShimmerBrush(),
                     )
+                }
+                state.canLoadMore && !state.isLoading && asksBeforeMore -> {
+                    item(key = "more", span = { fullWidth(maxLineSpan) }) {
+                        Button(onClick = onLoadMore) {
+                            Text(text = stringResource(MR.strings.kuro_genre_look_further))
+                        }
+                    }
                 }
                 results.isEmpty() -> item(key = "empty", span = { fullWidth(maxLineSpan) }) {
                     KuroDiscoverMessage(
@@ -929,6 +944,7 @@ private fun GenreFilterSheet(
                     )
                 }
             }
+            MinChaptersField(value = query.minChapters, onValueChange = { query = query.copy(minChapters = it) })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(MR.strings.kuro_genre_pinned_only),
@@ -941,11 +957,47 @@ private fun GenreFilterSheet(
             }
             Button(
                 onClick = { onApply(query) },
-                enabled = query.included.isNotEmpty() || query.status != KuroGenreStatusFilter.ANY,
+                enabled = query.hasCriteria,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(text = stringResource(MR.strings.kuro_genre_show_results))
             }
+        }
+    }
+}
+
+/** Zero stands for any number of chapters. */
+@Composable
+private fun MinChaptersField(value: Int, onValueChange: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(MR.strings.kuro_genre_min_chapters),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        OutlinedTextField(
+            value = if (value > 0) value.toString() else "",
+            onValueChange = { text -> onValueChange(text.filter(Char::isDigit).take(MAX_DIGITS).toIntOrNull() ?: 0) },
+            singleLine = true,
+            shape = CircleShape,
+            placeholder = { Text(text = stringResource(MR.strings.kuro_genre_min_chapters_hint)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        GenreChips {
+            MIN_CHAPTERS.forEach { count ->
+                FilterChip(
+                    selected = value == count,
+                    onClick = { onValueChange(if (value == count) 0 else count) },
+                    label = { Text(text = "$count+") },
+                )
+            }
+        }
+        if (value > 0) {
+            Text(
+                text = stringResource(MR.strings.kuro_genre_min_chapters_slow),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -1027,6 +1079,8 @@ private val GenreTileHeight = 60.dp
 private val GenreTileShape = RoundedCornerShape(18.dp)
 private val CoverShape = RoundedCornerShape(14.dp)
 
+private val MIN_CHAPTERS = listOf(20, 50, 100, 150, 200)
+private const val MAX_DIGITS = 4
 private const val FEW_GENRES = 12
 private const val FEW_SOURCE_GENRES = 30
 private const val SKELETON_COUNT = 9

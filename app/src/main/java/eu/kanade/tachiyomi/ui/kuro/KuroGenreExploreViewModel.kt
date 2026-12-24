@@ -10,6 +10,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.chapter.model.copyFromSChapter
 import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroFilterMatchResult
@@ -22,17 +23,20 @@ import eu.kanade.domain.kuro.KuroSavedGenreSearchStore
 import eu.kanade.domain.kuro.KuroSearchableSources
 import eu.kanade.domain.kuro.KuroSourceGenre
 import eu.kanade.domain.kuro.KuroSourceGenres
+import eu.kanade.domain.kuro.countKuroChapters
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,10 +50,13 @@ import kotlinx.coroutines.withTimeout
 import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 @AssistedInject
@@ -60,6 +67,7 @@ class KuroGenreExploreViewModel(
     private val savedGenreSearchStore: KuroSavedGenreSearchStore,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val getLibraryManga: GetLibraryManga,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     genreShelf: KuroGenreShelf,
     sourceGenres: KuroSourceGenres,
 ) : ViewModel() {
@@ -76,6 +84,9 @@ class KuroGenreExploreViewModel(
     // One at a time, as pages from several sources add to the same session
     private val sessionDispatcher = Dispatchers.Default.limitedParallelism(1)
     private var searchJob: Job = SupervisorJob(viewModelScope.coroutineContext.job)
+
+    // Counting takes opening the title, so asking for another minimum shouldn't do it again
+    private val chapterCounts = ConcurrentHashMap<Long, Int>()
 
     @Volatile
     private var session: Session? = null
@@ -116,6 +127,7 @@ class KuroGenreExploreViewModel(
                 excluded = saved.excludedGenres.toSet(),
                 status = status ?: KuroGenreStatusFilter.ANY,
                 order = order ?: KuroGenreOrder.SOURCE_DEFAULT,
+                minChapters = saved.minChapters,
                 pinnedOnly = saved.pinnedOnly,
             ),
         )
@@ -132,6 +144,7 @@ class KuroGenreExploreViewModel(
             statusFilterName = query.status.name,
             pinnedOnly = query.pinnedOnly,
             orderName = query.order.name,
+            minChapters = query.minChapters,
         ) != null
     }
 
@@ -206,11 +219,15 @@ class KuroGenreExploreViewModel(
 
         channelFlow {
             sources.forEach { pages ->
-                launch(searchDispatcher) { send(pages to loadPage(pages, session.query)) }
+                launch(searchDispatcher) {
+                    loadPage(pages, session.query) { send(pages to it) }
+                    // Nothing more, but the status changed
+                    send(pages to emptyList())
+                }
             }
         }
             .collect { (pages, mangas) ->
-                if (mangas.isNotEmpty()) round[pages.source.id] = mangas
+                if (mangas.isNotEmpty()) round[pages.source.id] = round[pages.source.id].orEmpty() + mangas
                 publish(session)
             }
         session.loadingRounds--
@@ -222,16 +239,10 @@ class KuroGenreExploreViewModel(
         session.rounds += mutableMapOf(pages.source.id to found)
         publish(session)
         pages.status = try {
-            val page = loadUnfilteredPage(pages, session.query)
-            val requests = Semaphore(PARALLEL_TITLES)
-            channelFlow {
-                page.mangas.distinctBy { it.url }.forEach { manga ->
-                    launch(searchDispatcher) {
-                        val match = requests.withPermit { matchOrNull(pages.source, manga, session.query) }
-                        if (match != null) send(match)
-                    }
-                }
-            }
+            // Whatever the source does know narrows down what is left to go through
+            val filters = pages.source.getFilterList()
+            val page = loadPage(pages, session.query, filters, applyQuery(pages, filters, session.query))
+            findMatches(pages.source, page.mangas, session.query, readsGenres = true)
                 .collect { manga ->
                     found += manga
                     publish(session)
@@ -267,35 +278,57 @@ class KuroGenreExploreViewModel(
         }
     }
 
-    private suspend fun loadPage(pages: SourcePages, query: KuroGenreQuery): List<Manga> {
-        return try {
+    private suspend fun loadPage(
+        pages: SourcePages,
+        query: KuroGenreQuery,
+        onFound: suspend (List<Manga>) -> Unit,
+    ) {
+        try {
             val source = pages.source
             val filters = source.getFilterList()
             val match = applyQuery(pages, filters, query)
             val isMissingGenre = !match.matchedIncluded.containsAll(query.included)
-            val hasNothingToGoBy = !match.hasNativeMatch && query.text.isBlank()
+            val hasNothingToGoBy = !match.hasNativeMatch && query.text.isBlank() && query.minChapters == 0
             if (isMissingGenre || pages.isMissingStatus || hasNothingToGoBy) {
                 pages.status = KuroGenreSourceStatus.Unsupported
-                return emptyList()
+                return
             }
 
-            val page = withTimeout(SOURCE_TIMEOUT) {
-                source.getSearchManga(pages.nextPage, query.text, filters)
+            val page = loadPage(pages, query, filters, match)
+            if (query.minChapters > 0) {
+                findMatches(source, page.mangas, query, readsGenres = false).collect { onFound(listOf(it)) }
+            } else {
+                val mangas = page.mangas
+                    .map { it.toDomainManga(source.id) }
+                    .distinctBy { it.url }
+                onFound(toLocalManga(mangas).filterNot { it.hasExcludedGenre(query) })
             }
-            pages.nextPage++
             pages.status = if (page.hasNextPage) KuroGenreSourceStatus.HasMore else KuroGenreSourceStatus.Finished
-
-            val mangas = page.mangas
-                .map { it.toDomainManga(source.id) }
-                .distinctBy { it.url }
-            // The source may not know how to leave genres out, but titles opened before have theirs stored
-            toLocalManga(mangas).filterNot {
-                KuroCrossSourceGenreMatcher.containsAny(it.genre.orEmpty(), query.excluded)
-            }
         } catch (e: Exception) {
             pages.status = failedStatus(e, pages.source)
-            emptyList()
         }
+    }
+
+    private suspend fun loadPage(
+        pages: SourcePages,
+        query: KuroGenreQuery,
+        filters: FilterList,
+        match: KuroFilterMatchResult,
+    ): MangasPage {
+        val page = withTimeout(SOURCE_TIMEOUT) {
+            if (match.hasNativeMatch || query.text.isNotBlank()) {
+                pages.source.getSearchManga(pages.nextPage, query.text, filters)
+            } else {
+                pages.source.getPopularManga(pages.nextPage)
+            }
+        }
+        pages.nextPage++
+        return page
+    }
+
+    /** The source may not know how to leave genres out, but titles opened before have theirs stored. */
+    private fun Manga.hasExcludedGenre(query: KuroGenreQuery): Boolean {
+        return KuroCrossSourceGenreMatcher.containsAny(genre.orEmpty(), query.excluded)
     }
 
     private fun applyQuery(pages: SourcePages, filters: FilterList, query: KuroGenreQuery): KuroFilterMatchResult {
@@ -311,43 +344,65 @@ class KuroGenreExploreViewModel(
         return match
     }
 
-    private suspend fun loadUnfilteredPage(pages: SourcePages, query: KuroGenreQuery): MangasPage {
-        val filters = pages.source.getFilterList()
-        // Whatever the source does know narrows down what is left to go through
-        val match = applyQuery(pages, filters, query)
-        val page = withTimeout(SOURCE_TIMEOUT) {
-            if (match.hasNativeMatch) {
-                pages.source.getSearchManga(pages.nextPage, query.text, filters)
-            } else {
-                pages.source.getPopularManga(pages.nextPage)
+    /** Opens the titles of a page to keep the ones that fit what the source can't filter by. */
+    private fun findMatches(
+        source: Source,
+        mangas: List<SManga>,
+        query: KuroGenreQuery,
+        readsGenres: Boolean,
+    ): Flow<Manga> = channelFlow {
+        val requests = Semaphore(PARALLEL_TITLES)
+        mangas.distinctBy { it.url }.forEach { manga ->
+            launch(searchDispatcher) {
+                val match = requests.withPermit { matchOrNull(source, manga, query, readsGenres) }
+                if (match != null) send(match)
             }
         }
-        pages.nextPage++
-        return page
     }
 
-    private suspend fun matchOrNull(source: Source, manga: SManga, query: KuroGenreQuery): Manga? {
+    private suspend fun matchOrNull(
+        source: Source,
+        manga: SManga,
+        query: KuroGenreQuery,
+        readsGenres: Boolean,
+    ): Manga? {
         return try {
             val local = toLocalManga(listOf(manga.toDomainManga(source.id))).first()
-            val known = local.genre.orEmpty()
-            val isMatch = if (known.isNotEmpty()) {
-                query.accepts(known, local.status)
-            } else {
-                val update = withTimeout(SOURCE_TIMEOUT) {
-                    source.getMangaUpdate(
-                        manga = manga,
-                        chapters = emptyList(),
-                        fetchDetails = true,
-                        fetchChapters = false,
-                    ).manga()
-                }
-                query.accepts(update.genres, MangaStatus.fromCode(update.status))
+            val hasStoredGenres = !local.genre.isNullOrEmpty()
+            val isTurnedDown = local.hasExcludedGenre(query) ||
+                (readsGenres && hasStoredGenres && !query.accepts(local.genre.orEmpty(), local.status))
+            if (isTurnedDown) return null
+
+            val fetchesGenres = readsGenres && !hasStoredGenres
+            val fetchesChapters = storedChapterCount(local, query) < query.minChapters
+            if (!fetchesGenres && !fetchesChapters) return local
+
+            withTimeout(SOURCE_TIMEOUT) {
+                val update = source.getMangaUpdate(
+                    manga = manga,
+                    chapters = emptyList(),
+                    fetchDetails = fetchesGenres,
+                    fetchChapters = fetchesChapters,
+                )
+                val hasGenres = !fetchesGenres ||
+                    update.manga().let { query.accepts(it.genres, MangaStatus.fromCode(it.status)) }
+                val hasChapters = !fetchesChapters || fetchChapterCount(local, update) >= query.minChapters
+                local.takeIf { hasGenres && hasChapters }
             }
-            local.takeIf { isMatch }
         } catch (e: Exception) {
             failedStatus(e, source)
             null
         }
+    }
+
+    private suspend fun storedChapterCount(manga: Manga, query: KuroGenreQuery): Int {
+        if (query.minChapters == 0) return 0
+        return chapterCounts[manga.id] ?: countKuroChapters(manga.title, getChaptersByMangaId.await(manga.id))
+    }
+
+    private suspend fun fetchChapterCount(manga: Manga, update: SMangaUpdate): Int {
+        val chapters = update.chapters().map { Chapter.create().copyFromSChapter(it) }
+        return countKuroChapters(manga.title, chapters).also { chapterCounts[manga.id] = it }
     }
 
     private suspend fun toLocalManga(mangas: List<Manga>): List<Manga> {
@@ -413,8 +468,11 @@ data class KuroGenreQuery(
     val excluded: Set<String> = emptySet(),
     val status: KuroGenreStatusFilter = KuroGenreStatusFilter.ANY,
     val order: KuroGenreOrder = KuroGenreOrder.SOURCE_DEFAULT,
+    val minChapters: Int = 0,
     val pinnedOnly: Boolean = false,
 ) {
+    val hasCriteria = included.isNotEmpty() || status != KuroGenreStatusFilter.ANY || minChapters > 0
+
     fun accepts(genres: List<String>, mangaStatus: MangaStatus): Boolean {
         val isStatusFitting = when (status) {
             KuroGenreStatusFilter.ANY -> true

@@ -930,6 +930,10 @@
     <string name="kuro_genre_unreachable">لم تستجب المصادر</string>
     <string name="kuro_genre_from_sources">المزيد من مصادرك</string>
     <string name="kuro_genre_top_rated">الأعلى تقييما</string>
+    <string name="kuro_genre_min_chapters">الحد الأدنى للفصول</string>
+    <string name="kuro_genre_min_chapters_hint">مثلا 50</string>
+    <string name="kuro_genre_min_chapters_label">%1$d+ فصل</string>
+    <string name="kuro_genre_min_chapters_slow">يفتح Kuro كل عمل ليعد فصوله، لذلك تظهر النتائج أبطأ.</string>
     <string name="kuro_genre_cannot_filter">%1$d لا يدعم هذا الاختيار</string>
     <string name="kuro_genre_no_answer">%1$d لم يستجب</string>
     <string name="kuro_genre_missing_filters">لا يفرز حسب: %1$s</string>
