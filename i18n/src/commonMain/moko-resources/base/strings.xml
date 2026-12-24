@@ -1334,8 +1334,6 @@
     <string name="kuro_stats_manga_time">Time spent</string>
     <string name="kuro_stats_manga_avg">Avg / chapter</string>
     <string name="kuro_stats_manga_sessions">Sessions</string>
-    <string name="kuro_stats_no_data">Start reading to see insights here</string>
-    <string name="kuro_stats_sessions_suffix">%1$d sessions</string>
     <string name="kuro_stats_titles_count">%1$d titles</string>
     <string name="kuro_ai_title">Quick Screen Translation</string>
     <string name="kuro_ai_pref_group">Kuro Quick Translation</string>
@@ -1405,7 +1403,6 @@
     <string name="kuro_rec_section_home">Recommended For You</string>
     <string name="kuro_rec_similar_title">Similar Manga</string>
     <string name="kuro_rec_your_rating">Your Local Rating &amp; Taste</string>
-    <string name="kuro_rec_see_all">See All</string>
     <string name="kuro_rec_refresh">Shuffle</string>
     <string name="kuro_rec_discover_more">Discover More</string>
     <string name="kuro_rec_discovering">Fetching candidates locally…</string>
@@ -1470,7 +1467,6 @@
     <string name="kuro_genre_empty_prompt_title">Pick one or more genres above</string>
     <string name="kuro_genre_empty_prompt_sub">Kuro automatically applies your selected genres natively across all installed sources.</string>
     <string name="kuro_genre_no_results">No matching manga found in these sources</string>
-    <string name="kuro_genre_unsupported">Does not expose matching genre filter</string>
     <string name="kuro_genre_clear">Clear</string>
     <string name="kuro_genre_tag_action">Action</string>
     <string name="kuro_genre_tag_fantasy">Fantasy</string>
@@ -1496,9 +1492,6 @@
     <string name="kuro_genre_tag_tragedy">Tragedy</string>
     <string name="kuro_genre_tag_magic">Magic</string>
     <string name="kuro_genre_tag_manhwa">Manhwa</string>
-    <string name="kuro_browse_discover_genres">Explore Genres</string>
-    <string name="kuro_browse_discover_genres_sub">All sites by genre</string>
-    <string name="kuro_browse_global_search_sub">All sites by title</string>
     <string name="kuro_pref_dynamic_cover_theme">Colours from the cover</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">Colour the manga page from its cover. Works with the Kuro theme only</string>
     <string name="kuro_reader_presets_title">Reader Presets</string>
@@ -1531,7 +1524,6 @@
     <string name="kuro_reader_neon_progress">Neon Edge Progress Bar</string>
     <string name="kuro_reader_neon_progress_summary">Display a sleek purple reading progress line along the bottom edge</string>
     <string name="kuro_up_next_title">Up Next Queue</string>
-    <string name="kuro_up_next_subtitle">Line up manga to read back-to-back</string>
     <string name="kuro_up_next_count">%1$d in queue</string>
     <string name="kuro_up_next_empty_title">Your Up Next queue is empty</string>
     <string name="kuro_up_next_empty_sub">Add manga from any details page or select items in your Library.</string>
@@ -1688,8 +1680,6 @@
     <string name="kuro_vault_import_error">Invalid or unreadable Kuro Vault file</string>
 
     <!-- Kuro Browse Storefront & Priority Search -->
-    <string name="kuro_pref_browse_storefront">Kuro Storefront Browse</string>
-    <string name="kuro_pref_browse_storefront_summary">Showcase content from your primary site directly in Browse and search all extensions by priority</string>
     <string name="kuro_browse_search_all_hint">Search all sources…</string>
     <string name="kuro_browse_choose_site">Choose Site</string>
     <string name="kuro_browse_search_priority">Search Priority</string>
@@ -1700,7 +1690,6 @@
     <string name="kuro_browse_filter_sites_hint">Filter installed sites…</string>
     <string name="kuro_browse_all_languages">All</string>
     <string name="kuro_browse_all_sources_item">All Sources &amp; Catalogs</string>
-    <string name="kuro_browse_classic_mode_item">Classic Sources View</string>
     <string name="kuro_browse_manage_extensions">Manage Extensions</string>
     <string name="kuro_browse_scope_all_priority">All (Priority)</string>
     <string name="kuro_browse_scope_primary_only">Only %1$s</string>

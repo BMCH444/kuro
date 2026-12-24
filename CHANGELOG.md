@@ -62,6 +62,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Make source icons fill their place in Discover instead of looking small
 - Show the finished and next chapters as cards at the end of a chapter, with a button to go on
 - Show the next chapter on a wide resume button that stays at the bottom of the manga page
 - Fit more on the More page, with switches and shortcuts that take less room
@@ -72,6 +73,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- Remove the old Browse page with its separate Sources, Extensions and Migrate tabs; they are all under Manage in Discover
 - Remove "Custom hardware bitmap threshold" and "Custom display profile" advanced settings ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3786](https://github.com/mihonapp/mihon/pull/3786))
 - Drop support for extensions built for extension library 1.4 ([@AntsyLich](https://github.com/AntsyLich))
 - Remove the "Refresh library covers" advanced setting, since a library update with "Automatically refresh metadata" turned on does the same ([@AntsyLich](https://github.com/AntsyLich))

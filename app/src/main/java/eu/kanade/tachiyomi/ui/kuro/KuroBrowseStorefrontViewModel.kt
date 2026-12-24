@@ -837,10 +837,6 @@ class KuroBrowseStorefrontViewModel(
         toggleSource.await(source)
     }
 
-    fun switchToClassicBrowse() {
-        sourcePreferences.kuroBrowseStorefrontEnabled.set(false)
-    }
-
     fun updateSearchQuery(query: String) {
         val wasBlank = _state.value.searchQuery.isEmpty()
         _state.update {

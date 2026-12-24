@@ -80,7 +80,6 @@ fun KuroBrowseStorefrontScreen(
                 navigator.push(SourcePreferencesRoute(primary.id))
             }
         },
-        onSwitchToClassicBrowse = viewModel::switchToClassicBrowse,
         onClickManga = { manga -> navigator.push(MangaRoute(manga.id, true)) },
         onLongClickManga = { manga ->
             viewModel.onMangaLongClick(manga) {

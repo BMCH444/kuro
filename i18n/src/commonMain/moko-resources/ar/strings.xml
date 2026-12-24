@@ -1088,8 +1088,6 @@
     <string name="kuro_stats_manga_time">الوقت المقضي</string>
     <string name="kuro_stats_manga_avg">متوسط/فصل</string>
     <string name="kuro_stats_manga_sessions">الجلسات</string>
-    <string name="kuro_stats_no_data">ابدأ القراءة لتظهر بياناتك هنا</string>
-    <string name="kuro_stats_sessions_suffix">%1$d جلسات</string>
     <string name="kuro_stats_titles_count">%1$d أعمال</string>
     <string name="kuro_ai_title">الترجمة السريعة بالتحديد</string>
     <string name="kuro_ai_pref_group">ترجمة Kuro السريعة</string>
@@ -1159,7 +1157,6 @@
     <string name="kuro_rec_section_home">توصيات خصيصاً لك</string>
     <string name="kuro_rec_similar_title">مانغا مشابهة</string>
     <string name="kuro_rec_your_rating">تقييمك المحلي وذوقك</string>
-    <string name="kuro_rec_see_all">عرض الكل</string>
     <string name="kuro_rec_refresh">تنويع</string>
     <string name="kuro_rec_discover_more">اكتشاف المزيد</string>
     <string name="kuro_rec_discovering">جاري جلب أعمال جديدة محلياً…</string>
@@ -1224,7 +1221,6 @@
     <string name="kuro_genre_empty_prompt_title">اختر تصنيفاً أو أكثر من الأعلى</string>
     <string name="kuro_genre_empty_prompt_sub">سيقوم Kuro بتطبيق التصنيفات التي اخترتها تلقائياً عبر جميع مصادرك المثبتة.</string>
     <string name="kuro_genre_no_results">لم يتم العثور على نتائج مطابقة في هذه المواقع</string>
-    <string name="kuro_genre_unsupported">الموقع لا يوفّر فلترة لهذا التصنيف</string>
     <string name="kuro_genre_clear">مسح</string>
     <string name="kuro_genre_tag_action">أكشن</string>
     <string name="kuro_genre_tag_fantasy">فانتازيا</string>
@@ -1250,9 +1246,6 @@
     <string name="kuro_genre_tag_tragedy">تراجيدي</string>
     <string name="kuro_genre_tag_magic">سحر</string>
     <string name="kuro_genre_tag_manhwa">مانهوا</string>
-    <string name="kuro_browse_discover_genres">استكشاف التصنيفات</string>
-    <string name="kuro_browse_discover_genres_sub">فلترة كل المواقع</string>
-    <string name="kuro_browse_global_search_sub">بحث في كل المواقع</string>
     <string name="kuro_pref_dynamic_cover_theme">ألوان من الغلاف</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">تتلون صفحة المانجا بألوان غلافها. يعمل مع سمة كورو فقط</string>
     <string name="kuro_reader_presets_title">بروفيلات القراءة السريعة</string>
@@ -1285,7 +1278,6 @@
     <string name="kuro_reader_neon_progress">خط التقدم البنفسجي</string>
     <string name="kuro_reader_neon_progress_summary">إظهار شريط تقدم رفيع وأنيق أسفل الشاشة أثناء القراءة</string>
     <string name="kuro_up_next_title">قائمة التالي في القراءة</string>
-    <string name="kuro_up_next_subtitle">رتّب المانغا التي تريد قراءتها بالتتابع</string>
     <string name="kuro_up_next_count">%1$d في القائمة</string>
     <string name="kuro_up_next_empty_title">قائمة «التالي» فارغة حالياً</string>
     <string name="kuro_up_next_empty_sub">أضف مانغا من صفحتها أو حدد أعمالاً من المكتبة لإضافتها هنا.</string>
@@ -1442,8 +1434,6 @@
     <string name="kuro_vault_import_error">ملف خزنة Kuro غير صالح أو تعذرت قراءته</string>
 
     <!-- Kuro Browse Storefront & Priority Search -->
-    <string name="kuro_pref_browse_storefront">واجهة Kuro لمتجر المواقع في التصفح</string>
-    <string name="kuro_pref_browse_storefront_summary">عرض محتوى موقعك الرئيسي مباشرة في التصفح مع البحث الشامل في الإضافات حسب الأولوية</string>
     <string name="kuro_browse_search_all_hint">ابحث في كل المصادر…</string>
     <string name="kuro_browse_choose_site">اختيار الموقع</string>
     <string name="kuro_browse_search_priority">أولوية البحث</string>
@@ -1454,7 +1444,6 @@
     <string name="kuro_browse_filter_sites_hint">ابحث في المواقع المثبتة…</string>
     <string name="kuro_browse_all_languages">الكل</string>
     <string name="kuro_browse_all_sources_item">قائمة كل المصادر</string>
-    <string name="kuro_browse_classic_mode_item">التصفح الكلاسيكي</string>
     <string name="kuro_browse_manage_extensions">إدارة الإضافات</string>
     <string name="kuro_browse_scope_all_priority">الكل (حسب الأولوية)</string>
     <string name="kuro_browse_scope_primary_only">%1$s فقط</string>

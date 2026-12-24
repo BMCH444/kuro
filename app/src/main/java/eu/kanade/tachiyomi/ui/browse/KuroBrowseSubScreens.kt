@@ -26,7 +26,7 @@ fun ManageSourcesScreen(showExtensions: Boolean) {
     val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
     val searchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
     val tabs = listOf(
-        sourcesTab(showSearchShortcuts = false).copy(titleRes = MR.strings.kuro_manage_sources_yours),
+        sourcesTab().copy(titleRes = MR.strings.kuro_manage_sources_yours),
         extensionsTab(extensionsViewModel).copy(titleRes = MR.strings.kuro_manage_sources_add),
     )
 

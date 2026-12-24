@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -82,6 +83,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.transformations
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.presentation.browse.components.InLibraryBadge
 import eu.kanade.presentation.components.AdaptiveSheet
@@ -92,6 +95,7 @@ import eu.kanade.presentation.library.components.MangaListItem
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
+import eu.kanade.tachiyomi.data.coil.TrimTransparentEdgesTransformation
 import eu.kanade.tachiyomi.ui.kuro.KuroBrowseSearchScope
 import eu.kanade.tachiyomi.ui.kuro.KuroBrowseStorefrontState
 import eu.kanade.tachiyomi.ui.kuro.KuroFeedError
@@ -156,7 +160,6 @@ fun KuroBrowseStorefrontContent(
     onOpenAllSources: () -> Unit,
     onOpenWebView: () -> Unit,
     onOpenSourceSettings: () -> Unit,
-    onSwitchToClassicBrowse: () -> Unit,
     onClickManga: (Manga) -> Unit,
     onLongClickManga: (Manga) -> Unit,
     onOpenSource: (sourceId: Long, query: String?) -> Unit,
@@ -186,7 +189,6 @@ fun KuroBrowseStorefrontContent(
                 onOpenWebView = onOpenWebView,
                 onOpenSourceSettings = onOpenSourceSettings,
                 onRefreshPrimary = onRefreshPrimary,
-                onSwitchToClassicBrowse = onSwitchToClassicBrowse,
                 onSearchQueryChange = onSearchQueryChange,
                 onActivateSearch = onActivateSearch,
                 onExecuteSearch = onExecuteSearch,
@@ -261,7 +263,6 @@ private fun KuroBrowseStorefrontHeader(
     onOpenWebView: () -> Unit,
     onOpenSourceSettings: () -> Unit,
     onRefreshPrimary: () -> Unit,
-    onSwitchToClassicBrowse: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onActivateSearch: () -> Unit,
     onExecuteSearch: () -> Unit,
@@ -343,13 +344,6 @@ private fun KuroBrowseStorefrontHeader(
                             },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(MR.strings.kuro_browse_classic_mode_item)) },
-                        onClick = {
-                            menuExpanded = false
-                            onSwitchToClassicBrowse()
-                        },
-                    )
                 }
             }
         }
@@ -1415,8 +1409,12 @@ internal fun KuroCompactSourceIcon(
     } else {
         val defaultIcon = painterResource(R.mipmap.ic_default_source)
         AsyncImage(
-            model = InstalledSourceIcon(sourceId),
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(InstalledSourceIcon(sourceId))
+                .transformations(TrimTransparentEdgesTransformation)
+                .build(),
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             placeholder = defaultIcon,
             error = defaultIcon,
             modifier = modifier

@@ -104,11 +104,6 @@ class SourcePreferences(
 
     val migrationHideUnmatched: Preference<Boolean> = preferenceStore.getBoolean("migration_hide_unmatched", false)
 
-    val kuroBrowseStorefrontEnabled: Preference<Boolean> = preferenceStore.getBoolean(
-        "pref_kuro_browse_storefront_enabled",
-        true,
-    )
-
     val kuroPrimaryBrowseSourceId: Preference<Long> = preferenceStore.getLong(
         "pref_kuro_primary_browse_source_id",
         -1L,

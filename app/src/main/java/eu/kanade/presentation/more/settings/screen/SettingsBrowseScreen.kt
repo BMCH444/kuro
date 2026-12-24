@@ -42,11 +42,6 @@ data object SettingsBrowseScreen : SearchableSettings {
                 title = stringResource(MR.strings.label_sources),
                 preferenceItems = listOf(
                     Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.kuroBrowseStorefrontEnabled,
-                        title = stringResource(MR.strings.kuro_pref_browse_storefront),
-                        subtitle = stringResource(MR.strings.kuro_pref_browse_storefront_summary),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
                         preference = sourcePreferences.hideInLibraryItems,
                         title = stringResource(MR.strings.pref_hide_in_library_items),
                     ),
