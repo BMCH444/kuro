@@ -77,6 +77,7 @@ import eu.kanade.tachiyomi.ui.kuro.KuroGenreExploreState
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreQuery
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreResult
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
@@ -88,6 +89,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 
 @Composable
 fun KuroGenreExploreContent(
@@ -101,6 +104,7 @@ fun KuroGenreExploreContent(
     onSelectSource: (Long?) -> Unit,
     onLoadMore: () -> Unit,
     onClickManga: (Manga) -> Unit,
+    onAddSources: () -> Unit,
 ) {
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
@@ -152,6 +156,7 @@ fun KuroGenreExploreContent(
                     onSelectSource = onSelectSource,
                     onLoadMore = onLoadMore,
                     onRetry = { onSearch(shownQuery) },
+                    onAddSources = onAddSources,
                     onClickResult = { result ->
                         if (result.mangas.size > 1) resultToOpen = result else onClickManga(result.mangas.first())
                     },
@@ -359,8 +364,24 @@ private fun GenreResults(
     onSelectSource: (Long?) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
+    onAddSources: () -> Unit,
     onClickResult: (KuroGenreResult) -> Unit,
 ) {
+    if (state.sources.isEmpty() && !state.isLoading) {
+        EmptyScreen(
+            stringRes = MR.strings.kuro_browse_no_sources_title,
+            modifier = Modifier.padding(contentPadding),
+            actions = listOf(
+                EmptyScreenAction(
+                    stringRes = MR.strings.kuro_browse_install_extensions,
+                    icon = MaterialSymbols.Rounded.Add,
+                    onClick = onAddSources,
+                ),
+            ),
+        )
+        return
+    }
+
     val results = state.visibleResults
     val fullWidth: (Int) -> GridItemSpan = { GridItemSpan(it) }
     key(state.query) {
@@ -376,8 +397,10 @@ private fun GenreResults(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "sources", span = { fullWidth(maxLineSpan) }) {
-                ResultSources(state = state, onSelectSource = onSelectSource)
+            if (state.sources.isNotEmpty()) {
+                item(key = "sources", span = { fullWidth(maxLineSpan) }) {
+                    ResultSources(state = state, onSelectSource = onSelectSource)
+                }
             }
             itemsIndexed(results, key = { _, result -> result.mangas.first().id }) { index, result ->
                 if (index >= results.size - LOAD_MORE_DISTANCE && state.canLoadMore && !state.isLoading) {
@@ -403,10 +426,10 @@ private fun GenreResults(
                 results.isEmpty() -> item(key = "empty", span = { fullWidth(maxLineSpan) }) {
                     KuroDiscoverMessage(
                         text = stringResource(
-                            when {
-                                state.sources.isEmpty() -> MR.strings.kuro_browse_no_sources_title
-                                state.hasFailedSources -> MR.strings.kuro_genre_unreachable
-                                else -> MR.strings.kuro_genre_nowhere
+                            if (state.hasFailedSources) {
+                                MR.strings.kuro_genre_unreachable
+                            } else {
+                                MR.strings.kuro_genre_nowhere
                             },
                         ),
                         onRetry = onRetry,

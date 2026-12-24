@@ -110,7 +110,7 @@ fun ExtensionScreen(
                 val msg = if (!searchQuery.isNullOrEmpty()) {
                     MR.strings.no_results_found
                 } else {
-                    MR.strings.empty_screen
+                    MR.strings.kuro_browse_no_sources_title
                 }
                 EmptyScreen(
                     stringRes = msg,

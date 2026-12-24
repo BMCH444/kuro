@@ -9,6 +9,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.kuro.KuroGenreExploreContent
 import eu.kanade.tachiyomi.util.system.toast
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.ManageSourcesRoute
 import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -43,5 +44,6 @@ fun KuroGenreExploreScreen(
         onSelectSource = viewModel::selectSource,
         onLoadMore = viewModel::loadMore,
         onClickManga = { navigator.push(MangaRoute(it.id, fromSource = true)) },
+        onAddSources = { navigator.push(ManageSourcesRoute(showExtensions = true)) },
     )
 }

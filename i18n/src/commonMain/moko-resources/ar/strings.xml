@@ -1396,4 +1396,13 @@
     <string name="kuro_moments_chapter_page">%1$s • ص.%2$d</string>
     <string name="kuro_ai_error_ocr_failed">فشلت معالجة قراءة النص (OCR)</string>
     <string name="kuro_ai_error_translation_failed">فشلت الترجمة</string>
+    <string name="extensionStores">متاجر الإضافات</string>
+    <string name="extensionStoresScreen.emptyLabel">لم تُضف أي متجر إضافات بعد</string>
+    <string name="extensionStoresScreen.addStore.title">إضافة متجر إضافات</string>
+    <string name="extensionStoresScreen.addStore.alreadyExists">متجر الإضافات هذا موجود من قبل</string>
+    <string name="extensionStoresScreen.addStore.processing">جارٍ التنفيذ…</string>
+    <string name="extensionStoresScreen.addStoreInput.inputLabel">رابط المتجر</string>
+    <string name="extensionStoresScreen.addStoreDeeplink.bodyText">هل تريد إضافة متجر الإضافات التالي؟</string>
+    <string name="extensionStoresScreen.deleteStore.title">إزالة متجر الإضافات</string>
+    <string name="extensionStoresScreen.deleteStore.body">هل تريد إزالة متجر الإضافات \"%1$s\" (%2$s)؟</string>
 </resources>
