@@ -95,6 +95,13 @@ internal object ExtensionLoader {
         }
     }
 
+    /** Keeps a copy of an extension installed on the phone inside the app, where it needs no app of its own. */
+    fun copyIntoApp(context: Context, pkgName: String) {
+        val phonePackage = context.packageManager.getPackageInfo(pkgName, PACKAGE_FLAGS)
+        val apk = File(phonePackage.applicationInfo!!.sourceDir)
+        installPrivateExtensionFile(context, apk, phonePackage)
+    }
+
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
         File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION").delete()
     }

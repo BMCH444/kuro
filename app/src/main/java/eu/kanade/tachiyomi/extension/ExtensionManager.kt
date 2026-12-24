@@ -12,10 +12,15 @@ import eu.kanade.tachiyomi.extension.model.InstallStep
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallReceiver
 import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
+import eu.kanade.tachiyomi.util.system.isConnectedToWifi
+import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +29,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
@@ -31,7 +37,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
@@ -212,11 +220,60 @@ class ExtensionManager(
         initialized.await()
         setAvailableExtensions(extensions)
 
-        val names = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .filter { it.hasUpdate }
-            .map { it.name }
-        if (names.isNotEmpty()) {
-            extensionUpdateNotifier.promptUpdates(names)
+        val outdated = getExtensionsWithUpdate()
+        val pending = if (preferences.autoUpdateExtensions.get() && context.isConnectedToWifi()) {
+            val (silent, prompting) = outdated.partition(installer::updatesWithoutPrompt)
+            prompting + updateExtensions(silent)
+        } else {
+            outdated
+        }
+        if (pending.isNotEmpty()) {
+            extensionUpdateNotifier.promptUpdates(pending.map { it.name })
+        }
+    }
+
+    private fun getExtensionsWithUpdate(): List<Extension.Installed> {
+        return (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values).filter { it.hasUpdate }
+    }
+
+    suspend fun updateAllExtensions() {
+        initialized.await()
+        updateExtensions(getExtensionsWithUpdate())
+    }
+
+    /** Updates [extensions] a few at a time and returns those that failed. */
+    private suspend fun updateExtensions(extensions: List<Extension.Installed>): List<Extension.Installed> {
+        val slots = Semaphore(PARALLEL_INSTALLS)
+        return coroutineScope {
+            extensions
+                .map { extension ->
+                    async {
+                        val lastStep = slots.withPermit {
+                            updateExtension(extension).firstOrNull {
+                                it == InstallStep.Installed ||
+                                    it == InstallStep.Error
+                            }
+                        }
+                        extension.takeIf { lastStep != InstallStep.Installed }
+                    }
+                }
+                .awaitAll()
+                .filterNotNull()
+        }
+    }
+
+    /** Whether [extension] also shows up as an app on the phone. */
+    fun isOnPhone(extension: Extension.Installed): Boolean = context.isPackageInstalled(extension.pkgName)
+
+    /** Copies [extension] inside the app if only the phone has it, and returns whether it's there. */
+    fun copyIntoApp(extension: Extension.Installed): Boolean {
+        if (!extension.isShared) return true
+        return try {
+            ExtensionLoader.copyIntoApp(context, extension.pkgName)
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to copy ${extension.pkgName} into the app" }
+            false
         }
     }
 
@@ -364,7 +421,6 @@ class ExtensionManager(
         }
 
         override suspend fun onPackageUninstalled(pkgName: String) = loadMutex.withLock {
-            ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             unregisterExtension(pkgName)
             updatePendingUpdatesCount()
         }
@@ -422,8 +478,7 @@ class ExtensionManager(
     }
 
     private fun updatePendingUpdatesCount() {
-        val pendingUpdateCount = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .count { it.hasUpdate }
+        val pendingUpdateCount = getExtensionsWithUpdate().size
         preferences.extensionUpdatesCount.set(pendingUpdateCount)
         if (pendingUpdateCount == 0) {
             extensionUpdateNotifier.dismiss()
@@ -439,3 +494,5 @@ class ExtensionManager(
         return onStart { initialized.await() }.map { it.values.toList() }
     }
 }
+
+private const val PARALLEL_INSTALLS = 4

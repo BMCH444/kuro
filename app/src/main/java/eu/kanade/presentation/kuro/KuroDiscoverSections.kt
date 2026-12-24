@@ -18,9 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +45,7 @@ import mihon.icons.materialsymbols.roundedfilled.ViewModule
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.local.isLocal
 
@@ -53,7 +53,6 @@ import tachiyomi.source.local.isLocal
 fun KuroDiscoverSources(
     sources: List<Source>,
     selectedSourceId: Long?,
-    updatesCount: Int,
     onSelectSource: (Long) -> Unit,
     onAddSource: () -> Unit,
     onManageSources: () -> Unit,
@@ -97,22 +96,47 @@ fun KuroDiscoverSources(
                     isSelected = false,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onAddSource),
                 ) {
-                    BadgedBox(
-                        badge = {
-                            if (updatesCount > 0) {
-                                Badge { Text(text = updatesCount.toString()) }
-                            }
-                        },
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, SourceIconShape),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, SourceIconShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(imageVector = MaterialSymbols.Rounded.Add, contentDescription = null)
-                        }
+                        Icon(imageVector = MaterialSymbols.Rounded.Add, contentDescription = null)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun KuroSourceUpdatesCard(
+    count: Int,
+    isUpdating: Boolean,
+    onUpdateAll: () -> Unit,
+) {
+    KuroGlassCard(highlightBorder = true) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 8.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = pluralStringResource(MR.plurals.update_check_notification_ext_updates, count, count),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (isUpdating) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(12.dp)
+                        .size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                TextButton(onClick = onUpdateAll) {
+                    Text(text = stringResource(MR.strings.ext_update_all))
                 }
             }
         }

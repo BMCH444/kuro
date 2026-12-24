@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
@@ -36,6 +37,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import tachiyomi.i18n.MR
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -108,13 +112,19 @@ class ExtensionsViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), null)
 
+    private val onPhone = combine(
+        extensionManager.loadedExtensionsFlow,
+        extensionManager.notLoadedExtensionsFlow,
+    ) { loaded, notLoaded -> (loaded + notLoaded).filter(extensionManager::isOnPhone) }
+        .flowOn(Dispatchers.IO)
+
     val state: StateFlow<State> = combine(
         items,
         searchQuery,
         isRefreshing,
         preferences.extensionUpdatesCount.changes(),
-        basePreferences.extensionInstaller.changes(),
-    ) { items, searchQuery, isRefreshing, updates, installer ->
+        combine(basePreferences.extensionInstaller.changes(), onPhone, ::Pair),
+    ) { items, searchQuery, isRefreshing, updates, (installer, onPhone) ->
         State(
             isLoading = items == null,
             isRefreshing = isRefreshing,
@@ -122,6 +132,7 @@ class ExtensionsViewModel(
             updates = updates,
             installer = installer,
             searchQuery = searchQuery,
+            onPhone = onPhone,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
@@ -181,6 +192,32 @@ class ExtensionsViewModel(
         }
     }
 
+    fun installAllExtensions(extensions: List<Extension.Available>) {
+        val slots = Semaphore(PARALLEL_INSTALLS)
+        // Every source of an extension is listed on its own, but they come in one file
+        extensions.distinctBy { it.apkUrl }.forEach { extension ->
+            viewModelScope.launch(Dispatchers.IO) {
+                addDownloadState(extension, InstallStep.Pending)
+                val lastStep = slots.withPermit {
+                    extensionManager.installExtension(extension)
+                        .onEach { addDownloadState(extension, it) }
+                        .first { it == InstallStep.Installed || it == InstallStep.Error }
+                }
+                if (lastStep == InstallStep.Installed) removeDownloadState(extension)
+            }
+        }
+    }
+
+    /** Copies the phone's extensions into the app and hands over the ones that can now leave the phone. */
+    fun copyPhoneExtensionsIntoApp(onCopied: (pkgNames: List<String>) -> Unit) {
+        viewModelScope.launch {
+            val copied = withContext(Dispatchers.IO) {
+                state.value.onPhone.filter(extensionManager::copyIntoApp).map { it.pkgName }
+            }
+            onCopied(copied)
+        }
+    }
+
     fun updateExtension(extension: Extension.Installed) {
         viewModelScope.launch(Dispatchers.IO) {
             extensionManager.updateExtension(extension).collectToInstallUpdate(extension)
@@ -236,10 +273,14 @@ class ExtensionsViewModel(
         val updates: Int = 0,
         val installer: BasePreferences.ExtensionInstaller? = null,
         val searchQuery: String? = null,
+        val onPhone: List<Extension.Installed> = emptyList(),
     ) {
+        val canInstallAll = installer == BasePreferences.ExtensionInstaller.PRIVATE
         val isEmpty = items.isEmpty()
     }
 }
+
+private const val PARALLEL_INSTALLS = 4
 
 typealias ItemGroups = Map<ExtensionUiModel.Header, List<ExtensionUiModel.Item>>
 

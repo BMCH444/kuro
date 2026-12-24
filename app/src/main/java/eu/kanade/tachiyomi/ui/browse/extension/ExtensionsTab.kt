@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.ui.browse.extension
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +17,7 @@ import eu.kanade.presentation.browse.UnsupportedExtensionDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.extension.model.Extension
+import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 import mihon.core.navigation.ExtensionDetailsRoute
@@ -63,6 +67,18 @@ fun extensionsTab(
                 extensionsViewModel.search(null)
             }
 
+            var leavingPhone by remember { mutableStateOf(emptyList<String>()) }
+            val uninstallLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult(),
+            ) {
+                leavingPhone = leavingPhone.drop(1)
+            }
+            LaunchedEffect(leavingPhone) {
+                leavingPhone.firstOrNull()?.let {
+                    uninstallLauncher.launch(ExtensionInstaller.phoneUninstallIntent(it))
+                }
+            }
+
             ExtensionScreen(
                 state = state,
                 contentPadding = contentPadding,
@@ -93,6 +109,13 @@ fun extensionsTab(
                     }
                 },
                 onInstallExtension = installExtension,
+                onInstallAll = { extensions ->
+                    val supported = extensions.filter { it.libVersion in ExtensionLoader.SUPPORTED_LIB_VERSIONS }
+                    extensionsViewModel.installAllExtensions(supported)
+                },
+                onMoveIntoApp = {
+                    extensionsViewModel.copyPhoneExtensionsIntoApp { leavingPhone = it }
+                },
                 onOpenExtension = { navigator.push(ExtensionDetailsRoute(it.pkgName)) },
                 onTrustExtension = { extensionsViewModel.trustExtension(it) },
                 onUninstallExtension = { extensionsViewModel.uninstallExtension(it) },

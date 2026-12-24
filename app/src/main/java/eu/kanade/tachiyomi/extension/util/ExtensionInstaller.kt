@@ -186,15 +186,16 @@ class ExtensionInstaller(
      * @param pkgName The package name of the extension to uninstall
      */
     fun uninstallApk(pkgName: String) {
+        ExtensionLoader.uninstallPrivateExtension(context, pkgName)
+        ExtensionInstallReceiver.notifyRemoved(context, pkgName)
         if (context.isPackageInstalled(pkgName)) {
-            @Suppress("DEPRECATION")
-            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
-                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivityOrToast(intent)
-        } else {
-            ExtensionLoader.uninstallPrivateExtension(context, pkgName)
-            ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+            context.startActivityOrToast(phoneUninstallIntent(pkgName).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    /** Whether updating [extension] goes through without the phone asking for anything. */
+    fun updatesWithoutPrompt(extension: Extension.Installed): Boolean {
+        return !extension.isShared || extensionInstaller.get() == BasePreferences.ExtensionInstaller.PRIVATE
     }
 
     /**
@@ -209,6 +210,13 @@ class ExtensionInstaller(
 
     companion object {
         const val APK_MIME = "application/vnd.android.package-archive"
+
+        @Suppress("DEPRECATION")
+        fun phoneUninstallIntent(pkgName: String): Intent {
+            return Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$pkgName".toUri())
+                .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+        }
+
         const val EXTRA_DOWNLOAD_ID = "ExtensionInstaller.extra.DOWNLOAD_ID"
     }
 }

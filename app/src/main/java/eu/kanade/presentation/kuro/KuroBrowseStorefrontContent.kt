@@ -156,6 +156,7 @@ fun KuroBrowseStorefrontContent(
     onToggleOnlyWithResults: () -> Unit,
     onOpenGenreExplorer: () -> Unit,
     onOpenExtensions: () -> Unit,
+    onUpdateExtensions: () -> Unit,
     onOpenMigrate: () -> Unit,
     onOpenAllSources: () -> Unit,
     onOpenWebView: () -> Unit,
@@ -218,6 +219,7 @@ fun KuroBrowseStorefrontContent(
                 contentPadding = contentPadding,
                 observeManga = observeManga,
                 onOpenExtensions = onOpenExtensions,
+                onUpdateExtensions = onUpdateExtensions,
                 onManageSources = onOpenAllSources,
                 onSelectSource = onSelectPrimarySource,
                 onOpenGenreExplorer = onOpenGenreExplorer,
@@ -748,6 +750,7 @@ private fun KuroStorefrontFeedView(
     contentPadding: PaddingValues,
     observeManga: @Composable (Manga) -> State<Manga>,
     onOpenExtensions: () -> Unit,
+    onUpdateExtensions: () -> Unit,
     onManageSources: () -> Unit,
     onSelectSource: (Long) -> Unit,
     onOpenGenreExplorer: () -> Unit,
@@ -827,11 +830,20 @@ private fun KuroStorefrontFeedView(
             KuroDiscoverSources(
                 sources = state.availableSources,
                 selectedSourceId = state.primarySource?.id,
-                updatesCount = state.extensionUpdatesCount,
                 onSelectSource = onSelectSource,
                 onAddSource = onOpenExtensions,
                 onManageSources = onManageSources,
             )
+        }
+
+        if (state.extensionUpdatesCount > 0) {
+            item(key = "discover_updates", span = { GridItemSpan(maxLineSpan) }) {
+                KuroSourceUpdatesCard(
+                    count = state.extensionUpdatesCount,
+                    isUpdating = state.isUpdatingExtensions,
+                    onUpdateAll = onUpdateExtensions,
+                )
+            }
         }
 
         item(key = "discover_feeds", span = { GridItemSpan(maxLineSpan) }) {

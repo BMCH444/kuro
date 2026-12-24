@@ -12,6 +12,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Move extensions installed as phone apps into Kuro, so they no longer show in your app list
+- Add every extension of a language at once with "Add all"
 - Add three themes: Kuro Sakura (pink), Kuro Crimson (red) and Kuro Sumi (black and white)
 - Show today's reading goal and streak on Home
 - Add experimental high quality reader renderer (Settings → Advanced → Use high quality renderer) with better image scaling, page transition animations, dual page view and display cutout handling ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3388](https://github.com/mihonapp/mihon/pull/3388))
@@ -43,6 +45,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
 - Pick a source from a row of icons in Discover, and manage your sources and extensions on one page
 - Show your reading time, streak, badges and saved moments at the top of Me
@@ -62,6 +65,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Update extensions on their own when Kuro opens on Wi-Fi, and offer the rest in one card in Discover
 - Make source icons fill their place in Discover instead of looking small
 - Show the finished and next chapters as cards at the end of a chapter, with a button to go on
 - Show the next chapter on a wide resume button that stays at the bottom of the manga page

@@ -25,6 +25,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -178,6 +179,7 @@ data class KuroBrowseStorefrontState(
     val filters: FilterList = FilterList(),
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.CompactGrid,
     val extensionUpdatesCount: Int = 0,
+    val isUpdatingExtensions: Boolean = false,
     val customPriorityOrder: List<Long> = emptyList(),
     val switcherOpen: Boolean = false,
     val switcherTab: KuroSwitcherTab = KuroSwitcherTab.CHOOSE_SITE,
@@ -259,6 +261,7 @@ class KuroBrowseStorefrontViewModel(
     private val getIncognitoState: GetIncognitoState,
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val extensionManager: ExtensionManager,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -831,6 +834,14 @@ class KuroBrowseStorefrontViewModel(
 
     fun toggleSourcePin(source: DomainSource) {
         toggleSourcePin.await(source)
+    }
+
+    fun updateExtensions() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(isUpdatingExtensions = true) }
+            extensionManager.updateAllExtensions()
+            _state.update { it.copy(isUpdatingExtensions = false) }
+        }
     }
 
     fun disableSource(source: DomainSource) {

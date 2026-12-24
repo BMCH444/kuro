@@ -384,7 +384,7 @@
     <string name="ext_installer_legacy">Legacy</string>
     <string name="ext_installer_packageinstaller" translatable="false">PackageInstaller</string>
     <string name="ext_installer_shizuku" translatable="false">Shizuku</string>
-    <string name="ext_installer_private" translatable="false">Private</string>
+    <string name="ext_installer_private">Inside Kuro (no prompts)</string>
     <string name="ext_installer_shizuku_stopped">Shizuku is not running</string>
     <string name="ext_installer_shizuku_unavailable_dialog">Install and start Shizuku to use Shizuku as extension installer.</string>
     <string name="ext_revoke_trust">Revoke trusted unknown extensions</string>
@@ -1160,6 +1160,14 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_ext_auto_update">Update extensions automatically</string>
+    <string name="kuro_ext_auto_update_summary">When Kuro opens on Wi-Fi, without asking</string>
+    <string name="kuro_ext_add_all">Add all</string>
+    <string name="kuro_ext_add_all_title">Add all: %1$s</string>
+    <string name="kuro_ext_add_all_message">Extensions to add: %1$d. You can remove any of them later.</string>
+    <string name="kuro_ext_move_title">Extensions installed as phone apps: %1$d</string>
+    <string name="kuro_ext_move_summary">Keep them inside Kuro instead, so they leave your app list. Your phone asks once for each. Other reading apps that use them will lose them.</string>
+    <string name="kuro_ext_move_action">Move into Kuro</string>
     <string name="kuro_tab_discover">Discover</string>
     <string name="kuro_discover_your_sources">Your sources</string>
     <string name="kuro_discover_manage">Manage</string>

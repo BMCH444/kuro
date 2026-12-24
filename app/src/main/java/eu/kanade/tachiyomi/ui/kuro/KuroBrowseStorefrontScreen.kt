@@ -60,6 +60,7 @@ fun KuroBrowseStorefrontScreen(
         onToggleOnlyWithResults = viewModel::toggleOnlyWithResults,
         onOpenGenreExplorer = { navigator.push(GenreExploreRoute()) },
         onOpenExtensions = { navigator.push(ManageSourcesRoute(showExtensions = true)) },
+        onUpdateExtensions = viewModel::updateExtensions,
         onOpenMigrate = { navigator.push(BrowseMigrateRoute) },
         onOpenAllSources = { navigator.push(ManageSourcesRoute()) },
         onOpenWebView = {

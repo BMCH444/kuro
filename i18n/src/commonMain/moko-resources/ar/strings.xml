@@ -913,7 +913,16 @@
     <string name="kuro_home_empty_subtitle">أضف أعمالاً من التصفح أو الملفات المحلية لتظهر أقسام متابعة القراءة والإضافات الجديدة والمفضلة هنا.</string>
     <string name="kuro_home_empty_browse">تصفح المصادر</string>
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
+    <string name="ext_installer_private">داخل Kuro (بدون نوافذ تثبيت)</string>
     <string name="kuro_home_all_categories">الكل</string>
+    <string name="kuro_ext_auto_update">تحديث الإضافات تلقائيًا</string>
+    <string name="kuro_ext_auto_update_summary">عند فتح Kuro على شبكة Wi-Fi، بدون سؤال</string>
+    <string name="kuro_ext_add_all">أضف الكل</string>
+    <string name="kuro_ext_add_all_title">إضافة الكل: %1$s</string>
+    <string name="kuro_ext_add_all_message">عدد الإضافات: %1$d. يمكنك حذف أي واحدة منها لاحقًا.</string>
+    <string name="kuro_ext_move_title">إضافات مثبتة كتطبيقات في الهاتف: %1$d</string>
+    <string name="kuro_ext_move_summary">انقلها إلى داخل Kuro لتختفي من قائمة التطبيقات. سيسألك الهاتف مرة لكل واحدة. تطبيقات القراءة الأخرى التي تستعملها ستفقدها.</string>
+    <string name="kuro_ext_move_action">انقلها إلى Kuro</string>
     <string name="kuro_tab_discover">اكتشف</string>
     <string name="kuro_discover_your_sources">مصادرك</string>
     <string name="kuro_discover_manage">إدارة</string>

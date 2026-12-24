@@ -45,6 +45,7 @@ import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.browse.components.ExtensionPill
 import eu.kanade.presentation.browse.components.label
 import eu.kanade.presentation.components.WarningBanner
+import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
 import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.extension.model.InstallStep
@@ -87,6 +88,8 @@ fun ExtensionScreen(
     onClickItemCancel: (Extension) -> Unit,
     onOpenWebView: (Extension.Available) -> Unit,
     onInstallExtension: (Extension.Available) -> Unit,
+    onInstallAll: (List<Extension.Available>) -> Unit,
+    onMoveIntoApp: () -> Unit,
     onUninstallExtension: (Extension.Installed) -> Unit,
     onUpdateExtension: (Extension.Installed) -> Unit,
     onTrustExtension: (Extension.NotLoaded) -> Unit,
@@ -129,6 +132,8 @@ fun ExtensionScreen(
                     onClickItemCancel = onClickItemCancel,
                     onOpenWebView = onOpenWebView,
                     onInstallExtension = onInstallExtension,
+                    onInstallAll = onInstallAll,
+                    onMoveIntoApp = onMoveIntoApp,
                     onUninstallExtension = onUninstallExtension,
                     onUpdateExtension = onUpdateExtension,
                     onTrustExtension = onTrustExtension,
@@ -148,6 +153,8 @@ private fun ExtensionContent(
     onClickItemCancel: (Extension) -> Unit,
     onOpenWebView: (Extension.Available) -> Unit,
     onInstallExtension: (Extension.Available) -> Unit,
+    onInstallAll: (List<Extension.Available>) -> Unit,
+    onMoveIntoApp: () -> Unit,
     onUninstallExtension: (Extension.Installed) -> Unit,
     onUpdateExtension: (Extension.Installed) -> Unit,
     onTrustExtension: (Extension.NotLoaded) -> Unit,
@@ -155,6 +162,7 @@ private fun ExtensionContent(
     onClickUpdateAll: () -> Unit,
 ) {
     val context = LocalContext.current
+    var installAllRequest by remember { mutableStateOf<Pair<String, List<Extension.Available>>?>(null) }
     var notLoadedState by remember { mutableStateOf<Extension.NotLoaded?>(null) }
     val installGranted = rememberRequestPackageInstallsPermissionState(initialValue = true)
 
@@ -169,6 +177,12 @@ private fun ExtensionContent(
                         context.launchRequestPackageInstallsPermission()
                     },
                 )
+            }
+        }
+
+        if (state.onPhone.isNotEmpty() && state.searchQuery.isNullOrEmpty()) {
+            item(key = "move-into-app") {
+                MoveIntoAppCard(count = state.onPhone.size, onMove = onMoveIntoApp)
             }
         }
 
@@ -204,6 +218,19 @@ private fun ExtensionContent(
                         ExtensionHeader(
                             text = header.text,
                             modifier = Modifier.animateItem(),
+                            action = {
+                                if (state.canInstallAll) {
+                                    TextButton(
+                                        onClick = {
+                                            val available = items.map { it.extension }
+                                                .filterIsInstance<Extension.Available>()
+                                            installAllRequest = header.text to available
+                                        },
+                                    ) {
+                                        Text(text = stringResource(MR.strings.kuro_ext_add_all))
+                                    }
+                                }
+                            },
                         )
                     }
                 }
@@ -260,6 +287,17 @@ private fun ExtensionContent(
             }
         }
     }
+    installAllRequest?.let { (language, extensions) ->
+        InstallAllDialog(
+            language = language,
+            count = extensions.distinctBy { it.apkUrl }.size,
+            onConfirm = {
+                onInstallAll(extensions)
+                installAllRequest = null
+            },
+            onDismissRequest = { installAllRequest = null },
+        )
+    }
     notLoadedState?.let { extension ->
         val dismiss = { notLoadedState = null }
         if (extension.reason is Extension.NotLoaded.Reason.Untrusted) {
@@ -285,6 +323,59 @@ private fun ExtensionContent(
             )
         }
     }
+}
+
+@Composable
+private fun MoveIntoAppCard(
+    count: Int,
+    onMove: () -> Unit,
+) {
+    KuroGlassCard(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        highlightBorder = true,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(MR.strings.kuro_ext_move_title, count),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(MR.strings.kuro_ext_move_summary),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = onMove) {
+                Text(text = stringResource(MR.strings.kuro_ext_move_action))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InstallAllDialog(
+    language: String,
+    count: Int,
+    onConfirm: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    AlertDialog(
+        title = { Text(text = stringResource(MR.strings.kuro_ext_add_all_title, language)) },
+        text = { Text(text = stringResource(MR.strings.kuro_ext_add_all_message, count)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = stringResource(MR.strings.kuro_ext_add_all))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+        onDismissRequest = onDismissRequest,
+    )
 }
 
 @Composable
