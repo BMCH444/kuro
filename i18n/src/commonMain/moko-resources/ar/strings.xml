@@ -1176,9 +1176,9 @@
     <string name="kuro_hub_library">في المكتبة</string>
     <string name="kuro_hub_streak">سلسلة %1$d ي</string>
     <string name="kuro_hub_read_time">قراءة %1$s</string>
-    <string name="kuro_hub_explore_genres_desc">فلترة كل مصادرك بالتصنيف</string>
-    <string name="kuro_hub_rec_desc">اقتراحات محلية لذوقك</string>
-    <string name="kuro_hub_stats_desc">السلسلة وعادات القراءة</string>
+    <string name="kuro_hub_explore_genres_desc">مانجا حسب النوع</string>
+    <string name="kuro_hub_rec_desc">حسب ذوقك</string>
+    <string name="kuro_hub_stats_desc">عاداتك في القراءة</string>
     <string name="kuro_hub_section_library">المكتبة والتخزين</string>
     <string name="kuro_hub_section_app">التطبيق والإعدادات</string>
     <string name="kuro_manga_progress">تقدم القراءة: %1$d / %2$d</string>

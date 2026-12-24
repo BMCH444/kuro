@@ -1422,7 +1422,7 @@
     <string name="kuro_hub_library">In Library</string>
     <string name="kuro_hub_streak">%1$dd streak</string>
     <string name="kuro_hub_read_time">%1$s read</string>
-    <string name="kuro_hub_explore_genres_desc">Filter all sources by genre</string>
+    <string name="kuro_hub_explore_genres_desc">Browse by genre</string>
     <string name="kuro_hub_rec_desc">Local taste picks</string>
     <string name="kuro_hub_stats_desc">Streaks &amp; habits</string>
     <string name="kuro_hub_section_library">Library &amp; Storage</string>
