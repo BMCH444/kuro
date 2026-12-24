@@ -39,6 +39,9 @@ object KuroCrossSourceGenreMatcher {
     /** Whether any of [labels], as a source names them, is one of [genres]. */
     fun containsAny(labels: List<String>, genres: Set<String>): Boolean = genres.any { labels.hasGenre(it) }
 
+    /** Whether every one of [genres] is among [labels], as a source names them. */
+    fun containsAll(labels: List<String>, genres: Set<String>): Boolean = genres.all { labels.hasGenre(it) }
+
     private fun List<String>.hasGenre(genre: String): Boolean {
         val keys = keysOf(genre)
         return any { label -> rankOf(label, keys) != null }

@@ -42,6 +42,8 @@ fun KuroGenreExploreScreen(
         },
         onSearch = viewModel::search,
         onSelectSource = viewModel::selectSource,
+        onRetrySource = viewModel::retrySource,
+        onLookInside = viewModel::lookInside,
         onLoadMore = viewModel::loadMore,
         onClickManga = { navigator.push(MangaRoute(it.id, fromSource = true)) },
         onAddSources = { navigator.push(ManageSourcesRoute(showExtensions = true)) },

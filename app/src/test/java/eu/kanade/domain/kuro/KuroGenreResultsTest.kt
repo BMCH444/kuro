@@ -24,5 +24,11 @@ class KuroGenreResultsTest {
         merge(first, second).map { it.first() } shouldBe listOf("A1", "B1", "A2", "A3", "B2")
     }
 
+    @Test
+    fun `sees through edition notes accents and spacing`() {
+        val titles = listOf("The Été Hunter", "Ete Hunter (Official)", "ETE-HUNTER [Manhwa]", "Été Hunter (Season 2)")
+        merge(titles.map(::listOf)) shouldBe listOf(titles.take(3), titles.drop(3))
+    }
+
     private fun merge(vararg rounds: List<List<String>>) = KuroGenreResults.merge(rounds.toList()) { it }
 }

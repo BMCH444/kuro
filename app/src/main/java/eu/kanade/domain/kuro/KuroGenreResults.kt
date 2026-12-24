@@ -13,12 +13,23 @@ object KuroGenreResults {
             val longestPage = pages.maxOfOrNull { it.size } ?: 0
             repeat(longestPage) { index ->
                 pages.mapNotNull { it.getOrNull(index) }.forEach { item ->
-                    val title = titleOf(item)
-                    val key = KuroCrossSourceGenreMatcher.normalizeToken(title).ifEmpty { title }
-                    groups.getOrPut(key) { mutableListOf() } += item
+                    groups.getOrPut(titleKey(titleOf(item))) { mutableListOf() } += item
                 }
             }
         }
         return groups.values.toList()
     }
+
+    private fun titleKey(title: String): String {
+        val withoutEdition = title.replace(EDITION_NOTE, " ")
+        return normalizeGenreLabel(withoutEdition)
+            .removePrefix("the ")
+            .replace(" ", "")
+            .ifEmpty { title }
+    }
+
+    private val EDITION_NOTE = Regex(
+        """[(\[](?:official|webtoon|manga|manhwa|manhua|comic|colou?red|full colou?r|مانجا|مانهوا|مانها)[^)\]]*[)\]]""",
+        RegexOption.IGNORE_CASE,
+    )
 }

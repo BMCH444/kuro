@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -32,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,11 +77,14 @@ import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreExploreState
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreQuery
 import eu.kanade.tachiyomi.ui.kuro.KuroGenreResult
+import eu.kanade.tachiyomi.ui.kuro.KuroGenreSource
+import eu.kanade.tachiyomi.ui.kuro.KuroGenreSourceStatus
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Tune
 import tachiyomi.domain.manga.model.Manga
@@ -101,10 +106,13 @@ fun KuroGenreExploreContent(
     onSaveSearch: (String) -> Unit,
     onSearch: (KuroGenreQuery) -> Unit,
     onSelectSource: (Long?) -> Unit,
+    onRetrySource: (Long) -> Unit,
+    onLookInside: (Long) -> Unit,
     onLoadMore: () -> Unit,
     onClickManga: (Manga) -> Unit,
     onAddSources: () -> Unit,
 ) {
+    var showSources by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSaveDialog by rememberSaveable { mutableStateOf(false) }
     var resultToOpen by remember { mutableStateOf<KuroGenreResult?>(null) }
@@ -148,6 +156,7 @@ fun KuroGenreExploreContent(
                     state = state,
                     contentPadding = contentPadding,
                     onSelectSource = onSelectSource,
+                    onShowSources = { showSources = true },
                     onLoadMore = onLoadMore,
                     onRetry = { onSearch(shownQuery) },
                     onAddSources = onAddSources,
@@ -169,6 +178,14 @@ fun KuroGenreExploreContent(
                 onSearch(it)
             },
             onDismissRequest = { showFilters = false },
+        )
+    }
+    if (showSources && query != null) {
+        SearchedSourcesSheet(
+            state = state,
+            onRetrySource = onRetrySource,
+            onLookInside = onLookInside,
+            onDismissRequest = { showSources = false },
         )
     }
     if (showSaveDialog) {
@@ -402,6 +419,7 @@ private fun GenreResults(
     state: KuroGenreExploreState,
     contentPadding: PaddingValues,
     onSelectSource: (Long?) -> Unit,
+    onShowSources: () -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onAddSources: () -> Unit,
@@ -439,7 +457,11 @@ private fun GenreResults(
         ) {
             if (state.sources.isNotEmpty()) {
                 item(key = "sources", span = { fullWidth(maxLineSpan) }) {
-                    ResultSources(state = state, onSelectSource = onSelectSource)
+                    ResultSources(
+                        state = state,
+                        onSelectSource = onSelectSource,
+                        onShowSources = onShowSources,
+                    )
                 }
             }
             itemsIndexed(results, key = { _, result -> result.mangas.first().id }) { index, result ->
@@ -466,7 +488,7 @@ private fun GenreResults(
                 results.isEmpty() -> item(key = "empty", span = { fullWidth(maxLineSpan) }) {
                     KuroDiscoverMessage(
                         text = stringResource(
-                            if (state.hasFailedSources) {
+                            if (state.failedCount > 0) {
                                 MR.strings.kuro_genre_unreachable
                             } else {
                                 MR.strings.kuro_genre_nowhere
@@ -490,6 +512,7 @@ private fun GenreResults(
 private fun ResultSources(
     state: KuroGenreExploreState,
     onSelectSource: (Long?) -> Unit,
+    onShowSources: () -> Unit,
 ) {
     Column(
         modifier = Modifier.animateContentSize(),
@@ -502,16 +525,7 @@ private fun ResultSources(
             )
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
-        Text(
-            text = stringResource(
-                MR.strings.kuro_genre_found_on,
-                state.results.size,
-                state.sourcesWithResults.size,
-                state.sources.size,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        SearchSummary(state = state, onClick = onShowSources)
         if (state.sourcesWithResults.size > 1) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item(key = "all") {
@@ -532,6 +546,133 @@ private fun ResultSources(
                     )
                 }
             }
+        }
+    }
+}
+
+/** What the search came to, opening the list of every source and how it went there. */
+@Composable
+private fun SearchSummary(state: KuroGenreExploreState, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CoverShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        MR.strings.kuro_genre_found_on,
+                        state.results.size,
+                        state.sourcesWithResults.size,
+                        state.sources.size,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                val problems = listOfNotNull(
+                    state.unsupportedCount.takeIf { it > 0 }
+                        ?.let { stringResource(MR.strings.kuro_genre_cannot_filter, it) },
+                    state.failedCount.takeIf { it > 0 }
+                        ?.let { stringResource(MR.strings.kuro_genre_no_answer, it) },
+                )
+                if (problems.isNotEmpty()) {
+                    Text(
+                        text = problems.joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            Icon(imageVector = MaterialSymbols.Rounded.KeyboardArrowDown, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun SearchedSourcesSheet(
+    state: KuroGenreExploreState,
+    onRetrySource: (Long) -> Unit,
+    onLookInside: (Long) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    AdaptiveSheet(onDismissRequest = onDismissRequest) {
+        LazyColumn(contentPadding = PaddingValues(vertical = 16.dp)) {
+            if (state.unsupportedCount > 0) {
+                item(key = "hint") {
+                    Text(
+                        text = stringResource(MR.strings.kuro_genre_look_inside_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            items(state.sources, key = { it.source.id }) { item ->
+                SearchedSourceItem(
+                    item = item,
+                    onRetry = { onRetrySource(item.source.id) },
+                    onLookInside = { onLookInside(item.source.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchedSourceItem(
+    item: KuroGenreSource,
+    onRetry: () -> Unit,
+    onLookInside: () -> Unit,
+) {
+    val missing = item.missingGenres.map { genreLabel(it) } +
+        listOfNotNull(stringResource(MR.strings.status).takeIf { item.isMissingStatus })
+    val cannotFilterBy = stringResource(MR.strings.kuro_genre_missing_filters, missing.joinToString())
+    val found = stringResource(MR.strings.kuro_genre_titles_found, item.resultCount)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        KuroCompactSourceIcon(sourceId = item.source.id, isLocal = false, size = 40.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = item.source.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = when (item.status) {
+                    KuroGenreSourceStatus.Loading -> stringResource(MR.strings.loading)
+                    KuroGenreSourceStatus.Unsupported -> cannotFilterBy
+                    KuroGenreSourceStatus.LookingInside -> stringResource(MR.strings.kuro_genre_looking_inside)
+                    KuroGenreSourceStatus.Failed -> stringResource(MR.strings.kuro_genre_source_failed)
+                    KuroGenreSourceStatus.LookedInside -> found
+                    KuroGenreSourceStatus.HasMore, KuroGenreSourceStatus.Finished -> when {
+                        missing.isEmpty() || item.isLookedInside -> found
+                        else -> "$found • $cannotFilterBy"
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when (item.status) {
+            KuroGenreSourceStatus.Unsupported -> TextButton(onClick = onLookInside) {
+                Text(text = stringResource(MR.strings.kuro_genre_look_inside))
+            }
+            KuroGenreSourceStatus.LookedInside -> TextButton(onClick = onLookInside) {
+                Text(text = stringResource(MR.strings.kuro_genre_look_further))
+            }
+            KuroGenreSourceStatus.Failed -> TextButton(onClick = onRetry) {
+                Text(text = stringResource(MR.strings.action_retry))
+            }
+            KuroGenreSourceStatus.Loading, KuroGenreSourceStatus.LookingInside ->
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            KuroGenreSourceStatus.HasMore, KuroGenreSourceStatus.Finished -> Unit
         }
     }
 }
