@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.i18n.withLatinDigits
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -58,8 +59,8 @@ private fun StorageInfo(
             }
     }
     val (available, total) = space
-    val availableText = remember(available) { Formatter.formatFileSize(context, available) }
-    val totalText = remember(total) { Formatter.formatFileSize(context, total) }
+    val availableText = remember(available) { Formatter.formatFileSize(context, available).withLatinDigits() }
+    val totalText = remember(total) { Formatter.formatFileSize(context, total).withLatinDigits() }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),

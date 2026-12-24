@@ -27,4 +27,20 @@ fun Context.pluralStringResource(resource: PluralsResource, count: Int, vararg a
 
 // TODO: janky workaround for https://github.com/icerockdev/moko-resources/issues/337
 private fun String.fixed() =
-    this.replace("""\""", """"""")
+    this.replace("""\""", """"""").withLatinDigits()
+
+/** Arabic locales format numbers with other digits than the plain ones the rest of the app shows. */
+fun String.withLatinDigits(): String {
+    if (none { it in ARABIC_INDIC_DIGITS || it in EXTENDED_ARABIC_INDIC_DIGITS }) return this
+    return map { char ->
+        when (char) {
+            in ARABIC_INDIC_DIGITS -> '0' + (char - ARABIC_INDIC_DIGITS.first)
+            in EXTENDED_ARABIC_INDIC_DIGITS -> '0' + (char - EXTENDED_ARABIC_INDIC_DIGITS.first)
+            else -> char
+        }
+    }
+        .joinToString("")
+}
+
+private val ARABIC_INDIC_DIGITS = '\u0660'..'\u0669'
+private val EXTENDED_ARABIC_INDIC_DIGITS = '\u06F0'..'\u06F9'

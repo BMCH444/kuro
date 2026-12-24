@@ -5,6 +5,7 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.i18n.withLatinDigits
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Clock
@@ -35,6 +36,8 @@ fun relativeTimeSpanString(epochMillis: Long): String {
         now - epochMillis < 1.minutes.inWholeMilliseconds -> stringResource(
             MR.strings.updates_last_update_info_just_now,
         )
-        else -> DateUtils.getRelativeTimeSpanString(epochMillis, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        else -> DateUtils.getRelativeTimeSpanString(epochMillis, now, DateUtils.MINUTE_IN_MILLIS)
+            .toString()
+            .withLatinDigits()
     }
 }

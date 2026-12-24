@@ -17,6 +17,7 @@ import logcat.LogPriority
 import mihon.core.common.cache.TtlDiskCache
 import mihon.core.metro.AppCoroutineScope
 import okhttp3.Response
+import tachiyomi.core.common.i18n.withLatinDigits
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import java.io.File
@@ -54,7 +55,9 @@ class ChapterCache(
         }
     }
 
-    suspend fun readableSize(): String = Formatter.formatFileSize(context, pageLists.totalSize() + images.totalSize())
+    suspend fun readableSize(): String {
+        return Formatter.formatFileSize(context, pageLists.totalSize() + images.totalSize()).withLatinDigits()
+    }
 
     suspend fun getPageList(chapter: Chapter): List<Page>? {
         val input = pageLists.open(chapter.key) ?: return null

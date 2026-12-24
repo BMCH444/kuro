@@ -41,6 +41,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Sync
+import tachiyomi.core.common.i18n.withLatinDigits
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -191,7 +192,8 @@ fun KuroReleaseRadarContent(
                         ) { item ->
                             KuroRadarPredictionCard(
                                 item = item,
-                                dateLabel = dateFormatter.format(Date(item.prediction.predictedNextEpochMillis)),
+                                dateLabel = dateFormatter.format(Date(item.prediction.predictedNextEpochMillis))
+                                    .withLatinDigits(),
                                 onClick = { onClickManga(item.prediction.manga.id) },
                             )
                         }

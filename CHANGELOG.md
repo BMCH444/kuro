@@ -95,6 +95,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Remove the "Refresh library covers" advanced setting, since a library update with "Automatically refresh metadata" turned on does the same ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Fixed
+- Arabic screens no longer mix two kinds of digits
 - Restore Up Next, page bookmarks and moments to the right manga on another device, from both backups and the Vault
 - Keep the Goal Crusher badge once it is earned
 - Keep a copy of the reading history file when it is damaged instead of overwriting it

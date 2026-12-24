@@ -54,8 +54,8 @@ fun KuroMeStatsRow(
     ) {
         val figures = listOf(
             readTime to MR.strings.kuro_me_read_time,
-            "%d".format(streakDays) to MR.strings.kuro_me_streak,
-            "%d".format(libraryCount) to MR.strings.kuro_me_in_library,
+            streakDays.toString() to MR.strings.kuro_me_streak,
+            libraryCount.toString() to MR.strings.kuro_me_in_library,
         )
         figures.forEach { (figure, label) ->
             Column(modifier = Modifier.weight(1f)) {
@@ -130,7 +130,7 @@ private fun Badge(
                     .background(if (achievement.unlocked) colors.primaryContainer else colors.surfaceContainer),
             ) {
                 Text(
-                    text = "%d".format(achievement.target),
+                    text = achievement.target.toString(),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (achievement.unlocked) colors.onPrimaryContainer else colors.onSurfaceVariant,
