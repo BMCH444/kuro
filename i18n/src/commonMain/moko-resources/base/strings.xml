@@ -1158,6 +1158,14 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_reader_tab_pages">Pages</string>
+    <string name="kuro_reader_tab_screen">Screen</string>
+    <string name="kuro_reader_group_movement">Moving through pages</string>
+    <string name="kuro_reader_group_eink">E-ink screens</string>
+    <string name="kuro_reader_page_colours">Page colours</string>
+    <string name="kuro_reader_auto">Auto</string>
+    <string name="kuro_reader_auto_interval">Every %1$d s</string>
+    <string name="kuro_reader_auto_start">Start</string>
     <string name="kuro_genre_everywhere">By genre, from every source</string>
     <string name="kuro_genre_find">Find a genre…</string>
     <string name="kuro_genre_search_custom">Search sources for "%1$s"</string>
@@ -1183,13 +1191,12 @@
     <string name="kuro_manage_sources_add">Add &amp; update</string>
     <string name="kuro_reader_crop">Crop</string>
     <string name="kuro_reader_marks">Saved pages</string>
-    <string name="kuro_reader_looks">Presets</string>
     <string name="kuro_me_read_time">Reading time</string>
     <string name="kuro_me_streak">Day streak</string>
     <string name="kuro_me_in_library">In library</string>
     <string name="kuro_me_badges">Badges</string>
     <string name="kuro_reader_brightness">Brightness</string>
-    <string name="kuro_reader_translate">Translate</string>
+    <string name="kuro_reader_translate">Bubble</string>
     <string name="kuro_reader_previous">Previous</string>
     <string name="kuro_reader_next_fmt">Next: Ch. %1$s</string>
     <string name="kuro_library_read">Read</string>
@@ -1211,15 +1218,11 @@
     <string name="kuro_home_results_count">%1$d results</string>
 
     <!-- Kuro Phase 2: Reader -->
-    <string name="kuro_pref_category_reader">Kuro Reader</string>
-    <string name="kuro_reader_screen_warmth">Screen warmth (eye comfort)</string>
-    <string name="kuro_reader_screen_warmth_summary">Add a warm amber filter to reduce eye strain</string>
+    <string name="kuro_reader_screen_warmth">Warm screen</string>
     <string name="kuro_reader_warmth_level">Warmth intensity</string>
-    <string name="kuro_reader_edge_swipe_gestures">Edge swipe for brightness &amp; volume</string>
-    <string name="kuro_reader_edge_swipe_gestures_summary">Drag vertically on the left edge for brightness and right edge for volume</string>
     <string name="kuro_reader_page_bookmarks">Page bookmarks</string>
     <string name="kuro_reader_page_bookmarks_summary">Bookmark specific pages inside chapters and jump back anytime</string>
-    <string name="kuro_reader_skip_blank_pages">Auto-skip blank pages</string>
+    <string name="kuro_reader_skip_blank_pages">Skip blank pages</string>
     <string name="kuro_reader_skip_blank_pages_summary">Automatically advance past solid blank spacer pages when reading forward</string>
     <string name="kuro_reader_bookmark_page">Bookmark page %1$d</string>
     <string name="kuro_reader_remove_page_bookmark">Remove bookmark (Page %1$d)</string>
@@ -1229,8 +1232,6 @@
     <string name="kuro_reader_bookmarks_other_chapters">Other chapters</string>
     <string name="kuro_reader_bookmarks_empty">No bookmarked pages yet</string>
     <string name="kuro_reader_page_label">Page %1$d</string>
-    <string name="kuro_reader_gesture_brightness">Brightness</string>
-    <string name="kuro_reader_gesture_volume">Volume</string>
     <string name="kuro_reader_skipped_blank_page">Skipped blank page</string>
 
     <!-- Kuro Phase 3: Smart Downloads -->
@@ -1354,8 +1355,6 @@
     <string name="kuro_ai_pref_group">Kuro Quick Translation</string>
     <string name="kuro_ai_enable">Enable Quick Screen Translation</string>
     <string name="kuro_ai_enable_summary">Drag to select any word or speech bubble in the reader to translate instantly</string>
-    <string name="kuro_ai_show_floating_button">Show Floating Translate Button</string>
-    <string name="kuro_ai_show_floating_button_summary">Keep a quick circular button inside the reader (long-press for settings)</string>
     <string name="kuro_ai_show_vocab">Show Word Breakdown</string>
     <string name="kuro_ai_show_vocab_summary">Explain difficult words or idioms under the translation (great for English)</string>
     <string name="kuro_ai_provider">AI / OCR Provider</string>
@@ -1494,24 +1493,8 @@
     <string name="kuro_genre_tag_manhwa">Manhwa</string>
     <string name="kuro_pref_dynamic_cover_theme">Colours from the cover</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">Colour the manga page from its cover. Works with the Kuro theme only</string>
-    <string name="kuro_reader_presets_title">Reader Presets</string>
-    <string name="kuro_reader_presets_builtin">One-Tap Presets</string>
-    <string name="kuro_reader_presets_custom">My Custom Presets</string>
-    <string name="kuro_reader_preset_manga_jp">Japanese Manga (R-to-L)</string>
-    <string name="kuro_reader_preset_manhwa">Manhwa / Webtoon</string>
-    <string name="kuro_reader_preset_amoled_ink">AMOLED Night Ink</string>
-    <string name="kuro_reader_preset_scan_cleanup">Old Scan Cleanup</string>
-    <string name="kuro_reader_preset_eye_care">Warm Eye-Care</string>
-    <string name="kuro_reader_preset_applied">Applied preset: %1$s</string>
-    <string name="kuro_reader_preset_save_title">Save current settings as preset</string>
-    <string name="kuro_reader_preset_save_hint">Preset name</string>
-    <string name="kuro_reader_preset_save_action">Save Preset</string>
-    <string name="kuro_reader_preset_saved">Saved preset: %1$s</string>
-    <string name="kuro_reader_scan_enhance">Old Scan Cleanup</string>
-    <string name="kuro_reader_scan_enhance_summary">Boost ink contrast and reduce faded gray scan backgrounds</string>
-    <string name="kuro_reader_amoled_ink">AMOLED Night Ink Invert</string>
-    <string name="kuro_reader_amoled_ink_summary">Invert bright white manga pages into deep OLED black for night reading</string>
-    <string name="kuro_reader_presets_reset_filters">Reset Visual Filters</string>
+    <string name="kuro_reader_scan_enhance">Clean scan</string>
+    <string name="kuro_reader_amoled_ink">Night ink</string>
     <string name="kuro_genre_save_search">Save Filter</string>
     <string name="kuro_genre_save_dialog_title">Save Genre Combination</string>
     <string name="kuro_genre_save_name_hint">Filter name</string>
@@ -1520,9 +1503,11 @@
     <string name="kuro_reader_chapter_eta_summary">Estimate minutes remaining in the current chapter based on your pace</string>
     <string name="kuro_reader_eta_minutes">~%1$dm left</string>
     <string name="kuro_reader_eta_less_than_min">&lt;1m left</string>
-    <string name="kuro_reader_neon_progress">Neon Edge Progress Bar</string>
+    <string name="kuro_reader_neon_progress">Progress line</string>
     <string name="kuro_reader_neon_progress_summary">Display a sleek purple reading progress line along the bottom edge</string>
     <string name="kuro_up_next_title">Up Next Queue</string>
+    <string name="kuro_up_next_reader_banner">Up Next: %1$s</string>
+    <string name="kuro_up_next_jump_action">Jump</string>
     <string name="kuro_up_next_count">%1$d in queue</string>
     <string name="kuro_up_next_empty_title">Your Up Next queue is empty</string>
     <string name="kuro_up_next_empty_sub">Add manga from any details page or select items in your Library.</string>
@@ -1533,8 +1518,6 @@
     <string name="kuro_up_next_removed_toast">Removed from Up Next queue</string>
     <string name="kuro_up_next_clear">Clear Queue</string>
     <string name="kuro_up_next_read_now">Read Now</string>
-    <string name="kuro_up_next_reader_banner">Up Next: %1$s</string>
-    <string name="kuro_up_next_jump_action">Jump</string>
     <string name="kuro_library_status_badge">Publication status badges</string>
 
     <!-- Kuro Wave 2: Creative & Premium Suite -->
@@ -1675,7 +1658,7 @@
     <string name="kuro_vault_export_done">Kuro Vault exported successfully</string>
     <string name="kuro_vault_export_error">Failed to export Kuro Vault</string>
     <string name="kuro_vault_import_done_title">Kuro Vault Restored</string>
-    <string name="kuro_vault_import_done_msg">Restored %1$d presets, %2$d filters, %3$d Up Next items, %4$d moments, %5$d sessions, and %6$d bookmarks.</string>
+    <string name="kuro_vault_import_done_msg">Restored %1$d filters, %2$d Up Next items, %3$d moments, %4$d sessions, and %5$d bookmarks.</string>
     <string name="kuro_vault_import_error">Invalid or unreadable Kuro Vault file</string>
 
     <!-- Kuro Browse Storefront & Priority Search -->

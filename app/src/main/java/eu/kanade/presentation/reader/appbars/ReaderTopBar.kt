@@ -28,20 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.UpIcon
 import eu.kanade.presentation.kuro.kuroBounceOnTrigger
 import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.kuro.rememberKuroGlassBorderBrush
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.MoreVert
@@ -62,64 +58,6 @@ fun ReaderTopBar(
     modifier: Modifier = Modifier,
     onClickTitle: (() -> Unit)? = null,
 ) {
-    if (!LocalKuroCinematicUi.current) {
-        AppBar(
-            modifier = modifier,
-            backgroundColor = Color.Transparent,
-            title = mangaTitle,
-            subtitle = chapterTitle,
-            navigateUp = navigateUp,
-            actions = {
-                AppBarActions(
-                    actions = buildList {
-                        add(
-                            AppBar.Action(
-                                title = stringResource(
-                                    if (bookmarked) {
-                                        MR.strings.action_remove_bookmark
-                                    } else {
-                                        MR.strings.action_bookmark
-                                    },
-                                ),
-                                icon = if (bookmarked) {
-                                    MaterialSymbols.RoundedFilled.Bookmark
-                                } else {
-                                    MaterialSymbols.Rounded.Bookmark
-                                },
-                                onClick = onToggleBookmarked,
-                            ),
-                        )
-                        onOpenInWebView?.let {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = stringResource(MR.strings.action_open_in_web_view),
-                                    onClick = it,
-                                ),
-                            )
-                        }
-                        onOpenInBrowser?.let {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = stringResource(MR.strings.action_open_in_browser),
-                                    onClick = it,
-                                ),
-                            )
-                        }
-                        onShare?.let {
-                            add(
-                                AppBar.OverflowAction(
-                                    title = stringResource(MR.strings.action_share),
-                                    onClick = it,
-                                ),
-                            )
-                        }
-                    },
-                )
-            },
-        )
-        return
-    }
-
     val haptic = LocalHapticFeedback.current
     val backInteraction = remember { MutableInteractionSource() }
     val bookmarkInteraction = remember { MutableInteractionSource() }

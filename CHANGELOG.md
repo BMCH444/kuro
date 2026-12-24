@@ -46,6 +46,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
+- The reader light button opens one sheet with brightness, warmth and page colours, and the reader settings no longer repeat what already has its own button
 - Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read
 - New floating bottom bar, where a moon glides to the tab you open
 - Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
@@ -81,6 +83,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- Changing brightness and volume by swiping along the edges of the reader, and the reader presets
 - The old tab layout and the update count on Discover, which now shows waiting source updates in its own card
 - Remove the old Browse page with its separate Sources, Extensions and Migrate tabs; they are all under Manage in Discover
 - Remove "Custom hardware bitmap threshold" and "Custom display profile" advanced settings ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3786](https://github.com/mihonapp/mihon/pull/3786))

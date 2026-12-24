@@ -1,29 +1,80 @@
 package eu.kanade.presentation.reader.settings
 
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
 import androidx.core.graphics.red
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.kuro.KuroSheetDragHandle
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.Companion.ColorFilterMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
+private val pageColours: List<Pair<StringResource, (ReaderPreferences) -> Preference<Boolean>>> = listOf(
+    MR.strings.kuro_reader_amoled_ink to ReaderPreferences::kuroAmoledInkInvert,
+    MR.strings.kuro_reader_scan_enhance to ReaderPreferences::kuroScanEnhance,
+    MR.strings.pref_grayscale to ReaderPreferences::grayscale,
+    MR.strings.pref_inverted_colors to ReaderPreferences::invertedColors,
+)
+
+/** Everything that changes how the page is lit and coloured, over an undimmed page to see it change. */
 @Composable
-internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
+fun ReaderLightSheet(
+    onDismissRequest: () -> Unit,
+    onHideMenus: () -> Unit,
+    viewModel: ReaderSettingsViewModel,
+) {
+    BoxWithConstraints {
+        AdaptiveSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = Modifier.heightIn(max = maxHeight * 0.55f),
+        ) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            LaunchedEffect(window) {
+                window?.setDimAmount(0f)
+                onHideMenus()
+            }
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp),
+            ) {
+                KuroSheetDragHandle()
+                LightSettings(viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LightSettings(viewModel: ReaderSettingsViewModel) {
     val customBrightness by viewModel.preferences.customBrightness.collectAsState()
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_custom_brightness),
         pref = viewModel.preferences.customBrightness,
     )
@@ -47,7 +98,7 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
     }
 
     val screenWarmth by viewModel.preferences.kuroScreenWarmth.collectAsState()
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.kuro_reader_screen_warmth),
         pref = viewModel.preferences.kuroScreenWarmth,
     )
@@ -64,8 +115,28 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         )
     }
 
+    SettingsChipRow(MR.strings.kuro_reader_page_colours) {
+        pageColours.forEach { (labelRes, preference) ->
+            val pref = preference(viewModel.preferences)
+            val isSelected by pref.collectAsState()
+            FilterChip(
+                selected = isSelected,
+                onClick = {
+                    pref.set(!isSelected)
+                    // Both turn the page dark, so together they would undo each other
+                    if (!isSelected && pref == viewModel.preferences.kuroAmoledInkInvert) {
+                        viewModel.preferences.invertedColors.set(false)
+                    } else if (!isSelected && pref == viewModel.preferences.invertedColors) {
+                        viewModel.preferences.kuroAmoledInkInvert.set(false)
+                    }
+                },
+                label = { Text(stringResource(labelRes)) },
+            )
+        }
+    }
+
     val colorFilter by viewModel.preferences.colorFilter.collectAsState()
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_custom_color_filter),
         pref = viewModel.preferences.colorFilter,
     )
@@ -131,15 +202,6 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
             }
         }
     }
-
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_grayscale),
-        pref = viewModel.preferences.grayscale,
-    )
-    CheckboxItem(
-        label = stringResource(MR.strings.pref_inverted_colors),
-        pref = viewModel.preferences.invertedColors,
-    )
 }
 
 private fun getColorValue(currentColor: Int, color: Int, mask: Long, bitShift: Int): Int {

@@ -51,7 +51,6 @@ data class KuroVaultPayload(
     val exportedAt: Long = 0L,
     val appVersion: String = "",
     val homeLayout: KuroVaultHomeLayout? = null,
-    val customReaderPresets: List<KuroReaderPreset>? = null,
     val savedGenreSearches: List<KuroSavedGenreSearch>? = null,
     val upNextQueueIds: List<Long>? = null,
     val pageBookmarks: List<KuroPageBookmark>? = null,
@@ -78,7 +77,6 @@ private fun KuroVaultPayload.mapIds(mapping: KuroIdMapping): KuroVaultPayload = 
 
 @Immutable
 data class KuroVaultRestoreSummary(
-    val presetsCount: Int,
     val savedSearchesCount: Int,
     val upNextCount: Int,
     val momentsCount: Int,
@@ -91,7 +89,6 @@ data class KuroVaultRestoreSummary(
 @SingleIn(AppScope::class)
 class KuroVaultManager(
     private val kuroHomePreferences: KuroHomePreferences,
-    private val kuroReaderPresetStore: KuroReaderPresetStore,
     private val kuroSavedGenreSearchStore: KuroSavedGenreSearchStore,
     private val kuroUpNextQueueStore: KuroUpNextQueueStore,
     private val kuroPageBookmarkStore: KuroPageBookmarkStore,
@@ -179,7 +176,6 @@ class KuroVaultManager(
             exportedAt = nowMillis,
             appVersion = appVersion,
             homeLayout = homeLayout,
-            customReaderPresets = kuroReaderPresetStore.getAllSnapshot(),
             savedGenreSearches = kuroSavedGenreSearchStore.getAllSnapshot(),
             upNextQueueIds = upNext,
             pageBookmarks = bookmarks,
@@ -239,8 +235,6 @@ class KuroVaultManager(
             }
         }
 
-        val presets = payload.customReaderPresets?.filterNot { it.isBuiltIn }
-        presets?.let { kuroReaderPresetStore.replaceAll(it) }
         payload.savedGenreSearches?.let { kuroSavedGenreSearchStore.replaceAll(it) }
         payload.upNextQueueIds?.let { kuroUpNextQueueStore.replaceAll(it) }
         payload.pageBookmarks?.let { kuroPageBookmarkStore.replaceAll(it) }
@@ -275,7 +269,6 @@ class KuroVaultManager(
         }
 
         return KuroVaultRestoreSummary(
-            presetsCount = presets?.size ?: 0,
             savedSearchesCount = payload.savedGenreSearches?.size ?: 0,
             upNextCount = payload.upNextQueueIds?.distinct()?.size ?: 0,
             momentsCount = payload.moments?.size ?: 0,

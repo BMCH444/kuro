@@ -33,14 +33,14 @@ class KuroPremiumFeaturesTest {
 
     @Test
     fun `reader preset color matrix handles amoled ink scan enhance and prevents double invert`() {
-        KuroReaderPreset.buildViewerColorMatrixArray(
+        KuroPageColors.colorMatrixOf(
             grayscale = false,
             invertedColors = false,
             scanEnhance = false,
             amoledInkInvert = false,
         ) shouldBe null
 
-        val amoled = KuroReaderPreset.buildViewerColorMatrixArray(
+        val amoled = KuroPageColors.colorMatrixOf(
             grayscale = false,
             invertedColors = true,
             scanEnhance = false,
@@ -50,7 +50,7 @@ class KuroPremiumFeaturesTest {
         (amoled[0] < 0f) shouldBe true
         (abs(amoled[4] - 248f) < 0.01f) shouldBe true
 
-        val enhancedGray = KuroReaderPreset.buildViewerColorMatrixArray(
+        val enhancedGray = KuroPageColors.colorMatrixOf(
             grayscale = true,
             invertedColors = false,
             scanEnhance = true,
@@ -58,48 +58,6 @@ class KuroPremiumFeaturesTest {
         )!!
         enhancedGray.size shouldBe 20
         (abs(enhancedGray[0] - 0.2126f * 1.24f) < 0.001f) shouldBe true
-    }
-
-    @Test
-    fun `reader preset store saves overwrites deletes and handles corrupt json`() {
-        KuroReaderPresetStore.decode(json, "{broken") shouldBe emptyList()
-
-        val store = KuroReaderPresetStore(InMemoryPreferenceStore(), json)
-        store.builtInPresets.size shouldBe 5
-
-        val first = store.saveCustomPreset(
-            name = "Night Manhwa",
-            readingModeValue = 4,
-            cropBorders = true,
-            scanEnhance = true,
-            amoledInkInvert = false,
-            screenWarmth = true,
-            screenWarmthLevel = 40,
-            grayscale = false,
-            nowMillis = 100L,
-        )
-        first shouldNotBe null
-        store.customPresets.value.size shouldBe 1
-
-        store.saveCustomPreset(
-            name = "night manhwa",
-            readingModeValue = 4,
-            cropBorders = false,
-            scanEnhance = false,
-            amoledInkInvert = true,
-            screenWarmth = false,
-            screenWarmthLevel = 35,
-            grayscale = true,
-            nowMillis = 200L,
-        )
-        store.customPresets.value.size shouldBe 1
-        store.customPresets.value.first().amoledInkInvert shouldBe true
-
-        val encoded = KuroReaderPresetStore.encode(json, store.customPresets.value)
-        KuroReaderPresetStore.decode(json, encoded).size shouldBe 1
-
-        store.deleteCustomPreset(store.customPresets.value.first().id)
-        store.customPresets.value.size shouldBe 0
     }
 
     @Test

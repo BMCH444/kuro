@@ -86,12 +86,10 @@ data object SettingsReaderScreen : SearchableSettings {
             getDisplayGroup(readerPreferences = readerPref),
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
-            getAutoScrollGroup(readerPreferences = readerPref),
             getPagedGroup(readerPreferences = readerPref),
             getWebtoonGroup(readerPreferences = readerPref),
             getNavigationGroup(readerPreferences = readerPref),
             getActionsGroup(readerPreferences = readerPref),
-            getKuroReaderGroup(readerPreferences = readerPref),
             getKuroAiTranslationGroup(translationPreferences = kuroTranslationPref),
         )
     }
@@ -134,6 +132,16 @@ data object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber,
                     title = stringResource(MR.strings.pref_show_page_number),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroChapterEta,
+                    title = stringResource(MR.strings.kuro_reader_chapter_eta),
+                    subtitle = stringResource(MR.strings.kuro_reader_chapter_eta_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroNeonProgressBar,
+                    title = stringResource(MR.strings.kuro_reader_neon_progress),
+                    subtitle = stringResource(MR.strings.kuro_reader_neon_progress_summary),
                 ),
             ),
         )
@@ -203,21 +211,16 @@ data object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.alwaysShowChapterTransition,
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),
                 ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getAutoScrollGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_auto_scroll),
-            preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.autoScroll,
-                    title = stringResource(MR.strings.pref_auto_scroll_controls),
-                    subtitle = stringResource(MR.strings.pref_auto_scroll_controls_summary),
+                    preference = readerPreferences.kuroSkipBlankPages,
+                    title = stringResource(MR.strings.kuro_reader_skip_blank_pages),
+                    subtitle = stringResource(MR.strings.kuro_reader_skip_blank_pages_summary),
                 ),
-
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.kuroPageBookmarks,
+                    title = stringResource(MR.strings.kuro_reader_page_bookmarks),
+                    subtitle = stringResource(MR.strings.kuro_reader_page_bookmarks_summary),
+                ),
             ),
         )
     }
@@ -471,64 +474,6 @@ data object SettingsReaderScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getKuroReaderGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        val screenWarmth by readerPreferences.kuroScreenWarmth.collectAsState()
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.kuro_pref_category_reader),
-            preferenceItems = listOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroScreenWarmth,
-                    title = stringResource(MR.strings.kuro_reader_screen_warmth),
-                    subtitle = stringResource(MR.strings.kuro_reader_screen_warmth_summary),
-                ),
-                Preference.PreferenceItem.SliderPreference(
-                    preference = readerPreferences.kuroScreenWarmthLevel,
-                    valueRange = 0..100,
-                    steps = 0,
-                    title = stringResource(MR.strings.kuro_reader_warmth_level),
-                    valueText = { "$it%" },
-                    visible = screenWarmth,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroEdgeSwipeGestures,
-                    title = stringResource(MR.strings.kuro_reader_edge_swipe_gestures),
-                    subtitle = stringResource(MR.strings.kuro_reader_edge_swipe_gestures_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroPageBookmarks,
-                    title = stringResource(MR.strings.kuro_reader_page_bookmarks),
-                    subtitle = stringResource(MR.strings.kuro_reader_page_bookmarks_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroSkipBlankPages,
-                    title = stringResource(MR.strings.kuro_reader_skip_blank_pages),
-                    subtitle = stringResource(MR.strings.kuro_reader_skip_blank_pages_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroScanEnhance,
-                    title = stringResource(MR.strings.kuro_reader_scan_enhance),
-                    subtitle = stringResource(MR.strings.kuro_reader_scan_enhance_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroAmoledInkInvert,
-                    title = stringResource(MR.strings.kuro_reader_amoled_ink),
-                    subtitle = stringResource(MR.strings.kuro_reader_amoled_ink_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroChapterEta,
-                    title = stringResource(MR.strings.kuro_reader_chapter_eta),
-                    subtitle = stringResource(MR.strings.kuro_reader_chapter_eta_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroNeonProgressBar,
-                    title = stringResource(MR.strings.kuro_reader_neon_progress),
-                    subtitle = stringResource(MR.strings.kuro_reader_neon_progress_summary),
-                ),
-            ),
-        )
-    }
-
-    @Composable
     private fun getKuroAiTranslationGroup(
         translationPreferences: KuroTranslationPreferences,
     ): Preference.PreferenceGroup {
@@ -641,12 +586,6 @@ data object SettingsReaderScreen : SearchableSettings {
                     preference = translationPreferences.targetLanguage,
                     entries = targetLangEntriesMap(),
                     title = stringResource(MR.strings.kuro_ai_target_lang),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = translationPreferences.showFloatingButton,
-                    title = stringResource(MR.strings.kuro_ai_show_floating_button),
-                    subtitle = stringResource(MR.strings.kuro_ai_show_floating_button_summary),
                     visible = enabled,
                 ),
                 Preference.PreferenceItem.SwitchPreference(

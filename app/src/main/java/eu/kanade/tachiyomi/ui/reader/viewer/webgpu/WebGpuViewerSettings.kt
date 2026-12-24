@@ -44,10 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import ca.mpreg.webgpuviewer.renderer.ImageFilterWgsl
 import ca.mpreg.webgpuviewer.renderer.Sampler
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.domain.manga.model.readerOrientation
 import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.presentation.reader.settings.TapZonesItems
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
@@ -67,11 +65,11 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BaseSliderItem
-import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
+import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -80,20 +78,6 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
-    HeadingItem(MR.strings.pref_category_for_this_series)
-    val manga by viewModel.mangaFlow.collectAsState()
-
-    val readingMode = remember(manga) { ReadingMode.fromPreference(manga?.readingMode?.toInt()) }
-    SettingsChipRow(MR.strings.pref_category_reading_mode) {
-        ReadingMode.entries.forEach {
-            FilterChip(
-                selected = it == readingMode,
-                onClick = { viewModel.setReadingMode(it) },
-                label = { Text(stringResource(it.stringRes)) },
-            )
-        }
-    }
-
     val resolved by viewModel.readingMode.collectAsState()
     val isPaged = resolved.type is ReadingMode.ViewerType.Pager
 
@@ -146,21 +130,10 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
             )
         }
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
             pref = viewModel.preferences.webtoonDisableZoomOut,
         )
-    }
-
-    val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
-    SettingsChipRow(MR.strings.rotation_type) {
-        ReaderOrientation.entries.forEach {
-            FilterChip(
-                selected = it == orientation,
-                onClick = { viewModel.setOrientation(it) },
-                label = { Text(stringResource(it.stringRes)) },
-            )
-        }
     }
 
     val navigationModePager by viewModel.preferences.navigationModePager.collectAsState()
@@ -198,34 +171,27 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         }
     }
 
-    if (!isPaged || isSingle) {
-        CheckboxItem(
-            label = stringResource(MR.strings.pref_crop_borders),
-            pref = viewModel.preferences.cropBorders,
-        )
-    }
-
     if (isSingle) {
         val cropBorders by viewModel.preferences.cropBorders.collectAsState()
         if (cropBorders) {
-            CheckboxItem(
+            SwitchItem(
                 label = stringResource(MR.strings.pref_crop_instead_of_zoom),
                 pref = viewModel.preferences.cropInsteadOfZoom,
             )
         }
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_landscape_zoom),
             pref = viewModel.preferences.landscapeZoom,
         )
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_navigate_pan),
             pref = viewModel.preferences.navigateToPan,
         )
     }
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_disable_double_tap_gestures),
         pref = viewModel.preferences.disableDoubleTapGestures,
     )
@@ -294,7 +260,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         )
     }
 
-    CheckboxItem(
+    SwitchItem(
         label = stringResource(MR.strings.pref_fast_rendering_only),
         pref = viewModel.preferences.fastRenderingOnly,
     )
@@ -305,7 +271,7 @@ internal fun WebGpuViewerSettings(viewModel: ReaderSettingsViewModel) {
         SamplerItem(MR.strings.pref_upscaler, Sampler.CATMULL_ROM_FILE, viewModel.preferences.upscaler)
         SamplerItem(MR.strings.pref_downscaler, Sampler.BOX_FILE, viewModel.preferences.downscaler)
 
-        CheckboxItem(
+        SwitchItem(
             label = stringResource(MR.strings.pref_hold_until_final),
             pref = viewModel.preferences.holdUntilFinal,
         )

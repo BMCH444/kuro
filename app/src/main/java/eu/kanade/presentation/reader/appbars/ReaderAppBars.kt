@@ -1,6 +1,8 @@
 package eu.kanade.presentation.reader.appbars
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,9 +10,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,29 +28,21 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.reader.components.AutoScrollControls
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
 import eu.kanade.presentation.reader.components.KuroPageSlider
-import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.LocalKuroMotionEnabled
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
-import mihon.presentation.core.util.isTabletUi
 import tachiyomi.presentation.core.components.material.padding
-
-private val readerBarsSlideAnimationSpec = tween<IntOffset>(200)
-private val readerBarsFadeAnimationSpec = tween<Float>(150)
 
 @Composable
 fun ReaderAppBars(
@@ -79,10 +70,9 @@ fun ReaderAppBars(
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
 
-    showAutoScrollControls: Boolean,
-    onAutoScrollFaster: () -> Unit,
+    autoScrollInterval: Int,
+    onAutoScrollIntervalChange: (Int) -> Unit,
     onStartAutoScroll: () -> Unit,
-    onAutoScrollSlower: () -> Unit,
 
     readingMode: ReadingMode,
     onClickReadingMode: () -> Unit,
@@ -97,21 +87,13 @@ fun ReaderAppBars(
     pageBookmarksCount: Int = 0,
     onClickPageBookmarks: () -> Unit = {},
     showTranslation: Boolean = false,
-    isTranslationActive: Boolean = false,
-    isTranslating: Boolean = false,
-    onClickTranslation: () -> Unit = {},
-    showPresets: Boolean = false,
-    hasActiveVisualPreset: Boolean = false,
-    onClickPresets: () -> Unit = {},
+    isTranslationBubbleShown: Boolean = false,
+    onToggleTranslationBubble: () -> Unit = {},
 ) {
-    val cinematic = LocalKuroCinematicUi.current
-    val motion = LocalKuroMotionEnabled.current
-    val slideSpec = if (cinematic && motion) tween<IntOffset>(220) else readerBarsSlideAnimationSpec
-    val fadeSpec = if (cinematic && motion) tween<Float>(220) else readerBarsFadeAnimationSpec
+    val hasMotion = LocalKuroMotionEnabled.current
+    val slideSpec: FiniteAnimationSpec<IntOffset> = if (hasMotion) tween(220) else snap()
+    val fadeSpec: FiniteAnimationSpec<Float> = if (hasMotion) tween(220) else snap()
 
-    val backgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
     val navigatorInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
     val topInsets = WindowInsets.statusBars
         .union(WindowInsets.displayCutout)
@@ -126,36 +108,20 @@ fun ReaderAppBars(
             enter = slideInVertically(slideSpec) { -it } + fadeIn(fadeSpec),
             exit = slideOutVertically(slideSpec) { -it } + fadeOut(fadeSpec),
         ) {
-            if (cinematic) {
-                ReaderTopBar(
-                    modifier = Modifier
-                        .windowInsetsPadding(topInsets)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    mangaTitle = mangaTitle,
-                    chapterTitle = chapterTitle,
-                    navigateUp = navigateUp,
-                    bookmarked = bookmarked,
-                    onToggleBookmarked = onToggleBookmarked,
-                    onOpenInWebView = onOpenInWebView,
-                    onOpenInBrowser = onOpenInBrowser,
-                    onShare = onShare,
-                    onClickTitle = onClickTopAppBar,
-                )
-            } else {
-                ReaderTopBar(
-                    modifier = Modifier
-                        .background(backgroundColor)
-                        .clickable(onClick = onClickTopAppBar),
-                    mangaTitle = mangaTitle,
-                    chapterTitle = chapterTitle,
-                    navigateUp = navigateUp,
-                    bookmarked = bookmarked,
-                    onToggleBookmarked = onToggleBookmarked,
-                    onOpenInWebView = onOpenInWebView,
-                    onOpenInBrowser = onOpenInBrowser,
-                    onShare = onShare,
-                )
-            }
+            ReaderTopBar(
+                modifier = Modifier
+                    .windowInsetsPadding(topInsets)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                mangaTitle = mangaTitle,
+                chapterTitle = chapterTitle,
+                navigateUp = navigateUp,
+                bookmarked = bookmarked,
+                onToggleBookmarked = onToggleBookmarked,
+                onOpenInWebView = onOpenInWebView,
+                onOpenInBrowser = onOpenInBrowser,
+                onShare = onShare,
+                onClickTitle = onClickTopAppBar,
+            )
         }
 
         if (!chapterNavigatorType.isHorizontal()) {
@@ -197,26 +163,6 @@ fun ReaderAppBars(
                             }
                         }
                     }
-                    // Across from the navigator rather than in the bottom bar, which would lift its bottom off the bar
-                    AnimatedVisibility(
-                        visible = visible && showAutoScrollControls,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        enter = slideInVertically(slideSpec) { it } +
-                            fadeIn(fadeSpec),
-                        exit = slideOutVertically(slideSpec) { it } +
-                            fadeOut(fadeSpec),
-                    ) {
-                        Box(contentAlignment = Alignment.BottomEnd) {
-                            AutoScrollControls(
-                                onFaster = onAutoScrollFaster,
-                                onStart = onStartAutoScroll,
-                                onSlower = onAutoScrollSlower,
-                                modifier = Modifier.padding(bottom = if (isTabletUi()) 24.dp else 8.dp),
-                            )
-                        }
-                    }
                 }
             }
         } else {
@@ -229,100 +175,47 @@ fun ReaderAppBars(
             exit = slideOutVertically(slideSpec) { it } + fadeOut(fadeSpec),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
-                if (showAutoScrollControls && chapterNavigatorType.isHorizontal()) {
-                    AutoScrollControls(
-                        onFaster = onAutoScrollFaster,
-                        onStart = onStartAutoScroll,
-                        onSlower = onAutoScrollSlower,
-                        modifier = Modifier
-                            .align(AbsoluteAlignment.Right)
-                            .windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Right)),
-                    )
-                }
-                if (chapterNavigatorType.isHorizontal() && !cinematic) {
-                    ChapterNavigator(
-                        modifier = Modifier.windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Horizontal)),
-                        type = chapterNavigatorType,
-                        onNextChapter = onNextChapter,
-                        enabledNext = enabledNext,
-                        onPreviousChapter = onPreviousChapter,
-                        enabledPrevious = enabledPrevious,
-                        currentPage = currentPage,
-                        totalPages = totalPages,
-                        onPageIndexChange = onPageIndexChange,
-                        onPageIndexChangeFinished = onPageIndexChangeFinished,
-                    )
-                }
-                if (cinematic) {
-                    KuroReaderSheet(
-                        modifier = Modifier
-                            .windowInsetsPadding(bottomDockInsets)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        pageSlider = if (chapterNavigatorType.isHorizontal()) {
-                            {
-                                KuroPageSlider(
-                                    isRtl = chapterNavigatorType == ChapterNavigatorType.HORIZONTAL_RTL,
-                                    currentPage = currentPage,
-                                    totalPages = totalPages,
-                                    onPageIndexChange = onPageIndexChange,
-                                    onPageIndexChangeFinished = onPageIndexChangeFinished,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onNextChapter = onNextChapter,
-                        enabledNext = enabledNext,
-                        nextChapterNumber = nextChapterNumber,
-                        onPreviousChapter = onPreviousChapter,
-                        enabledPrevious = enabledPrevious,
-                        readingMode = readingMode,
-                        onClickReadingMode = onClickReadingMode,
-                        orientation = orientation,
-                        onClickOrientation = onClickOrientation,
-                        cropEnabled = cropEnabled,
-                        onClickCropBorder = onClickCropBorder,
-                        onClickBrightness = onClickBrightness,
-                        onClickSettings = onClickSettings,
-                        showPageBookmarks = showPageBookmarks,
-                        currentPageBookmarked = currentPageBookmarked,
-                        pageBookmarksCount = pageBookmarksCount,
-                        onClickPageBookmarks = onClickPageBookmarks,
-                        showTranslation = showTranslation,
-                        isTranslationActive = isTranslationActive,
-                        isTranslating = isTranslating,
-                        onClickTranslation = onClickTranslation,
-                        showPresets = showPresets,
-                        hasActiveVisualPreset = hasActiveVisualPreset,
-                        onClickPresets = onClickPresets,
-                    )
-                } else {
-                    ReaderBottomBar(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(backgroundColor)
-                            .padding(horizontal = MaterialTheme.padding.small)
-                            .windowInsetsPadding(WindowInsets.navigationBars),
-                        readingMode = readingMode,
-                        onClickReadingMode = onClickReadingMode,
-                        orientation = orientation,
-                        onClickOrientation = onClickOrientation,
-                        cropEnabled = cropEnabled,
-                        onClickCropBorder = onClickCropBorder,
-                        onClickSettings = onClickSettings,
-                        showPageBookmarks = showPageBookmarks,
-                        currentPageBookmarked = currentPageBookmarked,
-                        pageBookmarksCount = pageBookmarksCount,
-                        onClickPageBookmarks = onClickPageBookmarks,
-                        showTranslation = showTranslation,
-                        isTranslationActive = isTranslationActive,
-                        isTranslating = isTranslating,
-                        onClickTranslation = onClickTranslation,
-                        showPresets = showPresets,
-                        hasActiveVisualPreset = hasActiveVisualPreset,
-                        onClickPresets = onClickPresets,
-                    )
-                }
+                KuroReaderSheet(
+                    modifier = Modifier
+                        .windowInsetsPadding(bottomDockInsets)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    pageSlider = if (chapterNavigatorType.isHorizontal()) {
+                        {
+                            KuroPageSlider(
+                                isRtl = chapterNavigatorType == ChapterNavigatorType.HORIZONTAL_RTL,
+                                currentPage = currentPage,
+                                totalPages = totalPages,
+                                onPageIndexChange = onPageIndexChange,
+                                onPageIndexChangeFinished = onPageIndexChangeFinished,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onNextChapter = onNextChapter,
+                    enabledNext = enabledNext,
+                    nextChapterNumber = nextChapterNumber,
+                    onPreviousChapter = onPreviousChapter,
+                    enabledPrevious = enabledPrevious,
+                    readingMode = readingMode,
+                    onClickReadingMode = onClickReadingMode,
+                    orientation = orientation,
+                    onClickOrientation = onClickOrientation,
+                    cropEnabled = cropEnabled,
+                    onClickCropBorder = onClickCropBorder,
+                    onClickBrightness = onClickBrightness,
+                    onClickSettings = onClickSettings,
+                    showPageBookmarks = showPageBookmarks,
+                    currentPageBookmarked = currentPageBookmarked,
+                    pageBookmarksCount = pageBookmarksCount,
+                    onClickPageBookmarks = onClickPageBookmarks,
+                    showTranslation = showTranslation,
+                    isTranslationBubbleShown = isTranslationBubbleShown,
+                    onToggleTranslationBubble = onToggleTranslationBubble,
+                    autoScrollInterval = autoScrollInterval,
+                    onAutoScrollIntervalChange = onAutoScrollIntervalChange,
+                    onStartAutoScroll = onStartAutoScroll,
+                )
             }
         }
     }

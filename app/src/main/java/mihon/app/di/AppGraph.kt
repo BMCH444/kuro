@@ -12,7 +12,6 @@ import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
-import eu.kanade.domain.kuro.KuroReaderPresetStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
@@ -118,7 +117,6 @@ interface AppGraph : ViewModelGraph {
     val kuroTranslationCache: KuroTranslationCache
     val kuroMangaTranslator: KuroMangaTranslator
     val kuroTranslationManager: KuroTranslationManager
-    val kuroReaderPresetStore: KuroReaderPresetStore
     val kuroSavedGenreSearchStore: KuroSavedGenreSearchStore
     val kuroUpNextQueueStore: KuroUpNextQueueStore
     val kuroFeaturePreferences: KuroFeaturePreferences

@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -61,7 +60,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -82,19 +80,14 @@ import eu.kanade.domain.kuro.KuroMomentTag
 import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroPageBookmark
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
-import eu.kanade.domain.kuro.KuroReaderPreset
-import eu.kanade.domain.kuro.KuroReaderPresetStore
+import eu.kanade.domain.kuro.KuroPageColors
 import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.presentation.kuro.KuroFloatingTranslateFab
-import eu.kanade.presentation.kuro.KuroGestureHudState
-import eu.kanade.presentation.kuro.KuroGestureHudType
 import eu.kanade.presentation.kuro.KuroMomentEditDialog
 import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
-import eu.kanade.presentation.kuro.KuroReaderGestureHud
-import eu.kanade.presentation.kuro.KuroReaderPresetsSheet
 import eu.kanade.presentation.kuro.KuroReaderProgressHairline
 import eu.kanade.presentation.kuro.KuroReaderUpNextBanner
 import eu.kanade.presentation.kuro.KuroRegionSelectionOverlay
@@ -111,7 +104,7 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
-import eu.kanade.presentation.reader.settings.READER_COLOR_FILTER_PAGE
+import eu.kanade.presentation.reader.settings.ReaderLightSheet
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
@@ -168,7 +161,6 @@ import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
 import tachiyomi.core.common.Constants
-import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.history.interactor.GetNextChapters
@@ -178,8 +170,6 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
@@ -219,8 +209,6 @@ class ReaderActivity : BaseActivity() {
     @Inject private lateinit var kuroMangaTranslator: KuroMangaTranslator
 
     @Inject private lateinit var kuroTranslationManager: KuroTranslationManager
-
-    @Inject private lateinit var kuroReaderPresetStore: KuroReaderPresetStore
 
     @Inject private lateinit var kuroUpNextQueueStore: KuroUpNextQueueStore
 
@@ -307,19 +295,14 @@ class ReaderActivity : BaseActivity() {
             val brightness by settingsViewModel.brightness.collectAsState()
             val kuroScreenWarmth by readerPreferences.kuroScreenWarmth.collectAsState()
             val kuroScreenWarmthLevel by readerPreferences.kuroScreenWarmthLevel.collectAsState()
-            val kuroEdgeSwipeGestures by readerPreferences.kuroEdgeSwipeGestures.collectAsState()
             val kuroPageBookmarks by readerPreferences.kuroPageBookmarks.collectAsState()
             val allPageBookmarks by kuroPageBookmarkStore.bookmarks.collectAsState()
             var showPageBookmarksSheet by remember { mutableStateOf(false) }
 
-            val kuroScanEnhance by readerPreferences.kuroScanEnhance.collectAsState()
-            val kuroAmoledInkInvert by readerPreferences.kuroAmoledInkInvert.collectAsState()
             val kuroChapterEta by readerPreferences.kuroChapterEta.collectAsState()
             val kuroNeonProgressBar by readerPreferences.kuroNeonProgressBar.collectAsState()
-            val customPresets by kuroReaderPresetStore.customPresets.collectAsState()
             val upNextIds by kuroUpNextQueueStore.queueIds.collectAsState()
             val kuroMomentsEnabled by kuroFeaturePreferences.momentsEnabled.collectAsState()
-            var showPresetsSheet by remember { mutableStateOf(false) }
             var pendingMomentPage by remember { mutableStateOf<ReaderPage?>(null) }
 
             val kuroTranslationEnabled by kuroTranslationPreferences.translationEnabled.collectAsState()
@@ -351,9 +334,7 @@ class ReaderActivity : BaseActivity() {
                     isSelectingTranslationRegion = true
                 }
             }
-            var gestureHudState by remember { mutableStateOf<KuroGestureHudState?>(null) }
             val gestureScope = rememberCoroutineScope()
-            var hudHideJob by remember { mutableStateOf<Job?>(null) }
             val currentMangaId = state.manga?.id
             val currentChapterId = state.currentChapter?.chapter?.id
             val currentChapterName = state.currentChapter?.chapter?.name.orEmpty()
@@ -490,91 +471,6 @@ class ReaderActivity : BaseActivity() {
                             } while (event.changes.any { it.pressed })
                         }
                     }
-                    .pointerInput(kuroEdgeSwipeGestures, state.menuVisible, isAutoScrolling) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            val widthPx = size.width.toFloat()
-                            val heightPx = size.height.toFloat().coerceAtLeast(1f)
-                            if (!kuroEdgeSwipeGestures || state.menuVisible || isAutoScrolling || widthPx <= 0f) {
-                                return@awaitEachGesture
-                            }
-                            val isLeftEdge = down.position.x <= widthPx * 0.12f
-                            val isRightEdge = down.position.x >= widthPx * 0.88f
-                            if (!isLeftEdge && !isRightEdge) return@awaitEachGesture
-
-                            val touchSlop = viewConfiguration.touchSlop
-                            var isDraggingEdge = false
-                            var dragAnchorY = down.position.y
-                            var startBrightnessFrac = (readerPreferences.customBrightnessValue.get() + 75) / 175f
-                            val audioManager = getSystemService<AudioManager>()
-                            val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                ?.coerceAtLeast(1) ?: 15
-                            val startVolFloat = (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0)
-                                .toFloat()
-                            var lastAppliedVol = startVolFloat.roundToInt()
-
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed || change.changedToUpIgnoreConsumed()) break
-
-                                if (!isDraggingEdge) {
-                                    val dx = change.position.x - down.position.x
-                                    val dy = change.position.y - down.position.y
-                                    if (abs(dx) > touchSlop && abs(dx) > abs(dy)) {
-                                        break
-                                    }
-                                    if (abs(dy) > touchSlop && abs(dy) > abs(dx) * 1.5f) {
-                                        isDraggingEdge = true
-                                        dragAnchorY = change.position.y
-                                        startBrightnessFrac =
-                                            (readerPreferences.customBrightnessValue.get() + 75) / 175f
-                                        if (isLeftEdge && !readerPreferences.customBrightness.get()) {
-                                            readerPreferences.customBrightness.set(true)
-                                        }
-                                        hudHideJob?.cancel()
-                                    }
-                                }
-
-                                if (isDraggingEdge) {
-                                    change.consume()
-                                    val dragFraction = (dragAnchorY - change.position.y) / (heightPx * 0.65f)
-                                    if (isLeftEdge) {
-                                        val nextFrac = (startBrightnessFrac + dragFraction).coerceIn(0f, 1f)
-                                        val nextVal = (-75 + (nextFrac * 175f).roundToInt()).coerceIn(-75, 100)
-                                        readerPreferences.customBrightnessValue.set(nextVal)
-                                        gestureHudState = KuroGestureHudState(
-                                            type = KuroGestureHudType.BRIGHTNESS,
-                                            percent = (nextFrac * 100f).roundToInt(),
-                                        )
-                                    } else {
-                                        val nextVolFloat = (startVolFloat + dragFraction * maxVol)
-                                            .coerceIn(0f, maxVol.toFloat())
-                                        val targetVol = nextVolFloat.roundToInt().coerceIn(0, maxVol)
-                                        if (audioManager != null && targetVol != lastAppliedVol) {
-                                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVol, 0)
-                                            lastAppliedVol = targetVol
-                                        }
-                                        val pct = ((nextVolFloat / maxVol.toFloat()) * 100f)
-                                            .roundToInt()
-                                            .coerceIn(0, 100)
-                                        gestureHudState = KuroGestureHudState(
-                                            type = KuroGestureHudType.VOLUME,
-                                            percent = pct,
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (isDraggingEdge) {
-                                hudHideJob?.cancel()
-                                hudHideJob = gestureScope.launch {
-                                    delay(700)
-                                    gestureHudState = null
-                                }
-                            }
-                        }
-                    }
                     .then(if (general.keepScreenOn || isAutoScrolling) Modifier.keepScreenOn() else Modifier),
             ) {
                 ReaderViewer()
@@ -593,11 +489,6 @@ class ReaderActivity : BaseActivity() {
                     color = colorOverlay.takeIf { colorOverlayEnabled },
                     colorBlendMode = colorOverlayBlendMode,
                     warmthLevel = if (kuroScreenWarmth) kuroScreenWarmthLevel else 0,
-                )
-
-                KuroReaderGestureHud(
-                    state = gestureHudState,
-                    modifier = Modifier.align(Alignment.TopCenter),
                 )
 
                 if (!state.menuVisible && showPageNumber) {
@@ -676,12 +567,11 @@ class ReaderActivity : BaseActivity() {
                     pageBookmarksCount = mangaBookmarks.size,
                     onClickPageBookmarks = { showPageBookmarksSheet = true },
                     showTranslation = kuroTranslationEnabled,
-                    isTranslationActive = isSelectingTranslationRegion || activeTranslationResult != null,
-                    isTranslating = isTranslatingSnippet,
-                    onClickTranslation = startSnipSelection,
-                    showPresets = true,
-                    hasActiveVisualPreset = kuroScanEnhance || kuroAmoledInkInvert || kuroScreenWarmth,
-                    onClickPresets = { showPresetsSheet = true },
+                    isTranslationBubbleShown = kuroShowFloatingBtn,
+                    onToggleTranslationBubble = {
+                        kuroTranslationPreferences.showFloatingButton.set(!kuroShowFloatingBtn)
+                        if (!kuroShowFloatingBtn) hideMenu()
+                    },
                 )
 
                 val showFab = kuroTranslationEnabled &&
@@ -793,71 +683,12 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
-            if (showPresetsSheet) {
-                KuroReaderPresetsSheet(
-                    builtInPresets = kuroReaderPresetStore.builtInPresets,
-                    customPresets = customPresets,
-                    scanEnhance = kuroScanEnhance,
-                    amoledInkInvert = kuroAmoledInkInvert,
-                    onToggleScanEnhance = { readerPreferences.kuroScanEnhance.set(it) },
-                    onToggleAmoledInk = {
-                        readerPreferences.kuroAmoledInkInvert.set(it)
-                        if (it && readerPreferences.invertedColors.get()) {
-                            readerPreferences.invertedColors.set(false)
-                        }
-                    },
-                    onResetVisualFilters = {
-                        readerPreferences.kuroScanEnhance.set(false)
-                        readerPreferences.kuroAmoledInkInvert.set(false)
-                        readerPreferences.kuroScreenWarmth.set(false)
-                        readerPreferences.grayscale.set(false)
-                        readerPreferences.invertedColors.set(false)
-                    },
-                    onApplyPreset = { preset, displayTitle ->
-                        preset.readingModeValue?.let { modeVal ->
-                            settingsViewModel.setReadingMode(ReadingMode.fromPreference(modeVal))
-                        }
-                        readerPreferences.cropBorders.set(preset.cropBorders)
-                        readerPreferences.cropBordersWebtoon.set(preset.cropBorders)
-                        readerPreferences.kuroScanEnhance.set(preset.scanEnhance)
-                        readerPreferences.kuroAmoledInkInvert.set(preset.amoledInkInvert)
-                        if (preset.amoledInkInvert && readerPreferences.invertedColors.get()) {
-                            readerPreferences.invertedColors.set(false)
-                        }
-                        readerPreferences.kuroScreenWarmth.set(preset.screenWarmth)
-                        readerPreferences.kuroScreenWarmthLevel.set(preset.screenWarmthLevel)
-                        readerPreferences.grayscale.set(preset.grayscale)
-                        showPresetsSheet = false
-                        menuToggleToast?.cancel()
-                        menuToggleToast = toast(stringResource(MR.strings.kuro_reader_preset_applied, displayTitle))
-                    },
-                    onSaveCustomPreset = { presetName ->
-                        val saved = kuroReaderPresetStore.saveCustomPreset(
-                            name = presetName,
-                            readingModeValue = viewModel.getMangaReadingMode(resolveDefault = false),
-                            cropBorders = readerPreferences.cropBorders.get(),
-                            scanEnhance = kuroScanEnhance,
-                            amoledInkInvert = kuroAmoledInkInvert,
-                            screenWarmth = kuroScreenWarmth,
-                            screenWarmthLevel = kuroScreenWarmthLevel,
-                            grayscale = general.grayscale,
-                        )
-                        if (saved != null) {
-                            toast(stringResource(MR.strings.kuro_reader_preset_saved, saved.name))
-                        }
-                    },
-                    onDeleteCustomPreset = kuroReaderPresetStore::deleteCustomPreset,
-                    onDismissRequest = { showPresetsSheet = false },
-                )
-            }
-
             if (showTranslationQuickSheet) {
                 KuroTranslationQuickSheet(
                     provider = kuroProvider,
                     apiKey = kuroApiKey,
                     sourceLanguage = kuroSourceLang,
                     targetLanguage = kuroTargetLang,
-                    showFloatingButton = kuroShowFloatingBtn,
                     showVocabBreakdown = kuroShowVocab,
                     costSavingMode = kuroCostSaving,
                     usage = kuroUsage,
@@ -866,7 +697,6 @@ class ReaderActivity : BaseActivity() {
                     onStartSnip = startSnipSelection,
                     onChangeSourceLanguage = { kuroTranslationPreferences.sourceLanguage.set(it) },
                     onChangeTargetLanguage = { kuroTranslationPreferences.targetLanguage.set(it) },
-                    onToggleFloatingButton = { kuroTranslationPreferences.showFloatingButton.set(it) },
                     onToggleVocabBreakdown = { kuroTranslationPreferences.showVocabBreakdown.set(it) },
                     onToggleCostSaving = { kuroTranslationPreferences.costSavingMode.set(it) },
                     onCopyText = { text ->
@@ -924,9 +754,16 @@ class ReaderActivity : BaseActivity() {
             when (val dialog = state.dialog) {
                 is ReaderViewModel.Dialog.Settings -> {
                     ReaderSettingsDialog(
-                        initialPage = dialog.initialPage,
                         onDismissRequest = onDismissRequest,
-                        onShowMenus = { setMenuVisibility(true) },
+                        viewModel = settingsViewModel,
+                    )
+                }
+                is ReaderViewModel.Dialog.Light -> {
+                    ReaderLightSheet(
+                        onDismissRequest = {
+                            onDismissRequest()
+                            setMenuVisibility(true)
+                        },
                         onHideMenus = { setMenuVisibility(false) },
                         viewModel = settingsViewModel,
                     )
@@ -1193,7 +1030,7 @@ class ReaderActivity : BaseActivity() {
             kuroScanEnhance,
             kuroAmoledInkInvert,
         ) {
-            KuroReaderPreset.buildViewerColorMatrixArray(
+            KuroPageColors.colorMatrixOf(
                 grayscale = general.grayscale,
                 invertedColors = general.invertedColors,
                 scanEnhance = kuroScanEnhance,
@@ -1244,19 +1081,6 @@ class ReaderActivity : BaseActivity() {
     private fun startAutoScroll() {
         isAutoScrolling = true
         hideMenu()
-    }
-
-    private fun changeAutoScrollInterval(by: Int) {
-        val interval = (readerPreferences.autoScrollInterval.get() + by)
-            .coerceIn(ReaderPreferences.AUTO_SCROLL_INTERVALS)
-        readerPreferences.autoScrollInterval.set(interval)
-        val text = if (viewer?.isScrollable == true) {
-            MR.plurals.auto_scroll_interval
-        } else {
-            MR.plurals.auto_flip_interval
-        }
-        menuToggleToast?.cancel()
-        menuToggleToast = toast(pluralStringResource(text, interval, interval))
     }
 
     /**
@@ -1361,12 +1185,8 @@ class ReaderActivity : BaseActivity() {
         pageBookmarksCount: Int = 0,
         onClickPageBookmarks: () -> Unit = {},
         showTranslation: Boolean = false,
-        isTranslationActive: Boolean = false,
-        isTranslating: Boolean = false,
-        onClickTranslation: () -> Unit = {},
-        showPresets: Boolean = false,
-        hasActiveVisualPreset: Boolean = false,
-        onClickPresets: () -> Unit = {},
+        isTranslationBubbleShown: Boolean = false,
+        onToggleTranslationBubble: () -> Unit = {},
     ) {
         val isHttpSource = state.source is HttpSource
         val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
@@ -1380,7 +1200,7 @@ class ReaderActivity : BaseActivity() {
         val verticalNavigator = verticalNavigatorModes.contains(readingMode)
         val verticalNavigatorOnLeft by readerPreferences.verticalNavigatorOnLeft.collectAsState()
         val verticalNavigatorHeight by readerPreferences.verticalNavigatorHeight.collectAsState()
-        val autoScroll by readerPreferences.autoScroll.collectAsState()
+        val autoScrollInterval by readerPreferences.autoScrollInterval.collectAsState()
 
         ReaderAppBars(
             visible = state.menuVisible,
@@ -1424,10 +1244,9 @@ class ReaderActivity : BaseActivity() {
                 isScrollingThroughPages = false
             },
 
-            showAutoScrollControls = autoScroll,
-            onAutoScrollFaster = { changeAutoScrollInterval(-1) },
+            autoScrollInterval = autoScrollInterval,
+            onAutoScrollIntervalChange = readerPreferences.autoScrollInterval::set,
             onStartAutoScroll = ::startAutoScroll,
-            onAutoScrollSlower = { changeAutoScrollInterval(1) },
 
             readingMode = ReadingMode.fromPreference(
                 viewModel.getMangaReadingMode(resolveDefault = false),
@@ -1444,18 +1263,14 @@ class ReaderActivity : BaseActivity() {
                 menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
             },
             onClickSettings = { viewModel.openSettingsDialog() },
-            onClickBrightness = { viewModel.openSettingsDialog(READER_COLOR_FILTER_PAGE) },
+            onClickBrightness = { viewModel.openLightDialog() },
             showPageBookmarks = showPageBookmarks,
             currentPageBookmarked = currentPageBookmarked,
             pageBookmarksCount = pageBookmarksCount,
             onClickPageBookmarks = onClickPageBookmarks,
             showTranslation = showTranslation,
-            isTranslationActive = isTranslationActive,
-            isTranslating = isTranslating,
-            onClickTranslation = onClickTranslation,
-            showPresets = showPresets,
-            hasActiveVisualPreset = hasActiveVisualPreset,
-            onClickPresets = onClickPresets,
+            isTranslationBubbleShown = isTranslationBubbleShown,
+            onToggleTranslationBubble = onToggleTranslationBubble,
         )
     }
 

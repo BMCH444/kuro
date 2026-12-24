@@ -402,7 +402,6 @@ data object SettingsDataScreen : SearchableSettings {
                     Text(
                         stringResource(
                             MR.strings.kuro_vault_import_done_msg,
-                            summary.presetsCount,
                             summary.savedSearchesCount,
                             summary.upNextCount,
                             summary.momentsCount,

@@ -971,8 +971,12 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.PageActions(page)) }
     }
 
-    fun openSettingsDialog(initialPage: Int = 0) {
-        mutableState.update { it.copy(dialog = Dialog.Settings(initialPage)) }
+    fun openSettingsDialog() {
+        mutableState.update { it.copy(dialog = Dialog.Settings) }
+    }
+
+    fun openLightDialog() {
+        mutableState.update { it.copy(dialog = Dialog.Light) }
     }
 
     fun closeDialog() {
@@ -1151,7 +1155,8 @@ class ReaderViewModel(
     }
 
     sealed interface Dialog {
-        data class Settings(val initialPage: Int) : Dialog
+        data object Settings : Dialog
+        data object Light : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage) : Dialog

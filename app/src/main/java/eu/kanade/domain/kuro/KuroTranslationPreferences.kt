@@ -20,7 +20,7 @@ class KuroTranslationPreferences(
 
     val showFloatingButton: Preference<Boolean> = preferenceStore.getBoolean(
         "kuro_ai_show_floating_button",
-        true,
+        false,
     )
 
     val showVocabBreakdown: Preference<Boolean> = preferenceStore.getBoolean(

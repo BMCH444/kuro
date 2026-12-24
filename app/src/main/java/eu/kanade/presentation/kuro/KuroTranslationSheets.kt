@@ -72,7 +72,6 @@ fun KuroTranslationQuickSheet(
     apiKey: String,
     sourceLanguage: KuroSourceLanguage,
     targetLanguage: KuroTargetLanguage,
-    showFloatingButton: Boolean,
     showVocabBreakdown: Boolean,
     costSavingMode: Boolean,
     usage: KuroTranslationUsage,
@@ -81,7 +80,6 @@ fun KuroTranslationQuickSheet(
     onStartSnip: () -> Unit,
     onChangeSourceLanguage: (KuroSourceLanguage) -> Unit,
     onChangeTargetLanguage: (KuroTargetLanguage) -> Unit,
-    onToggleFloatingButton: (Boolean) -> Unit,
     onToggleVocabBreakdown: (Boolean) -> Unit,
     onToggleCostSaving: (Boolean) -> Unit,
     onCopyText: (String) -> Unit,
@@ -217,13 +215,6 @@ fun KuroTranslationQuickSheet(
             }
 
             HorizontalDivider()
-
-            SheetSwitchRow(
-                title = stringResource(MR.strings.kuro_ai_show_floating_button),
-                subtitle = stringResource(MR.strings.kuro_ai_show_floating_button_summary),
-                checked = showFloatingButton,
-                onCheckedChange = onToggleFloatingButton,
-            )
 
             SheetSwitchRow(
                 title = stringResource(MR.strings.kuro_ai_show_vocab),

@@ -252,14 +252,6 @@ class KuroWave2FeaturesTest {
                 displayMode = "LIST",
                 coverSize = "LARGE",
             ),
-            customReaderPresets = listOf(
-                KuroReaderPreset(
-                    id = "custom_1",
-                    name = "Crisp Ink",
-                    scanEnhance = true,
-                    amoledInkInvert = true,
-                ),
-            ),
             savedGenreSearches = listOf(
                 KuroSavedGenreSearch(
                     id = "g1",
@@ -356,7 +348,6 @@ class KuroWave2FeaturesTest {
 
             val vault = KuroVaultManager(
                 kuroHomePreferences = KuroHomePreferences(prefs),
-                kuroReaderPresetStore = KuroReaderPresetStore(prefs, json),
                 kuroSavedGenreSearchStore = KuroSavedGenreSearchStore(prefs, json),
                 kuroUpNextQueueStore = upNextStore,
                 kuroPageBookmarkStore = bookmarkStore,

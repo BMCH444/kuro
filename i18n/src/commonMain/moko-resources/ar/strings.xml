@@ -913,6 +913,14 @@
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
     <string name="ext_installer_private">داخل Kuro (بدون نوافذ تثبيت)</string>
     <string name="kuro_home_all_categories">الكل</string>
+    <string name="kuro_reader_tab_pages">الصفحات</string>
+    <string name="kuro_reader_tab_screen">الشاشة</string>
+    <string name="kuro_reader_group_movement">التنقل بين الصفحات</string>
+    <string name="kuro_reader_group_eink">شاشات الحبر الإلكتروني</string>
+    <string name="kuro_reader_page_colours">ألوان الصفحة</string>
+    <string name="kuro_reader_auto">تلقائي</string>
+    <string name="kuro_reader_auto_interval">كل %1$d ثا</string>
+    <string name="kuro_reader_auto_start">ابدأ</string>
     <string name="kuro_genre_everywhere">حسب النوع، من كل المصادر</string>
     <string name="kuro_genre_find">ابحث عن نوع…</string>
     <string name="kuro_genre_search_custom">ابحث في المصادر عن "%1$s"</string>
@@ -938,13 +946,12 @@
     <string name="kuro_manage_sources_add">إضافة وتحديث</string>
     <string name="kuro_reader_crop">قص الحواف</string>
     <string name="kuro_reader_marks">صفحات</string>
-    <string name="kuro_reader_looks">قوالب</string>
     <string name="kuro_me_read_time">وقت القراءة</string>
     <string name="kuro_me_streak">أيام متتالية</string>
     <string name="kuro_me_in_library">في المكتبة</string>
     <string name="kuro_me_badges">الشارات</string>
     <string name="kuro_reader_brightness">الإضاءة</string>
-    <string name="kuro_reader_translate">ترجمة</string>
+    <string name="kuro_reader_translate">فقاعة الترجمة</string>
     <string name="kuro_reader_previous">السابق</string>
     <string name="kuro_reader_next_fmt">التالي: الفصل %1$s</string>
     <string name="kuro_library_read">اقرا</string>
@@ -966,15 +973,11 @@
     <string name="kuro_home_results_count">%1$d نتيجة</string>
 
     <!-- Kuro Phase 2: Reader -->
-    <string name="kuro_pref_category_reader">قارئ كورو</string>
-    <string name="kuro_reader_screen_warmth">دفء الشاشة (راحة العين)</string>
-    <string name="kuro_reader_screen_warmth_summary">إضافة فلتر دافئ لتقليل إجهاد العين أثناء القراءة</string>
+    <string name="kuro_reader_screen_warmth">دفء الشاشة</string>
     <string name="kuro_reader_warmth_level">شدة دفء الشاشة</string>
-    <string name="kuro_reader_edge_swipe_gestures">السحب على الحواف للسطوع والصوت</string>
-    <string name="kuro_reader_edge_swipe_gestures_summary">اسحب عمودياً على الحافة اليسرى للسطوع واليمنى للصوت</string>
     <string name="kuro_reader_page_bookmarks">إشارات الصفحات</string>
     <string name="kuro_reader_page_bookmarks_summary">حفظ صفحات محددة داخل الفصول والرجوع إليها في أي وقت</string>
-    <string name="kuro_reader_skip_blank_pages">تجاوز الصفحات الفارغة تلقائياً</string>
+    <string name="kuro_reader_skip_blank_pages">تجاوز الصفحات الفارغة</string>
     <string name="kuro_reader_skip_blank_pages_summary">تخطي الصفحات البيضاء أو السوداء الفارغة تلقائياً عند التقدم للأمام</string>
     <string name="kuro_reader_bookmark_page">حفظ الصفحة %1$d</string>
     <string name="kuro_reader_remove_page_bookmark">إزالة حفظ الصفحة (%1$d)</string>
@@ -984,8 +987,6 @@
     <string name="kuro_reader_bookmarks_other_chapters">فصول أخرى</string>
     <string name="kuro_reader_bookmarks_empty">لا توجد صفحات محفوظة بعد</string>
     <string name="kuro_reader_page_label">صفحة %1$d</string>
-    <string name="kuro_reader_gesture_brightness">السطوع</string>
-    <string name="kuro_reader_gesture_volume">الصوت</string>
     <string name="kuro_reader_skipped_blank_page">تم تجاوز صفحة فارغة</string>
 
     <!-- Kuro Phase 3: Smart Downloads -->
@@ -1109,8 +1110,6 @@
     <string name="kuro_ai_pref_group">ترجمة Kuro السريعة</string>
     <string name="kuro_ai_enable">تفعيل الترجمة السريعة بالتحديد</string>
     <string name="kuro_ai_enable_summary">اسحب مربعاً فوق أي كلمة أو فقاعة داخل القارئ لترجمتها فوراً</string>
-    <string name="kuro_ai_show_floating_button">إظهار زر الترجمة العائم</string>
-    <string name="kuro_ai_show_floating_button_summary">زر دائري سريع داخل القارئ (اضغط مطولاً لفتح الإعدادات السريعة)</string>
     <string name="kuro_ai_show_vocab">شرح الكلمات الصعبة</string>
     <string name="kuro_ai_show_vocab_summary">عرض معاني الكلمات أو التعابير المهمة أسفل الترجمة (مفيد لقراءة الإنجليزية)</string>
     <string name="kuro_ai_provider">مزود الذكاء الاصطناعي / OCR</string>
@@ -1249,24 +1248,8 @@
     <string name="kuro_genre_tag_manhwa">مانهوا</string>
     <string name="kuro_pref_dynamic_cover_theme">ألوان من الغلاف</string>
     <string name="kuro_pref_dynamic_cover_theme_summary">تتلون صفحة المانجا بألوان غلافها. يعمل مع سمة كورو فقط</string>
-    <string name="kuro_reader_presets_title">بروفيلات القراءة السريعة</string>
-    <string name="kuro_reader_presets_builtin">أوضاع جاهزة بضغطة واحدة</string>
-    <string name="kuro_reader_presets_custom">بروفيلاتي المحفوظة</string>
-    <string name="kuro_reader_preset_manga_jp">مانغا يابانية (يمين لليسار)</string>
-    <string name="kuro_reader_preset_manhwa">مانهوا / ويبتون</string>
-    <string name="kuro_reader_preset_amoled_ink">وضع حبر AMOLED الليلي</string>
-    <string name="kuro_reader_preset_scan_cleanup">تنظيف وتوضيح المسح القديم</string>
-    <string name="kuro_reader_preset_eye_care">الوضع الدافئ لراحة العين</string>
-    <string name="kuro_reader_preset_applied">تم تطبيق الوضع: %1$s</string>
-    <string name="kuro_reader_preset_save_title">حفظ الإعدادات الحالية كبروفيل</string>
-    <string name="kuro_reader_preset_save_hint">اسم البروفيل</string>
-    <string name="kuro_reader_preset_save_action">حفظ البروفيل</string>
-    <string name="kuro_reader_preset_saved">تم حفظ البروفيل: %1$s</string>
-    <string name="kuro_reader_scan_enhance">تحسين وتنظيف المسح القديم</string>
-    <string name="kuro_reader_scan_enhance_summary">تعزيز سواد الحبر وتقليل الخلفية الرمادية الباهتة في الفصول القديمة</string>
-    <string name="kuro_reader_amoled_ink">عكس الصفحات لـ AMOLED</string>
-    <string name="kuro_reader_amoled_ink_summary">تحويل الخلفية البيضاء للمانغا إلى أسود عميق للقراءة المريحة ليلاً</string>
-    <string name="kuro_reader_presets_reset_filters">إعادة ضبط الفلاتر البصرية</string>
+    <string name="kuro_reader_scan_enhance">تنظيف المسح</string>
+    <string name="kuro_reader_amoled_ink">حبر ليلي</string>
     <string name="kuro_genre_save_search">حفظ الفلتر</string>
     <string name="kuro_genre_save_dialog_title">حفظ تركيبة التصنيفات</string>
     <string name="kuro_genre_save_name_hint">اسم الفلتر</string>
@@ -1275,9 +1258,11 @@
     <string name="kuro_reader_chapter_eta_summary">حساب الدقائق المتبقية لإنهاء الفصل حسب سرعة قراءتك</string>
     <string name="kuro_reader_eta_minutes">~%1$d د متبقية</string>
     <string name="kuro_reader_eta_less_than_min">أقل من دقيقة</string>
-    <string name="kuro_reader_neon_progress">خط التقدم البنفسجي</string>
+    <string name="kuro_reader_neon_progress">خط التقدم</string>
     <string name="kuro_reader_neon_progress_summary">إظهار شريط تقدم رفيع وأنيق أسفل الشاشة أثناء القراءة</string>
     <string name="kuro_up_next_title">قائمة التالي في القراءة</string>
+    <string name="kuro_up_next_reader_banner">التالي في قائمتك: %1$s</string>
+    <string name="kuro_up_next_jump_action">انتقال</string>
     <string name="kuro_up_next_count">%1$d في القائمة</string>
     <string name="kuro_up_next_empty_title">قائمة «التالي» فارغة حالياً</string>
     <string name="kuro_up_next_empty_sub">أضف مانغا من صفحتها أو حدد أعمالاً من المكتبة لإضافتها هنا.</string>
@@ -1288,8 +1273,6 @@
     <string name="kuro_up_next_removed_toast">تمت الإزالة من قائمة التالي</string>
     <string name="kuro_up_next_clear">تفريغ القائمة</string>
     <string name="kuro_up_next_read_now">اقرأ الآن</string>
-    <string name="kuro_up_next_reader_banner">التالي في قائمتك: %1$s</string>
-    <string name="kuro_up_next_jump_action">انتقال</string>
     <string name="kuro_library_status_badge">شارة حالة النشر</string>
 
     <!-- Kuro Wave 2: Creative & Premium Suite -->
@@ -1430,7 +1413,7 @@
     <string name="kuro_vault_export_done">تم تصدير خزنة Kuro بنجاح</string>
     <string name="kuro_vault_export_error">فشل تصدير خزنة Kuro</string>
     <string name="kuro_vault_import_done_title">تمت استعادة خزنة Kuro</string>
-    <string name="kuro_vault_import_done_msg">تمت استعادة %1$d بروفيل، %2$d فلتر، %3$d في قائمة التالي، %4$d لحظة، %5$d جلسة قراءة، و%6$d إشارة صفحة.</string>
+    <string name="kuro_vault_import_done_msg">تمت استعادة %1$d فلتر، %2$d في قائمة التالي، %3$d لحظة، %4$d جلسة قراءة، و%5$d إشارة صفحة.</string>
     <string name="kuro_vault_import_error">ملف خزنة Kuro غير صالح أو تعذرت قراءته</string>
 
     <!-- Kuro Browse Storefront & Priority Search -->

@@ -3,7 +3,6 @@ package eu.kanade.presentation.reader.appbars
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -15,8 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,22 +33,26 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
 import mihon.icons.custommaterialsymbols.rounded.CropOff
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.Brightness6
 import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.MoreHoriz
-import mihon.icons.materialsymbols.rounded.Palette
+import mihon.icons.materialsymbols.rounded.Remove
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -75,15 +78,15 @@ fun KuroReaderSheet(
     pageBookmarksCount: Int,
     onClickPageBookmarks: () -> Unit,
     showTranslation: Boolean,
-    isTranslationActive: Boolean,
-    isTranslating: Boolean,
-    onClickTranslation: () -> Unit,
-    showPresets: Boolean,
-    hasActiveVisualPreset: Boolean,
-    onClickPresets: () -> Unit,
+    isTranslationBubbleShown: Boolean,
+    onToggleTranslationBubble: () -> Unit,
+    autoScrollInterval: Int,
+    onAutoScrollIntervalChange: (Int) -> Unit,
+    onStartAutoScroll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMore by rememberSaveable { mutableStateOf(false) }
+    var showAutoScroll by rememberSaveable { mutableStateOf(false) }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -111,9 +114,8 @@ fun KuroReaderSheet(
                     SheetAction(
                         label = stringResource(MR.strings.kuro_reader_translate),
                         icon = painterResource(R.drawable.ic_kuro_translate),
-                        active = isTranslationActive || isTranslating,
-                        loading = isTranslating,
-                        onClick = onClickTranslation,
+                        active = isTranslationBubbleShown,
+                        onClick = onToggleTranslationBubble,
                     )
                 }
                 SheetAction(
@@ -153,20 +155,25 @@ fun KuroReaderSheet(
                             onClick = onClickPageBookmarks,
                         )
                     }
-                    if (showPresets) {
-                        SheetAction(
-                            label = stringResource(MR.strings.kuro_reader_looks),
-                            icon = rememberVectorPainter(MaterialSymbols.Rounded.Palette),
-                            active = hasActiveVisualPreset,
-                            onClick = onClickPresets,
-                        )
-                    }
+                    SheetAction(
+                        label = stringResource(MR.strings.kuro_reader_auto),
+                        icon = rememberVectorPainter(MaterialSymbols.RoundedFilled.PlayArrow),
+                        active = showAutoScroll,
+                        onClick = { showAutoScroll = !showAutoScroll },
+                    )
                     SheetAction(
                         label = stringResource(MR.strings.action_settings),
                         icon = rememberVectorPainter(MaterialSymbols.Rounded.Settings),
                         onClick = onClickSettings,
                     )
                 }
+            }
+            AnimatedVisibility(visible = showMore && showAutoScroll) {
+                AutoScrollRow(
+                    interval = autoScrollInterval,
+                    onIntervalChange = onAutoScrollIntervalChange,
+                    onStart = onStartAutoScroll,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
@@ -201,12 +208,52 @@ fun KuroReaderSheet(
 }
 
 @Composable
+private fun AutoScrollRow(
+    interval: Int,
+    onIntervalChange: (Int) -> Unit,
+    onStart: () -> Unit,
+) {
+    val intervals = ReaderPreferences.AUTO_SCROLL_INTERVALS
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledTonalIconButton(
+            onClick = { onIntervalChange(interval - 1) },
+            enabled = interval > intervals.first,
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Add,
+                contentDescription = stringResource(MR.strings.action_auto_scroll_faster),
+            )
+        }
+        Text(
+            text = stringResource(MR.strings.kuro_reader_auto_interval, interval),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        FilledTonalIconButton(
+            onClick = { onIntervalChange(interval + 1) },
+            enabled = interval < intervals.last,
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Remove,
+                contentDescription = stringResource(MR.strings.action_auto_scroll_slower),
+            )
+        }
+        Button(onClick = onStart) {
+            Text(text = stringResource(MR.strings.kuro_reader_auto_start))
+        }
+    }
+}
+
+@Composable
 private fun RowScope.SheetAction(
     label: String,
     icon: Painter,
     onClick: () -> Unit,
     active: Boolean = false,
-    loading: Boolean = false,
     count: Int = 0,
 ) {
     val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
@@ -226,12 +273,7 @@ private fun RowScope.SheetAction(
                 }
             },
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (loading) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                }
-                Icon(painter = icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-            }
+            Icon(painter = icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
         }
         Text(
             text = label,
