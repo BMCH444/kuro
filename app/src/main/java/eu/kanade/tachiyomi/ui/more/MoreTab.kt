@@ -14,7 +14,6 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroMoment
 import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroReadingGoals
@@ -49,10 +48,8 @@ import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MomentsRoute
-import mihon.core.navigation.MoodShelvesRoute
 import mihon.core.navigation.RecommendationsRoute
 import mihon.core.navigation.ReleaseRadarRoute
-import mihon.core.navigation.RouletteRoute
 import mihon.core.navigation.SecretShelfRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.SupportUsRoute
@@ -81,8 +78,6 @@ fun MoreTab() {
         onClickUpNext = { navigator.push(UpNextRoute) },
         onClickReleaseRadar = { navigator.push(ReleaseRadarRoute) },
         onClickMoments = { navigator.push(MomentsRoute) },
-        onClickMoodShelves = { navigator.push(MoodShelvesRoute) },
-        onClickRoulette = { navigator.push(RouletteRoute()) },
         onClickSecretShelf = { navigator.push(SecretShelfRoute) },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },
@@ -112,7 +107,6 @@ class MoreViewModel(
     kuroReadingSessionStore: KuroReadingSessionStore,
     kuroUpNextQueueStore: KuroUpNextQueueStore,
     kuroMomentsStore: KuroMomentsStore,
-    kuroFeaturePreferences: KuroFeaturePreferences,
     kuroStatsPreferences: KuroStatsPreferences,
     kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
@@ -123,33 +117,18 @@ class MoreViewModel(
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
-    private val featureFlagsFlow = combine(
-        kuroFeaturePreferences.releaseRadarEnabled.changes(),
-        kuroFeaturePreferences.momentsEnabled.changes(),
-        kuroFeaturePreferences.moodShelvesEnabled.changes(),
-        kuroFeaturePreferences.rouletteEnabled.changes(),
-    ) { radar, moments, mood, roulette ->
-        FeatureFlagsSnapshot(
-            releaseRadarEnabled = radar,
-            momentsEnabled = moments,
-            moodShelvesEnabled = mood,
-            rouletteEnabled = roulette,
-        )
-    }
-
     private val kuroSignalsFlow = combine(
         kuroReadingSessionStore.sessions,
         kuroUpNextQueueStore.queueIds,
         kuroMomentsStore.moments,
         kuroSecretShelfManager.filterState,
-        combine(featureFlagsFlow, kuroStatsPreferences.dailyChapterGoal.changes(), ::Pair),
-    ) { sessions, queueIds, moments, stealth, (features, dailyChapterGoal) ->
+        kuroStatsPreferences.dailyChapterGoal.changes(),
+    ) { sessions, queueIds, moments, stealth, dailyChapterGoal ->
         KuroSignalsSnapshot(
             sessions = sessions,
             queueIds = queueIds,
             moments = moments,
             stealth = stealth,
-            features = features,
             goals = KuroReadingGoals(dailyChapters = dailyChapterGoal),
         )
     }
@@ -196,29 +175,17 @@ class MoreViewModel(
             momentsCount = visibleMoments.size,
             achievements = computed.achievements,
             recentMoments = visibleMoments.sortedByDescending { it.createdAt }.take(RECENT_MOMENTS),
-            releaseRadarEnabled = kuro.features.releaseRadarEnabled,
-            momentsEnabled = kuro.features.momentsEnabled,
-            moodShelvesEnabled = kuro.features.moodShelvesEnabled,
-            rouletteEnabled = kuro.features.rouletteEnabled,
             stealthEnabled = stealth.enabled,
         )
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHubStats())
 
-    private data class FeatureFlagsSnapshot(
-        val releaseRadarEnabled: Boolean,
-        val momentsEnabled: Boolean,
-        val moodShelvesEnabled: Boolean,
-        val rouletteEnabled: Boolean,
-    )
-
     private data class KuroSignalsSnapshot(
         val sessions: List<KuroReadingSession>,
         val queueIds: List<Long>,
         val moments: List<KuroMoment>,
         val stealth: StealthFilterState,
-        val features: FeatureFlagsSnapshot,
         val goals: KuroReadingGoals,
     )
 

@@ -1129,17 +1129,9 @@
     <string name="kuro_home_customize">Customize Home</string>
     <string name="kuro_home_search_hint">Search library by title, author, genre…</string>
     <string name="kuro_home_search_global">Search all sources</string>
-    <string name="kuro_home_filters">Filters</string>
-    <string name="kuro_home_clear_filters">Clear filters</string>
-    <string name="kuro_home_filter_genre">Genre</string>
-    <string name="kuro_home_filter_status">Status</string>
-    <string name="kuro_home_filter_language">Language</string>
-    <string name="kuro_home_filter_source">Source</string>
     <string name="kuro_home_section_hero">Resume Banner</string>
-    <string name="kuro_home_section_stats">Shortcuts</string>
     <string name="kuro_home_section_continue">Continue Reading</string>
     <string name="kuro_home_section_recent">Recently Added</string>
-    <string name="kuro_home_section_favorites">Favorites</string>
     <string name="kuro_home_resume">Resume</string>
     <string name="kuro_home_view_all">View all</string>
     <string name="kuro_home_chapter_fmt">Ch. %1$s</string>
@@ -1158,6 +1150,12 @@
     <string name="kuro_home_empty_browse">Explore sources</string>
     <string name="kuro_home_all_hidden">All Home sections are hidden. Tap Customize to show them again.</string>
     <string name="kuro_home_all_categories">All</string>
+    <string name="kuro_pick_title">Not sure what to read?</string>
+    <string name="kuro_pick_count">%1$d waiting in your library</string>
+    <string name="kuro_pick_action">Pick for me</string>
+    <string name="kuro_pick_again">Another one</string>
+    <string name="kuro_pick_read">Read</string>
+    <string name="kuro_pick_from_library">From your library</string>
     <string name="kuro_reader_tab_pages">Pages</string>
     <string name="kuro_reader_tab_screen">Screen</string>
     <string name="kuro_reader_group_movement">Moving through pages</string>
@@ -1214,7 +1212,6 @@
     <string name="kuro_home_goal_done">Goal reached, well done!</string>
     <string name="kuro_home_streak">Streak</string>
     <string name="kuro_home_shortcut_for_you">For you</string>
-    <string name="kuro_home_shortcut_roulette">Roulette</string>
     <string name="kuro_home_results_count">%1$d results</string>
 
     <!-- Kuro Phase 2: Reader -->
@@ -1434,11 +1431,8 @@
     <string name="kuro_rec_liked_toast">Added to your taste profile</string>
     <string name="kuro_rec_disliked_toast">Hidden from recommendations</string>
     <string name="kuro_rec_undo">Undo</string>
-    <string name="kuro_rec_filter_min_match">Min Match: %1$d%%</string>
-    <string name="kuro_rec_filter_min_stars">%1$d★+</string>
     <string name="kuro_rec_empty_title">No recommendations yet</string>
     <string name="kuro_rec_empty_subtitle">Add manga to your library or tap Discover More to analyze candidates locally.</string>
-    <string name="kuro_rec_disabled">Smart recommendations are disabled in Library settings.</string>
     <string name="kuro_rec_pref_group">Kuro Smart Recommendations</string>
     <string name="kuro_rec_pref_enable">Enable Smart Recommendations</string>
     <string name="kuro_rec_pref_enable_summary">Analyze your library and history locally to suggest manga you might love</string>
@@ -1521,15 +1515,6 @@
     <string name="kuro_library_status_badge">Publication status badges</string>
 
     <!-- Kuro Wave 2: Creative & Premium Suite -->
-    <string name="kuro_pref_category_creative_tools">Kuro Creative Tools</string>
-    <string name="kuro_radar_pref_enable">Enable Smart Release Radar</string>
-    <string name="kuro_radar_pref_enable_summary">Predict upcoming chapter drop windows from each series release cadence</string>
-    <string name="kuro_moments_pref_enable">Enable Kuro Moments</string>
-    <string name="kuro_moments_pref_enable_summary">Save favorite manga panels from the reader into an organized visual scrapbook</string>
-    <string name="kuro_mood_pref_enable">Enable Smart Mood Shelves</string>
-    <string name="kuro_mood_pref_enable_summary">Organize your library automatically into reading mood shelves</string>
-    <string name="kuro_roulette_pref_enable">Enable Kuro Roulette</string>
-    <string name="kuro_roulette_pref_enable_summary">Spin an animated wheel to pick your next manga from filtered library candidates</string>
 
     <!-- #3 Smart Release Radar -->
     <string name="kuro_radar_title">Release Radar</string>
@@ -1581,40 +1566,13 @@
     <string name="kuro_moments_empty_sub">Long-press any page inside the reader and tap Save as Moment to build your panel scrapbook.</string>
 
     <!-- #9 Smart Mood Shelves -->
-    <string name="kuro_mood_title">Mood Shelves</string>
-    <string name="kuro_mood_subtitle">Instant smart shelves grouped by reading vibe</string>
-    <string name="kuro_mood_adrenaline">Adrenaline &amp; Action</string>
-    <string name="kuro_mood_adrenaline_sub">Fights, martial arts, shonen rush</string>
-    <string name="kuro_mood_chill">Chill &amp; Slice of Life</string>
-    <string name="kuro_mood_chill_sub">Comedy, relaxing daily vibes</string>
-    <string name="kuro_mood_dark">Dark &amp; Mystery</string>
-    <string name="kuro_mood_dark_sub">Psychological, horror, suspense</string>
-    <string name="kuro_mood_romance">Romance &amp; Drama</string>
-    <string name="kuro_mood_romance_sub">Heartfelt stories, shoujo, school life</string>
-    <string name="kuro_mood_epic">Epic Worlds &amp; Isekai</string>
-    <string name="kuro_mood_epic_sub">Fantasy, magic, grand adventures</string>
-    <string name="kuro_mood_quick">Quick Reads</string>
-    <string name="kuro_mood_quick_sub">Short catch-ups (&lt;= 15 unread chapters)</string>
-    <string name="kuro_mood_spin">Roulette this mood</string>
-    <string name="kuro_mood_empty_title">No mood matches yet</string>
-    <string name="kuro_mood_empty_sub">Add manga with genre metadata to unlock automatic mood shelves.</string>
+    <string name="kuro_mood_adrenaline">Action</string>
+    <string name="kuro_mood_chill">Easy going</string>
+    <string name="kuro_mood_dark">Dark</string>
+    <string name="kuro_mood_romance">Romance</string>
+    <string name="kuro_mood_epic">Epic worlds</string>
 
     <!-- #10 Kuro Roulette -->
-    <string name="kuro_roulette_title">Kuro Roulette</string>
-    <string name="kuro_roulette_subtitle">Cant decide what to read next? Spin the wheel</string>
-    <string name="kuro_roulette_spin">Spin Roulette</string>
-    <string name="kuro_roulette_spin_again">Spin Again</string>
-    <string name="kuro_roulette_exclude_respin">Exclude &amp; Respin</string>
-    <string name="kuro_roulette_start_reading">Read Now</string>
-    <string name="kuro_roulette_open_manga">Details</string>
-    <string name="kuro_roulette_filter_unread">Unread only</string>
-    <string name="kuro_roulette_filter_no_completed">Exclude completed</string>
-    <string name="kuro_roulette_filter_up_next">Up Next only</string>
-    <string name="kuro_roulette_all_moods">All moods</string>
-    <string name="kuro_roulette_all_genres">All genres</string>
-    <string name="kuro_roulette_candidates">%1$d titles ready</string>
-    <string name="kuro_roulette_empty_title">No candidates match filters</string>
-    <string name="kuro_roulette_empty_sub">Relax one of the filters above to expand the roulette pool.</string>
 
     <!-- #5 Home Screen Widget -->
     <string name="kuro_widget_continue_title">Kuro Continue Reading</string>

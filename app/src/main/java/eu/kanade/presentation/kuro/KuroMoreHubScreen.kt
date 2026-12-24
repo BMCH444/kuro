@@ -44,10 +44,8 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
-import mihon.icons.materialsymbols.rounded.Autorenew
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
-import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
@@ -76,10 +74,6 @@ data class KuroHubStats(
     val momentsCount: Int = 0,
     val achievements: List<KuroAchievement> = emptyList(),
     val recentMoments: List<KuroMoment> = emptyList(),
-    val releaseRadarEnabled: Boolean = true,
-    val momentsEnabled: Boolean = true,
-    val moodShelvesEnabled: Boolean = true,
-    val rouletteEnabled: Boolean = true,
     val stealthEnabled: Boolean = false,
 )
 
@@ -96,8 +90,6 @@ fun KuroMoreHubScreen(
     onClickUpNext: () -> Unit = {},
     onClickReleaseRadar: () -> Unit = {},
     onClickMoments: () -> Unit = {},
-    onClickMoodShelves: () -> Unit = {},
-    onClickRoulette: () -> Unit = {},
     onClickSecretShelf: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -175,7 +167,7 @@ fun KuroMoreHubScreen(
                 }
             }
 
-            if (hubStats.momentsEnabled && hubStats.recentMoments.isNotEmpty()) {
+            if (hubStats.recentMoments.isNotEmpty()) {
                 item(key = "kuro_me_moments") {
                     KuroMeMoments(moments = hubStats.recentMoments, onClick = onClickMoments)
                 }
@@ -294,71 +286,23 @@ fun KuroMoreHubScreen(
                 }
             }
 
-            val creativeRows = buildList {
-                if (hubStats.releaseRadarEnabled) {
-                    add(
-                        Triple(
-                            MR.strings.kuro_radar_title,
-                            MaterialSymbols.Rounded.CalendarMonth,
-                            null to onClickReleaseRadar,
-                        ),
+            item(key = "kuro_hub_creative_group") {
+                KuroGlassCard {
+                    HubActionRow(
+                        title = stringResource(MR.strings.kuro_radar_title),
+                        icon = MaterialSymbols.Rounded.CalendarMonth,
+                        onClick = onClickReleaseRadar,
                     )
-                }
-                if (hubStats.momentsEnabled) {
-                    val badge = if (hubStats.momentsCount > 0) hubStats.momentsCount.toString() else null
-                    add(
-                        Triple(
-                            MR.strings.kuro_moments_title,
-                            MaterialSymbols.Rounded.Photo,
-                            badge to onClickMoments,
-                        ),
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                        modifier = Modifier.padding(horizontal = 16.dp),
                     )
-                }
-                if (hubStats.moodShelvesEnabled) {
-                    add(
-                        Triple(
-                            MR.strings.kuro_mood_title,
-                            MaterialSymbols.Rounded.CollectionsBookmark,
-                            null to onClickMoodShelves,
-                        ),
+                    HubActionRow(
+                        title = stringResource(MR.strings.kuro_moments_title),
+                        icon = MaterialSymbols.Rounded.Photo,
+                        badge = hubStats.momentsCount.takeIf { it > 0 }?.toString(),
+                        onClick = onClickMoments,
                     )
-                }
-                if (hubStats.rouletteEnabled) {
-                    add(
-                        Triple(
-                            MR.strings.kuro_roulette_title,
-                            MaterialSymbols.Rounded.Autorenew,
-                            null to onClickRoulette,
-                        ),
-                    )
-                }
-            }
-            if (creativeRows.isNotEmpty()) {
-                item(key = "kuro_hub_creative_group") {
-                    Text(
-                        text = stringResource(MR.strings.kuro_pref_category_creative_tools),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    KuroGlassCard {
-                        creativeRows.forEachIndexed { idx, (titleRes, rowIcon, badgeAndAction) ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
-                            }
-                            HubActionRow(
-                                title = stringResource(titleRes),
-                                icon = rowIcon,
-                                badge = badgeAndAction.first,
-                                onClick = badgeAndAction.second,
-                            )
-                        }
-                    }
                 }
             }
 

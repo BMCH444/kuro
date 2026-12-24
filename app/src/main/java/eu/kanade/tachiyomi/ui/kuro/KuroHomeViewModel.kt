@@ -9,7 +9,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroCoverSize
-import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroHomeSection
@@ -43,8 +42,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import tachiyomi.domain.category.interactor.GetCategories
-import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
@@ -53,7 +50,6 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.source.service.SourceManager
 
 @Inject
@@ -62,7 +58,6 @@ import tachiyomi.domain.source.service.SourceManager
 class KuroHomeViewModel(
     getLibraryManga: GetLibraryManga,
     getHistory: GetHistory,
-    getCategories: GetCategories,
     private val getNextChapters: GetNextChapters,
     private val sourceManager: SourceManager,
     private val kuroHomePreferences: KuroHomePreferences,
@@ -71,7 +66,6 @@ class KuroHomeViewModel(
     private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
     private val kuroRecommendationPreferences: KuroRecommendationPreferences,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
-    kuroFeaturePreferences: KuroFeaturePreferences,
     kuroStatsPreferences: KuroStatsPreferences,
 ) : ViewModel() {
 
@@ -79,8 +73,6 @@ class KuroHomeViewModel(
     val events: Flow<Event> = _events.receiveAsFlow()
 
     private val searchQuery = MutableStateFlow<String?>(null)
-    private val filterCriteria = MutableStateFlow(FilterCriteria())
-    private val selectedCategoryId = MutableStateFlow<Long?>(null)
     private val localMangaPool = MutableStateFlow<List<Manga>>(emptyList())
 
     private val _layoutState = MutableStateFlow(readLayoutState())
@@ -117,9 +109,8 @@ class KuroHomeViewModel(
     private val dataFlow = combine(
         getLibraryManga.subscribe().catch { emit(emptyList()) },
         getHistory.subscribe("").catch { emit(emptyList()) },
-        getCategories.subscribe().catch { emit(emptyList()) },
         kuroSecretShelfManager.filterState,
-    ) { rawLibrary, rawHistory, rawCategories, stealth ->
+    ) { rawLibrary, rawHistory, stealth ->
         val hiddenIds = if (!stealth.isActive) {
             emptySet()
         } else {
@@ -130,10 +121,6 @@ class KuroHomeViewModel(
         }
         val library = if (hiddenIds.isEmpty()) rawLibrary else rawLibrary.filterNot { it.id in hiddenIds }
         val history = if (hiddenIds.isEmpty()) rawHistory else rawHistory.filterNot { it.mangaId in hiddenIds }
-        val categories = rawCategories
-            .filterNot { it.isSystemCategory || stealth.isCategoryHidden(it.id) }
-            .sortedBy { it.order }
-
         val sourceIds = library.map { it.manga.source }.distinct()
         val resolvedSources = sourceIds.associateWith { id ->
             runCatching { sourceManager.getOrStub(id) }.getOrNull()
@@ -141,28 +128,11 @@ class KuroHomeViewModel(
         val sourceNames = resolvedSources
             .mapNotNull { (id, src) -> src?.let { id to it.name } }
             .toMap()
-        val sourceLanguages = resolvedSources
-            .mapNotNull { (id, src) -> src?.let { id to it.language } }
-            .toMap()
         LibrarySnapshot(
             library = library,
             history = history,
-            categories = categories,
             sourceNames = sourceNames,
-            sourceLanguages = sourceLanguages,
             hiddenMangaIds = hiddenIds,
-        )
-    }
-
-    private val queryFlow = combine(
-        searchQuery,
-        filterCriteria,
-        selectedCategoryId,
-    ) { query, filters, categoryId ->
-        QueryConfig(
-            searchQuery = query,
-            filters = filters,
-            selectedCategoryId = categoryId,
         )
     }
 
@@ -202,7 +172,6 @@ class KuroHomeViewModel(
         .onStart { emit(lastNextChapterNumbers) }
 
     private val homeOptionsFlow = combine(
-        kuroFeaturePreferences.rouletteEnabled.changes(),
         kuroStatsPreferences.dailyChapterGoal.changes(),
         nextChapterNumbersFlow,
         ::HomeOptions,
@@ -211,11 +180,11 @@ class KuroHomeViewModel(
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
         _layoutState,
-        queryFlow,
+        searchQuery,
         recSignalsFlow,
         homeOptionsFlow,
-    ) { snapshot, layout, queryCfg, rec, options ->
-        buildState(snapshot, layout, queryCfg, rec, options)
+    ) { snapshot, layout, query, rec, options ->
+        buildState(snapshot, layout, query, rec, options)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
@@ -232,7 +201,7 @@ class KuroHomeViewModel(
     private fun buildState(
         snapshot: LibrarySnapshot,
         layout: KuroHomeLayoutState,
-        queryCfg: QueryConfig,
+        query: String?,
         rec: RecSnapshot,
         options: HomeOptions,
     ): KuroHomeState {
@@ -261,76 +230,17 @@ class KuroHomeViewModel(
             .sortedByDescending { it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
             .take(15)
 
-        val validCategoryId = queryCfg.selectedCategoryId?.takeIf { id ->
-            snapshot.categories.any { it.id == id }
-        }
-        val favorites = library
-            .let { list ->
-                if (validCategoryId != null) {
-                    list.filter { validCategoryId in it.categories }
-                } else {
-                    list
-                }
-            }
-            .sortedBy { it.manga.title.lowercase() }
-
-        val genres = library
-            .flatMap { it.manga.genre.orEmpty() }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
-
-        val statuses = library
-            .map { it.manga.status }
-            .distinct()
-            .sortedBy { it.code }
-
-        val languages = library
-            .mapNotNull { item ->
-                val lang = item.manga.language?.takeIf { it.isNotBlank() }
-                    ?: snapshot.sourceLanguages[item.manga.source]?.takeIf { it.isNotBlank() }
-                lang?.lowercase()
-            }
-            .distinct()
-            .sorted()
-
-        val sourceOptions = library
-            .map { it.manga.source }
-            .distinct()
-            .map { id ->
-                KuroSourceOption(
-                    id = id,
-                    name = snapshot.sourceNames[id] ?: id.toString(),
-                )
-            }
-            .sortedBy { it.name.lowercase() }
-
-        val q = queryCfg.searchQuery?.trim().orEmpty()
-        val f = queryCfg.filters
-        val isSearchActive = q.isNotEmpty() || f.hasAny
+        val q = query?.trim().orEmpty()
+        val isSearchActive = q.isNotEmpty()
         val searchResults = if (isSearchActive) {
             library
                 .filter { item ->
                     val manga = item.manga
-                    val matchesQuery = if (q.isEmpty()) {
-                        true
-                    } else {
-                        manga.title.contains(q, ignoreCase = true) ||
-                            manga.author.orEmpty().contains(q, ignoreCase = true) ||
-                            manga.artist.orEmpty().contains(q, ignoreCase = true) ||
-                            manga.genre.orEmpty().any { it.contains(q, ignoreCase = true) } ||
-                            snapshot.sourceNames[manga.source].orEmpty().contains(q, ignoreCase = true)
-                    }
-                    val matchesGenre = f.genre == null ||
-                        manga.genre.orEmpty().any { it.equals(f.genre, ignoreCase = true) }
-                    val matchesStatus = f.status == null || manga.status == f.status
-                    val itemLang = manga.language?.takeIf { it.isNotBlank() }
-                        ?: snapshot.sourceLanguages[manga.source]
-                    val matchesLanguage = f.language == null ||
-                        itemLang?.equals(f.language, ignoreCase = true) == true
-                    val matchesSource = f.sourceId == null || manga.source == f.sourceId
-                    matchesQuery && matchesGenre && matchesStatus && matchesLanguage && matchesSource
+                    manga.title.contains(q, ignoreCase = true) ||
+                        manga.author.orEmpty().contains(q, ignoreCase = true) ||
+                        manga.artist.orEmpty().contains(q, ignoreCase = true) ||
+                        manga.genre.orEmpty().any { it.contains(q, ignoreCase = true) } ||
+                        snapshot.sourceNames[manga.source].orEmpty().contains(q, ignoreCase = true)
                 }
                 .sortedBy { it.manga.title.lowercase() }
         } else {
@@ -393,24 +303,12 @@ class KuroHomeViewModel(
             coverSize = layout.coverSize,
             sectionOrder = layout.sectionOrder,
             hiddenSections = layout.hiddenSections,
-            searchQuery = queryCfg.searchQuery,
-            selectedGenre = f.genre,
-            selectedStatus = f.status,
-            selectedLanguage = f.language,
-            selectedSourceId = f.sourceId,
-            selectedCategoryId = validCategoryId,
-            availableGenres = genres,
-            availableStatuses = statuses,
-            availableLanguages = languages,
-            availableSources = sourceOptions,
-            categories = snapshot.categories,
+            searchQuery = query,
             heroItems = heroItems,
             dailyGoal = dailyGoal,
             continueReading = continueItems.drop(heroItems.size),
             recentlyAdded = recentlyAdded,
-            favorites = favorites,
             recommendationsEnabled = rec.enabled,
-            rouletteEnabled = options.rouletteEnabled,
             recommended = recommended,
             searchResults = searchResults,
             totalInLibrary = library.size,
@@ -420,30 +318,6 @@ class KuroHomeViewModel(
 
     fun updateSearchQuery(query: String?) {
         searchQuery.value = query
-    }
-
-    fun setGenreFilter(genre: String?) {
-        filterCriteria.update { it.copy(genre = genre) }
-    }
-
-    fun setStatusFilter(status: MangaStatus?) {
-        filterCriteria.update { it.copy(status = status) }
-    }
-
-    fun setLanguageFilter(language: String?) {
-        filterCriteria.update { it.copy(language = language) }
-    }
-
-    fun setSourceFilter(sourceId: Long?) {
-        filterCriteria.update { it.copy(sourceId = sourceId) }
-    }
-
-    fun clearFilters() {
-        filterCriteria.value = FilterCriteria()
-    }
-
-    fun selectCategory(categoryId: Long?) {
-        selectedCategoryId.value = categoryId
     }
 
     fun setDisplayMode(mode: KuroHomeDisplayMode) {
@@ -517,34 +391,15 @@ class KuroHomeViewModel(
     private data class LibrarySnapshot(
         val library: List<LibraryManga>,
         val history: List<HistoryWithRelations>,
-        val categories: List<Category>,
         val sourceNames: Map<Long, String>,
-        val sourceLanguages: Map<Long, String>,
         val hiddenMangaIds: Set<Long> = emptySet(),
     ) {
         val recentHistory = history.distinctBy { it.mangaId }.take(15)
     }
 
     private data class HomeOptions(
-        val rouletteEnabled: Boolean,
         val dailyChapterGoal: Int,
         val nextChapterNumbers: Map<Long, Double?>,
-    )
-
-    private data class FilterCriteria(
-        val genre: String? = null,
-        val status: MangaStatus? = null,
-        val language: String? = null,
-        val sourceId: Long? = null,
-    ) {
-        val hasAny: Boolean
-            get() = genre != null || status != null || language != null || sourceId != null
-    }
-
-    private data class QueryConfig(
-        val searchQuery: String?,
-        val filters: FilterCriteria,
-        val selectedCategoryId: Long?,
     )
 
     private data class RecSnapshot(
@@ -584,12 +439,6 @@ data class KuroDailyGoal(
 )
 
 @Immutable
-data class KuroSourceOption(
-    val id: Long,
-    val name: String,
-)
-
-@Immutable
 data class KuroHomeState(
     val isLoading: Boolean = true,
     val displayMode: KuroHomeDisplayMode = KuroHomeDisplayMode.GRID,
@@ -597,33 +446,18 @@ data class KuroHomeState(
     val sectionOrder: List<KuroHomeSection> = KuroHomeSection.entries,
     val hiddenSections: Set<KuroHomeSection> = emptySet(),
     val searchQuery: String? = null,
-    val selectedGenre: String? = null,
-    val selectedStatus: MangaStatus? = null,
-    val selectedLanguage: String? = null,
-    val selectedSourceId: Long? = null,
-    val selectedCategoryId: Long? = null,
-    val availableGenres: List<String> = emptyList(),
-    val availableStatuses: List<MangaStatus> = emptyList(),
-    val availableLanguages: List<String> = emptyList(),
-    val availableSources: List<KuroSourceOption> = emptyList(),
-    val categories: List<Category> = emptyList(),
     val heroItems: List<KuroContinueItem> = emptyList(),
     val dailyGoal: KuroDailyGoal? = null,
     val continueReading: List<KuroContinueItem> = emptyList(),
     val recentlyAdded: List<LibraryManga> = emptyList(),
-    val favorites: List<LibraryManga> = emptyList(),
     val recommendationsEnabled: Boolean = false,
-    val rouletteEnabled: Boolean = true,
     val recommended: List<KuroRecommendedManga> = emptyList(),
     val searchResults: List<LibraryManga> = emptyList(),
     val totalInLibrary: Int = 0,
     val sourceNames: Map<Long, String> = emptyMap(),
 ) {
-    val activeFilterCount: Int
-        get() = listOfNotNull(selectedGenre, selectedStatus, selectedLanguage, selectedSourceId).size
-
-    val isSearchOrFilterActive: Boolean
-        get() = !searchQuery.isNullOrBlank() || activeFilterCount > 0
+    val isSearchActive: Boolean
+        get() = !searchQuery.isNullOrBlank()
 
     val visibleSections: List<KuroHomeSection>
         get() = sectionOrder.filterNot { it in hiddenSections }

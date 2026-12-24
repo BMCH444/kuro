@@ -133,14 +133,6 @@ data object ReleaseRadarRoute : NavKey
 data object MomentsRoute : NavKey
 
 @Serializable
-data object MoodShelvesRoute : NavKey
-
-@Serializable
-data class RouletteRoute(
-    val initialMood: String? = null,
-) : NavKey
-
-@Serializable
 data object SecretShelfRoute : NavKey
 
 @Serializable

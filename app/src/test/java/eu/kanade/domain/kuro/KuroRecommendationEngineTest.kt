@@ -196,13 +196,10 @@ class KuroRecommendationEngineTest {
             history = emptyList(),
             feedback = feedback,
             excludeAlreadyRead = true,
-            filters = KuroRecommendationFilters(
-                status = MangaStatus.Ongoing,
-                minRatingStars = 4,
-            ),
+            mood = KuroMood.CHILL,
         )
         filtered shouldHaveSize 1
-        filtered.first().manga.id shouldBe 10L
+        filtered.first().manga.id shouldBe 13L
 
         val shownFeedback = feedback.copy(shownCounts = mapOf(10L to 10))
         val unshown = KuroRecommendationEngine.recommendForUser(

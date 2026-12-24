@@ -8,30 +8,39 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.domain.kuro.KuroMood
+import eu.kanade.domain.kuro.KuroMoodMatcher
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroRecommendationEngine
 import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
-import eu.kanade.domain.kuro.KuroRecommendationFilters
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroRecommendationUserData
 import eu.kanade.domain.kuro.KuroRecommendedManga
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.kuro.KuroRecommendationDiscoverer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetHistory
+import tachiyomi.domain.history.interactor.GetNextChapters
+import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.manga.model.MangaStatus
 
 @Inject
 @ViewModelKey
@@ -44,14 +53,22 @@ class KuroRecommendationsViewModel(
     private val feedbackStore: KuroRecommendationFeedbackStore,
     private val preferences: KuroRecommendationPreferences,
     private val discoverer: KuroRecommendationDiscoverer,
+    private val getNextChapters: GetNextChapters,
     kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
     private val localMangaPool = MutableStateFlow<List<Manga>>(emptyList())
-    private val filterState = MutableStateFlow(KuroRecommendationFilters())
+    private val moodState = MutableStateFlow<KuroMood?>(null)
     private val refreshSeed = MutableStateFlow(0)
     private val discoveringState = MutableStateFlow(false)
     private val discoverPageCounter = MutableStateFlow(1)
+
+    private val _pick = MutableStateFlow<KuroPick?>(null)
+    val pick: StateFlow<KuroPick?> = _pick.asStateFlow()
+    private var pickJob: Job? = null
+
+    private val _events = Channel<Event>(Channel.UNLIMITED)
+    val events: Flow<Event> = _events.receiveAsFlow()
 
     init {
         refreshLocalPool()
@@ -84,14 +101,14 @@ class KuroRecommendationsViewModel(
     private val uiControlFlow = combine(
         preferences.recommendationsEnabled.changes(),
         preferences.excludeAlreadyRead.changes(),
-        filterState,
+        moodState,
         refreshSeed,
         discoveringState,
-    ) { enabled, excludeRead, filters, seed, isDiscovering ->
+    ) { enabled, excludeRead, mood, seed, isDiscovering ->
         ControlsSnapshot(
             enabled = enabled,
             excludeAlreadyRead = excludeRead,
-            filters = filters,
+            mood = mood,
             refreshSeed = seed,
             isDiscovering = isDiscovering,
         )
@@ -101,12 +118,13 @@ class KuroRecommendationsViewModel(
         profileInputsFlow,
         uiControlFlow,
     ) { inputs, controls ->
+        val unread = KuroMoodMatcher.unreadIn(inputs.library, controls.mood)
         if (!controls.enabled) {
             return@combine KuroRecommendationsState(
                 isLoading = false,
                 enabled = false,
-                isDiscovering = controls.isDiscovering,
-                filters = controls.filters,
+                mood = controls.mood,
+                unread = unread,
             )
         }
 
@@ -124,35 +142,18 @@ class KuroRecommendationsViewModel(
             history = inputs.history,
             feedback = inputs.feedback,
             excludeAlreadyRead = controls.excludeAlreadyRead,
-            filters = controls.filters,
+            mood = controls.mood,
             refreshSeed = controls.refreshSeed,
             limit = 40,
         )
-
-        val availableGenres = inputs.allManga
-            .flatMap { it.genre.orEmpty() }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
-
-        val availableStatuses = inputs.allManga
-            .map { it.status }
-            .distinct()
-            .sortedBy { it.code }
 
         KuroRecommendationsState(
             isLoading = false,
             enabled = true,
             isDiscovering = controls.isDiscovering,
             items = items,
-            filters = controls.filters,
-            availableGenres = availableGenres,
-            availableStatuses = availableStatuses,
-            topProfileGenres = profile.genreWeights.entries
-                .sortedByDescending { it.value }
-                .take(4)
-                .map { it.key },
+            mood = controls.mood,
+            unread = unread,
         )
     }
         .flowOn(Dispatchers.Default)
@@ -196,32 +197,41 @@ class KuroRecommendationsViewModel(
         feedbackStore.toggleDislike(mangaId)
     }
 
-    fun setRating(mangaId: Long, stars: Int) {
-        feedbackStore.setRating(mangaId, stars)
+    fun selectMood(mood: KuroMood) {
+        moodState.update { if (it == mood) null else mood }
+        pickJob?.cancel()
+        _pick.value = null
     }
 
-    fun setGenreFilter(genre: String?) {
-        filterState.update { it.copy(genre = genre) }
+    fun pickFromLibrary() {
+        val candidates = state.value.unread
+        val picked = KuroMoodMatcher.pick(candidates, lastPickedId = _pick.value?.item?.id) ?: return
+        pickJob?.cancel()
+        pickJob = viewModelScope.launch {
+            if (candidates.size > 1) {
+                SHUFFLE_STEPS_MILLIS.forEach { step ->
+                    val passing = KuroMoodMatcher.pick(candidates, lastPickedId = _pick.value?.item?.id) ?: picked
+                    _pick.value = KuroPick(passing, isShuffling = true)
+                    delay(step)
+                }
+            }
+            _pick.value = KuroPick(picked, isShuffling = false)
+        }
     }
 
-    fun setStatusFilter(status: MangaStatus?) {
-        filterState.update { it.copy(status = status) }
+    fun openNextChapter(mangaId: Long) {
+        viewModelScope.launch {
+            val chapter = getNextChapters.await(mangaId).firstOrNull()
+            _events.send(Event.OpenChapter(chapter))
+        }
     }
 
-    fun setMinMatchFilter(minMatch: Int) {
-        filterState.update { it.copy(minMatchPercent = minMatch) }
-    }
-
-    fun setMinStarsFilter(minStars: Int) {
-        filterState.update { it.copy(minRatingStars = minStars) }
-    }
-
-    fun clearFilters() {
-        filterState.value = KuroRecommendationFilters()
+    sealed interface Event {
+        data class OpenChapter(val chapter: Chapter?) : Event
     }
 
     private data class InputsSnapshot(
-        val library: List<tachiyomi.domain.library.model.LibraryManga>,
+        val library: List<LibraryManga>,
         val history: List<tachiyomi.domain.history.model.HistoryWithRelations>,
         val sessions: List<eu.kanade.domain.kuro.KuroReadingSession>,
         val feedback: KuroRecommendationUserData,
@@ -231,7 +241,7 @@ class KuroRecommendationsViewModel(
     private data class ControlsSnapshot(
         val enabled: Boolean,
         val excludeAlreadyRead: Boolean,
-        val filters: KuroRecommendationFilters,
+        val mood: KuroMood?,
         val refreshSeed: Int,
         val isDiscovering: Boolean,
     )
@@ -243,8 +253,14 @@ data class KuroRecommendationsState(
     val enabled: Boolean = true,
     val isDiscovering: Boolean = false,
     val items: List<KuroRecommendedManga> = emptyList(),
-    val filters: KuroRecommendationFilters = KuroRecommendationFilters(),
-    val availableGenres: List<String> = emptyList(),
-    val availableStatuses: List<MangaStatus> = emptyList(),
-    val topProfileGenres: List<String> = emptyList(),
+    val mood: KuroMood? = null,
+    val unread: List<LibraryManga> = emptyList(),
 )
+
+@Immutable
+data class KuroPick(
+    val item: LibraryManga,
+    val isShuffling: Boolean,
+)
+
+private val SHUFFLE_STEPS_MILLIS = longArrayOf(60, 70, 85, 105, 130, 160, 200)

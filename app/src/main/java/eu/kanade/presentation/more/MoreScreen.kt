@@ -14,10 +14,8 @@ import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
-import mihon.icons.materialsymbols.rounded.Autorenew
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.CloudOff
-import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
@@ -50,8 +48,6 @@ fun MoreScreen(
     onClickUpNext: () -> Unit = {},
     onClickReleaseRadar: () -> Unit = {},
     onClickMoments: () -> Unit = {},
-    onClickMoodShelves: () -> Unit = {},
-    onClickRoulette: () -> Unit = {},
     onClickSecretShelf: () -> Unit = {},
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -74,8 +70,6 @@ fun MoreScreen(
             onClickUpNext = onClickUpNext,
             onClickReleaseRadar = onClickReleaseRadar,
             onClickMoments = onClickMoments,
-            onClickMoodShelves = onClickMoodShelves,
-            onClickRoulette = onClickRoulette,
             onClickSecretShelf = onClickSecretShelf,
             onClickDownloadQueue = onClickDownloadQueue,
             onClickCategories = onClickCategories,
@@ -181,7 +175,7 @@ fun MoreScreen(
                     onPreferenceClick = onClickUpNext,
                 )
             }
-            if (hubStats.releaseRadarEnabled) {
+            run {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.kuro_radar_title),
@@ -190,7 +184,7 @@ fun MoreScreen(
                     )
                 }
             }
-            if (hubStats.momentsEnabled) {
+            run {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.kuro_moments_title),
@@ -201,24 +195,6 @@ fun MoreScreen(
                         },
                         icon = MaterialSymbols.Rounded.Photo,
                         onPreferenceClick = onClickMoments,
-                    )
-                }
-            }
-            if (hubStats.moodShelvesEnabled) {
-                item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.kuro_mood_title),
-                        icon = MaterialSymbols.Rounded.CollectionsBookmark,
-                        onPreferenceClick = onClickMoodShelves,
-                    )
-                }
-            }
-            if (hubStats.rouletteEnabled) {
-                item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.kuro_roulette_title),
-                        icon = MaterialSymbols.Rounded.Autorenew,
-                        onPreferenceClick = onClickRoulette,
                     )
                 }
             }

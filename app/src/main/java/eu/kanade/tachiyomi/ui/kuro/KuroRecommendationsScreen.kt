@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -11,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.kuro.KuroRecommendationsContent
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -27,8 +30,26 @@ fun KuroRecommendationsScreen() {
     val viewModel = metroViewModel<KuroRecommendationsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    val pick by viewModel.pick.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.events.collectLatest { event ->
+            when (event) {
+                is KuroRecommendationsViewModel.Event.OpenChapter -> {
+                    val chapter = event.chapter
+                    if (chapter != null) {
+                        context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
+                    } else {
+                        snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
+                    }
+                }
+            }
+        }
+    }
+
     KuroRecommendationsContent(
         state = state,
+        pick = pick,
         snackbarHostState = snackbarHostState,
         onNavigateUp = navigator::pop,
         onClickManga = { mangaId ->
@@ -56,7 +77,6 @@ fun KuroRecommendationsScreen() {
                 }
             }
         },
-        onSelectRating = viewModel::setRating,
         onShuffle = viewModel::shuffleRecommendations,
         onDiscoverMore = {
             viewModel.discoverMore { result ->
@@ -71,10 +91,8 @@ fun KuroRecommendationsScreen() {
                 }
             }
         },
-        onSelectGenre = viewModel::setGenreFilter,
-        onSelectStatus = viewModel::setStatusFilter,
-        onSelectMinMatch = viewModel::setMinMatchFilter,
-        onSelectMinStars = viewModel::setMinStarsFilter,
-        onClearFilters = viewModel::clearFilters,
+        onSelectMood = viewModel::selectMood,
+        onPick = viewModel::pickFromLibrary,
+        onClickRead = viewModel::openNextChapter,
     )
 }

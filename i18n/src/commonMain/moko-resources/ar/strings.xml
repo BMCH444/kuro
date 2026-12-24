@@ -883,17 +883,9 @@
     <string name="kuro_home_customize">تخصيص الرئيسية</string>
     <string name="kuro_home_search_hint">ابحث في مكتبتك بالعنوان أو المؤلف أو التصنيف…</string>
     <string name="kuro_home_search_global">بحث في كل المصادر</string>
-    <string name="kuro_home_filters">الفلاتر</string>
-    <string name="kuro_home_clear_filters">مسح الفلاتر</string>
-    <string name="kuro_home_filter_genre">التصنيف</string>
-    <string name="kuro_home_filter_status">الحالة</string>
-    <string name="kuro_home_filter_language">اللغة</string>
-    <string name="kuro_home_filter_source">المصدر</string>
     <string name="kuro_home_section_hero">بطاقة متابعة آخر قراءة</string>
-    <string name="kuro_home_section_stats">اختصارات</string>
     <string name="kuro_home_section_continue">أكمل القراءة</string>
     <string name="kuro_home_section_recent">أُضيفت مؤخراً</string>
-    <string name="kuro_home_section_favorites">المفضلة</string>
     <string name="kuro_home_resume">متابعة</string>
     <string name="kuro_home_view_all">عرض الكل</string>
     <string name="kuro_home_chapter_fmt">الفصل %1$s</string>
@@ -913,6 +905,12 @@
     <string name="kuro_home_all_hidden">جميع أقسام الرئيسية مخفية حالياً. اضغط على التخصيص لإظهارها.</string>
     <string name="ext_installer_private">داخل Kuro (بدون نوافذ تثبيت)</string>
     <string name="kuro_home_all_categories">الكل</string>
+    <string name="kuro_pick_title">محتار ماذا تقرأ؟</string>
+    <string name="kuro_pick_count">%1$d بانتظارك في مكتبتك</string>
+    <string name="kuro_pick_action">اختر لي</string>
+    <string name="kuro_pick_again">غيرها</string>
+    <string name="kuro_pick_read">اقرأ</string>
+    <string name="kuro_pick_from_library">من مكتبتك</string>
     <string name="kuro_reader_tab_pages">الصفحات</string>
     <string name="kuro_reader_tab_screen">الشاشة</string>
     <string name="kuro_reader_group_movement">التنقل بين الصفحات</string>
@@ -968,8 +966,7 @@
     <string name="kuro_home_section_goal">هدف اليوم</string>
     <string name="kuro_home_goal_done">وصلت لهدفك، أحسنت!</string>
     <string name="kuro_home_streak">سلسلة</string>
-    <string name="kuro_home_shortcut_for_you">مقترح لك</string>
-    <string name="kuro_home_shortcut_roulette">روليت</string>
+    <string name="kuro_home_shortcut_for_you">لك</string>
     <string name="kuro_home_results_count">%1$d نتيجة</string>
 
     <!-- Kuro Phase 2: Reader -->
@@ -1189,11 +1186,8 @@
     <string name="kuro_rec_liked_toast">تم تحسين التوصيات بناءً على إعجابك</string>
     <string name="kuro_rec_disliked_toast">تم إخفاؤه من التوصيات</string>
     <string name="kuro_rec_undo">تراجع</string>
-    <string name="kuro_rec_filter_min_match">أقل تطابق: %1$d%%</string>
-    <string name="kuro_rec_filter_min_stars">%1$d★+</string>
     <string name="kuro_rec_empty_title">لا توجد توصيات مطابقة حالياً</string>
     <string name="kuro_rec_empty_subtitle">أضف أعمالاً لمكتبتك أو اضغط «اكتشاف المزيد» لتحليل أعمال جديدة محلياً.</string>
-    <string name="kuro_rec_disabled">التوصيات الذكية معطلة من إعدادات المكتبة.</string>
     <string name="kuro_rec_pref_group">توصيات Kuro الذكية</string>
     <string name="kuro_rec_pref_enable">تفعيل التوصيات الذكية</string>
     <string name="kuro_rec_pref_enable_summary">تحليل مكتبتك وسجل قراءتك محلياً لاقتراح مانغا تناسب ذوقك</string>
@@ -1276,15 +1270,6 @@
     <string name="kuro_library_status_badge">شارة حالة النشر</string>
 
     <!-- Kuro Wave 2: Creative & Premium Suite -->
-    <string name="kuro_pref_category_creative_tools">أدوات Kuro الإبداعية</string>
-    <string name="kuro_radar_pref_enable">تفعيل رادار الإصدارات الذكي</string>
-    <string name="kuro_radar_pref_enable_summary">توقع مواعيد صدور الفصول القادمة حسب وتيرة تحديث كل مانغا</string>
-    <string name="kuro_moments_pref_enable">تفعيل لحظات Kuro</string>
-    <string name="kuro_moments_pref_enable_summary">حفظ لقطاتك وصفحاتك المميزة من القارئ في ألبوم منظم</string>
-    <string name="kuro_mood_pref_enable">تفعيل الرفوف المزاجية الذكية</string>
-    <string name="kuro_mood_pref_enable_summary">تصنيف مكتبتك تلقائياً إلى رفوف حسب المزاج</string>
-    <string name="kuro_roulette_pref_enable">تفعيل روليت Kuro</string>
-    <string name="kuro_roulette_pref_enable_summary">عجلة حظ متحركة لاختيار مانغا تقرؤها حسب فلاترك</string>
 
     <!-- #3 Smart Release Radar -->
     <string name="kuro_radar_title">رادار الإصدارات</string>
@@ -1336,40 +1321,13 @@
     <string name="kuro_moments_empty_sub">اضغط مطولاً على أي صفحة داخل القارئ واختر «حفظ كلحظة» لجمع لقطاتك المفضلة.</string>
 
     <!-- #9 Smart Mood Shelves -->
-    <string name="kuro_mood_title">الرفوف المزاجية</string>
-    <string name="kuro_mood_subtitle">تقسيم ذكي وتلقائي لمكتبتك حسب الأجواء</string>
-    <string name="kuro_mood_adrenaline">أدرينالين وأكشن</string>
-    <string name="kuro_mood_adrenaline_sub">قتالات، فنون قتالية، وحماس شونين</string>
-    <string name="kuro_mood_chill">استرخاء وخفيف</string>
-    <string name="kuro_mood_chill_sub">كوميديا، شريحة من الحياة، وقراءة مريحة</string>
-    <string name="kuro_mood_dark">أجواء مظلمة وغموض</string>
-    <string name="kuro_mood_dark_sub">نفسي، رعب، إثارة، وتشويق</string>
-    <string name="kuro_mood_romance">رومانسي ودراما</string>
-    <string name="kuro_mood_romance_sub">قصص عاطفية، شوجو، وحياة مدرسية</string>
-    <string name="kuro_mood_epic">عوالم ملحمية وإيسيكاي</string>
-    <string name="kuro_mood_epic_sub">فانتازيا، سحر، ومغامرات كبرى</string>
-    <string name="kuro_mood_quick">قراءة سريعة</string>
-    <string name="kuro_mood_quick_sub">أعمال بفصول غير مقروءة قليلة (&lt;= 15)</string>
-    <string name="kuro_mood_spin">روليت بهذا المزاج</string>
-    <string name="kuro_mood_empty_title">لا توجد مطابقات مزاجية بعد</string>
-    <string name="kuro_mood_empty_sub">أضف مانغا تحتوي على تصنيفات في المكتبة ليتم فرزها تلقائياً هنا.</string>
+    <string name="kuro_mood_adrenaline">حماس وأكشن</string>
+    <string name="kuro_mood_chill">خفيف ومضحك</string>
+    <string name="kuro_mood_dark">غامض ومظلم</string>
+    <string name="kuro_mood_romance">رومانسي</string>
+    <string name="kuro_mood_epic">عوالم خيالية</string>
 
     <!-- #10 Kuro Roulette -->
-    <string name="kuro_roulette_title">روليت Kuro</string>
-    <string name="kuro_roulette_subtitle">محتار ماذا تقرأ؟ اترك العجلة تختار لك</string>
-    <string name="kuro_roulette_spin">تدوير العجلة</string>
-    <string name="kuro_roulette_spin_again">تدوير مجدداً</string>
-    <string name="kuro_roulette_exclude_respin">استبعاد وإعادة التدوير</string>
-    <string name="kuro_roulette_start_reading">ابدأ القراءة</string>
-    <string name="kuro_roulette_open_manga">التفاصيل</string>
-    <string name="kuro_roulette_filter_unread">غير مقروءة فقط</string>
-    <string name="kuro_roulette_filter_no_completed">استبعاد المكتملة</string>
-    <string name="kuro_roulette_filter_up_next">قائمة التالي فقط</string>
-    <string name="kuro_roulette_all_moods">كل الأجواء</string>
-    <string name="kuro_roulette_all_genres">كل التصنيفات</string>
-    <string name="kuro_roulette_candidates">%1$d عمل جاهز</string>
-    <string name="kuro_roulette_empty_title">لا توجد أعمال تطابق الفلاتر</string>
-    <string name="kuro_roulette_empty_sub">خفف بعض الفلاتر من الأعلى لتوسيع خيارات العجلة.</string>
 
     <!-- #5 Home Screen Widget -->
     <string name="kuro_widget_continue_title">متابعة القراءة (Kuro)</string>

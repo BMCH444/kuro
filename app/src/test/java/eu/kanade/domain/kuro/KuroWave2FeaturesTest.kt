@@ -132,48 +132,23 @@ class KuroWave2FeaturesTest {
             readCount = 40L,
         )
 
-        val shelves = KuroMoodShelfEngine.buildShelves(listOf(action, chillQuick, dark))
-        val byMood = shelves.associateBy { it.type }
+        val library = listOf(action, chillQuick, dark)
 
-        byMood[KuroMoodShelfType.ADRENALINE]?.items?.map { it.id } shouldBe listOf(1L)
-        byMood[KuroMoodShelfType.CHILL]?.items?.map { it.id } shouldBe listOf(2L)
-        byMood[KuroMoodShelfType.DARK_MYSTERY]?.items?.map { it.id } shouldBe listOf(3L)
-        // Quick reads: unreadCount in 1..15 -> only manga 2 (unread = 8)
-        byMood[KuroMoodShelfType.QUICK_READS]?.items?.map { it.id } shouldBe listOf(2L)
+        KuroMoodMatcher.unreadIn(library, KuroMood.ADRENALINE).map { it.id } shouldBe listOf(1L)
+        KuroMoodMatcher.unreadIn(library, KuroMood.CHILL).map { it.id } shouldBe listOf(2L)
+        KuroMoodMatcher.unreadIn(library, KuroMood.DARK_MYSTERY) shouldBe emptyList()
+        KuroMoodMatcher.matches(dark.manga.genre, KuroMood.DARK_MYSTERY) shouldBe true
+        KuroMoodMatcher.unreadIn(library, mood = null).map { it.id }.toSet() shouldBe setOf(1L, 2L)
     }
 
     @Test
-    fun `roulette engine filters candidates avoids consecutive repeat and respects exclusions`() {
-        val m1 = fakeLibraryManga(id = 1L, title = "A", genres = listOf("Action"), totalChapters = 10L, readCount = 2L)
-        val m2 = fakeLibraryManga(
-            id = 2L,
-            title = "B",
-            genres = listOf("Action"),
-            status = MangaStatus.Completed,
-            totalChapters = 10L,
-            readCount = 10L,
-        )
-        val m3 = fakeLibraryManga(id = 3L, title = "C", genres = listOf("Romance"), totalChapters = 10L, readCount = 1L)
+    fun `picking avoids the last pick unless it is the only one`() {
+        val first = fakeLibraryManga(id = 1L, title = "A", totalChapters = 10L)
+        val second = fakeLibraryManga(id = 2L, title = "B", totalChapters = 10L)
 
-        val filtered = KuroRouletteEngine.filterCandidates(
-            library = listOf(m1, m2, m3),
-            filter = KuroRouletteFilter(
-                onlyUnread = true,
-                excludeCompleted = true,
-                onlyUpNext = true,
-                mood = KuroMoodShelfType.ADRENALINE,
-            ),
-            upNextIds = setOf(1L, 3L),
-        )
-        filtered.map { it.id } shouldBe listOf(1L)
-
-        val twoPool = listOf(m1, m3)
-        val pick = KuroRouletteEngine.pickCandidate(
-            candidates = twoPool,
-            lastPickedId = 1L,
-            random = Random(42),
-        )
-        pick?.id shouldBe 3L
+        KuroMoodMatcher.pick(listOf(first, second), lastPickedId = 1L, random = Random(42))?.id shouldBe 2L
+        KuroMoodMatcher.pick(listOf(first), lastPickedId = 1L)?.id shouldBe 1L
+        KuroMoodMatcher.pick(emptyList(), lastPickedId = null) shouldBe null
     }
 
     @Test
@@ -270,12 +245,6 @@ class KuroWave2FeaturesTest {
             moments = listOf(
                 KuroMoment("m1", 10L, "Manga", 100L, "Ch 1", 2, 3, "m1.jpg", "Great", KuroMomentTag.ART, 500L),
             ),
-            featureFlags = KuroVaultFeatureFlags(
-                releaseRadarEnabled = true,
-                momentsEnabled = false,
-                moodShelvesEnabled = true,
-                rouletteEnabled = true,
-            ),
             includeSecretShelf = true,
             secretMangaIds = listOf(77L),
             secretCategoryIds = listOf(88L),
@@ -355,7 +324,6 @@ class KuroWave2FeaturesTest {
                 kuroStatsPreferences = KuroStatsPreferences(prefs),
                 kuroRecommendationFeedbackStore = feedbackStore,
                 kuroMomentsStore = momentsStore,
-                kuroFeaturePreferences = KuroFeaturePreferences(prefs),
                 kuroSecretShelfManager = secretManager,
                 securityPreferences = securityPrefs,
                 getLibraryManga = getLibraryManga,

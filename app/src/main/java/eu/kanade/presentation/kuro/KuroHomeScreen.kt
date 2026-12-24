@@ -24,14 +24,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,16 +40,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -75,15 +65,8 @@ import eu.kanade.tachiyomi.ui.kuro.KuroDailyGoal
 import eu.kanade.tachiyomi.ui.kuro.KuroHomeState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
-import mihon.icons.materialsymbols.rounded.Autorenew
-import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
-import mihon.icons.materialsymbols.rounded.FilterList
-import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
-import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Schedule
-import mihon.icons.materialsymbols.rounded.TravelExplore
 import mihon.icons.materialsymbols.rounded.Tune
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.library.model.LibraryManga
@@ -103,45 +86,27 @@ fun KuroHomeScreen(
     snackbarHostState: SnackbarHostState,
     onSearchQueryChange: (String?) -> Unit,
     onGlobalSearch: (String) -> Unit,
-    onSelectGenre: (String?) -> Unit,
-    onSelectStatus: (MangaStatus?) -> Unit,
-    onSelectLanguage: (String?) -> Unit,
-    onSelectSource: (Long?) -> Unit,
-    onClearFilters: () -> Unit,
-    onSelectCategory: (Long?) -> Unit,
     onClickManga: (Long) -> Unit,
     onClickResume: (mangaId: Long, chapterId: Long?) -> Unit,
     onClickViewHistory: () -> Unit,
     onClickViewLibrary: () -> Unit,
-    onClickViewDownloads: () -> Unit,
     onClickViewStats: () -> Unit = {},
     onClickViewRecommendations: () -> Unit = {},
-    onClickGenreExplorer: () -> Unit = {},
-    onClickRoulette: () -> Unit = {},
     onToggleRecLike: (Long) -> Unit = {},
     onToggleRecDislike: (Long) -> Unit = {},
     onClickBrowse: () -> Unit,
     onClickCustomize: () -> Unit,
 ) {
-    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
-
     val isHeroAtTop = !state.isLoading &&
-        !state.isSearchOrFilterActive &&
-        !filtersExpanded &&
+        !state.isSearchActive &&
         state.heroItems.isNotEmpty() &&
         state.visibleSections.firstOrNull() == KuroHomeSection.HERO_WIDGET
     val isTopBarClear by remember(isHeroAtTop) {
         derivedStateOf { isHeroAtTop && listState.firstVisibleItemIndex == 0 }
     }
 
-    BackHandler(enabled = state.searchQuery != null || filtersExpanded || state.activeFilterCount > 0) {
-        if (state.searchQuery != null) {
-            onSearchQueryChange(null)
-        }
-        if (filtersExpanded || state.activeFilterCount > 0) {
-            filtersExpanded = false
-            onClearFilters()
-        }
+    BackHandler(enabled = state.searchQuery != null) {
+        onSearchQueryChange(null)
     }
 
     Scaffold(
@@ -165,24 +130,11 @@ fun KuroHomeScreen(
                 placeholderText = stringResource(MR.strings.kuro_home_search_hint),
                 onSearch = onGlobalSearch,
                 actions = {
-                    IconButton(onClick = { filtersExpanded = !filtersExpanded }) {
-                        BadgedBox(
-                            badge = {
-                                if (state.activeFilterCount > 0) {
-                                    Badge { Text(state.activeFilterCount.toString()) }
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.FilterList,
-                                contentDescription = stringResource(MR.strings.kuro_home_filters),
-                                tint = if (filtersExpanded || state.activeFilterCount > 0) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                        }
+                    IconButton(onClick = onClickViewHistory) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Schedule,
+                            contentDescription = stringResource(MR.strings.history),
+                        )
                     }
                     IconButton(onClick = onClickCustomize) {
                         Icon(
@@ -209,24 +161,8 @@ fun KuroHomeScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (filtersExpanded || state.activeFilterCount > 0) {
-                    item(key = "filter_bar") {
-                        KuroFilterBar(
-                            state = state,
-                            onSelectGenre = onSelectGenre,
-                            onSelectStatus = onSelectStatus,
-                            onSelectLanguage = onSelectLanguage,
-                            onSelectSource = onSelectSource,
-                            onClearFilters = onClearFilters,
-                            onGlobalSearch = {
-                                onGlobalSearch(state.searchQuery.orEmpty())
-                            },
-                        )
-                    }
-                }
-
                 when {
-                    state.isSearchOrFilterActive -> {
+                    state.isSearchActive -> {
                         item(key = "search_header") {
                             KuroSearchResultsHeader(
                                 count = state.searchResults.size,
@@ -334,21 +270,6 @@ fun KuroHomeScreen(
                                         item(key = "section_daily_goal") {
                                             KuroDailyGoalLine(goal = goal, onClick = onClickViewStats)
                                         }
-                                    }
-                                }
-
-                                KuroHomeSection.STATS_WIDGET -> {
-                                    item(key = "section_stats") {
-                                        KuroShortcutsRow(
-                                            showRecommendations = state.recommendationsEnabled,
-                                            showRoulette = state.rouletteEnabled,
-                                            onClickHistory = onClickViewHistory,
-                                            onClickRecommendations = onClickViewRecommendations,
-                                            onClickGenreExplorer = onClickGenreExplorer,
-                                            onClickStats = onClickViewStats,
-                                            onClickRoulette = onClickRoulette,
-                                            onClickDownloads = onClickViewDownloads,
-                                        )
                                     }
                                 }
 
@@ -480,230 +401,10 @@ fun KuroHomeScreen(
                                         }
                                     }
                                 }
-
-                                KuroHomeSection.FAVORITES -> {
-                                    if (state.totalInLibrary > 0) {
-                                        item(key = "section_favorites_header") {
-                                            KuroSectionHeader(
-                                                title = stringResource(MR.strings.kuro_home_section_favorites),
-                                                onClickAction = onClickViewLibrary,
-                                            )
-                                        }
-                                        if (state.categories.isNotEmpty()) {
-                                            item(key = "section_favorites_categories") {
-                                                LazyRow(
-                                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                ) {
-                                                    item(key = "cat_all") {
-                                                        FilterChip(
-                                                            selected = state.selectedCategoryId == null,
-                                                            onClick = { onSelectCategory(null) },
-                                                            label = {
-                                                                Text(
-                                                                    text = stringResource(
-                                                                        MR.strings.kuro_home_all_categories,
-                                                                    ),
-                                                                )
-                                                            },
-                                                        )
-                                                    }
-                                                    items(
-                                                        items = state.categories,
-                                                        key = { "cat_${it.id}" },
-                                                    ) { category ->
-                                                        FilterChip(
-                                                            selected = state.selectedCategoryId == category.id,
-                                                            onClick = { onSelectCategory(category.id) },
-                                                            label = { Text(category.name) },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        val favSlice = state.favorites.take(18)
-                                        if (state.displayMode == KuroHomeDisplayMode.GRID) {
-                                            val columns = state.coverSize.columns
-                                            val rows = favSlice.chunked(columns)
-                                            items(
-                                                items = rows,
-                                                key = { row -> "fav_row_${row.first().id}" },
-                                            ) { rowItems ->
-                                                KuroGridRow(
-                                                    items = rowItems,
-                                                    columns = columns,
-                                                    onClickManga = onClickManga,
-                                                )
-                                            }
-                                        } else {
-                                            items(
-                                                items = favSlice,
-                                                key = { "fav_list_${it.id}" },
-                                            ) { item ->
-                                                KuroMangaListCard(
-                                                    item = item,
-                                                    sourceName = state.sourceNames[item.manga.source].orEmpty(),
-                                                    onClick = { onClickManga(item.id) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun KuroFilterBar(
-    state: KuroHomeState,
-    onSelectGenre: (String?) -> Unit,
-    onSelectStatus: (MangaStatus?) -> Unit,
-    onSelectLanguage: (String?) -> Unit,
-    onSelectSource: (Long?) -> Unit,
-    onClearFilters: () -> Unit,
-    onGlobalSearch: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item(key = "filter_genre") {
-                KuroDropdownFilterChip(
-                    label = state.selectedGenre ?: stringResource(MR.strings.kuro_home_filter_genre),
-                    selected = state.selectedGenre != null,
-                    enabled = state.availableGenres.isNotEmpty(),
-                    options = state.availableGenres.map { it to it },
-                    onSelect = onSelectGenre,
-                )
-            }
-            item(key = "filter_status") {
-                val statusLabel = state.selectedStatus?.let { statusDisplayName(it) }
-                    ?: stringResource(MR.strings.kuro_home_filter_status)
-                KuroDropdownFilterChip(
-                    label = statusLabel,
-                    selected = state.selectedStatus != null,
-                    enabled = state.availableStatuses.isNotEmpty(),
-                    options = state.availableStatuses.map { it to statusDisplayName(it) },
-                    onSelect = onSelectStatus,
-                )
-            }
-            item(key = "filter_language") {
-                KuroDropdownFilterChip(
-                    label = state.selectedLanguage?.uppercase()
-                        ?: stringResource(MR.strings.kuro_home_filter_language),
-                    selected = state.selectedLanguage != null,
-                    enabled = state.availableLanguages.isNotEmpty(),
-                    options = state.availableLanguages.map { it to it.uppercase() },
-                    onSelect = onSelectLanguage,
-                )
-            }
-            item(key = "filter_source") {
-                val selectedSourceName = state.availableSources
-                    .firstOrNull { it.id == state.selectedSourceId }
-                    ?.name
-                    ?: stringResource(MR.strings.kuro_home_filter_source)
-                KuroDropdownFilterChip(
-                    label = selectedSourceName,
-                    selected = state.selectedSourceId != null,
-                    enabled = state.availableSources.isNotEmpty(),
-                    options = state.availableSources.map { it.id to it.name },
-                    onSelect = onSelectSource,
-                )
-            }
-            if (state.activeFilterCount > 0) {
-                item(key = "filter_clear") {
-                    FilterChip(
-                        selected = false,
-                        onClick = onClearFilters,
-                        label = { Text(stringResource(MR.strings.kuro_home_clear_filters)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Rounded.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                    )
-                }
-            }
-        }
-
-        if (!state.searchQuery.isNullOrBlank()) {
-            OutlinedButton(
-                onClick = onGlobalSearch,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.TravelExplore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(MR.strings.kuro_home_search_global))
-            }
-        }
-    }
-}
-
-@Composable
-private fun <T> KuroDropdownFilterChip(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    options: List<Pair<T, String>>,
-    onSelect: (T?) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        FilterChip(
-            selected = selected,
-            onClick = { if (enabled) expanded = true },
-            enabled = enabled,
-            label = {
-                Text(
-                    text = label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            trailingIcon = {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-        )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            if (selected) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(MR.strings.kuro_home_all_categories)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(null)
-                    },
-                )
-            }
-            options.forEach { (value, title) ->
-                DropdownMenuItem(
-                    text = { Text(title) },
-                    onClick = {
-                        expanded = false
-                        onSelect(value)
-                    },
-                )
             }
         }
     }
@@ -800,104 +501,6 @@ private fun KuroDailyGoalLine(
                     .height(5.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun KuroShortcutsRow(
-    showRecommendations: Boolean,
-    showRoulette: Boolean,
-    onClickHistory: () -> Unit,
-    onClickRecommendations: () -> Unit,
-    onClickGenreExplorer: () -> Unit,
-    onClickStats: () -> Unit,
-    onClickRoulette: () -> Unit,
-    onClickDownloads: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-    ) {
-        KuroShortcut(
-            label = stringResource(MR.strings.history),
-            icon = rememberVectorPainter(MaterialSymbols.Rounded.Schedule),
-            onClick = onClickHistory,
-            modifier = Modifier.weight(1f),
-        )
-        if (showRecommendations) {
-            KuroShortcut(
-                label = stringResource(MR.strings.kuro_home_shortcut_for_you),
-                icon = painterResource(R.drawable.ic_kuro_sparkles),
-                onClick = onClickRecommendations,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            KuroShortcut(
-                label = stringResource(MR.strings.kuro_genre_explorer_short),
-                icon = rememberVectorPainter(MaterialSymbols.Rounded.TravelExplore),
-                onClick = onClickGenreExplorer,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        KuroShortcut(
-            label = stringResource(MR.strings.label_stats),
-            icon = rememberVectorPainter(MaterialSymbols.Rounded.QueryStats),
-            onClick = onClickStats,
-            modifier = Modifier.weight(1f),
-        )
-        if (showRoulette) {
-            KuroShortcut(
-                label = stringResource(MR.strings.kuro_home_shortcut_roulette),
-                icon = rememberVectorPainter(MaterialSymbols.Rounded.Autorenew),
-                onClick = onClickRoulette,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            KuroShortcut(
-                label = stringResource(MR.strings.label_download_queue),
-                icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
-                onClick = onClickDownloads,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun KuroShortcut(
-    label: String,
-    icon: Painter,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.primary,
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(13.dp)
-                    .size(24.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

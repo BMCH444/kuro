@@ -46,6 +46,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Home is shorter: reading history moved to the top bar, and what already has its own page is gone
+- Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
 - The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
 - The reader light button opens one sheet with brightness, warmth and page colours, and the reader settings no longer repeat what already has its own button
 - Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read

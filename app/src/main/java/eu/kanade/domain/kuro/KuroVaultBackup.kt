@@ -37,14 +37,6 @@ data class KuroVaultReadingGoals(
 )
 
 @Serializable
-data class KuroVaultFeatureFlags(
-    val releaseRadarEnabled: Boolean = true,
-    val momentsEnabled: Boolean = true,
-    val moodShelvesEnabled: Boolean = true,
-    val rouletteEnabled: Boolean = true,
-)
-
-@Serializable
 data class KuroVaultPayload(
     val format: String = "",
     val schemaVersion: Int = 0,
@@ -58,7 +50,6 @@ data class KuroVaultPayload(
     val readingGoals: KuroVaultReadingGoals? = null,
     val recommendationFeedback: KuroRecommendationUserData? = null,
     val moments: List<KuroMoment>? = null,
-    val featureFlags: KuroVaultFeatureFlags? = null,
     val includeSecretShelf: Boolean = false,
     val secretMangaIds: List<Long> = emptyList(),
     val secretCategoryIds: List<Long> = emptyList(),
@@ -96,7 +87,6 @@ class KuroVaultManager(
     private val kuroStatsPreferences: KuroStatsPreferences,
     private val kuroRecommendationFeedbackStore: KuroRecommendationFeedbackStore,
     private val kuroMomentsStore: KuroMomentsStore,
-    private val kuroFeaturePreferences: KuroFeaturePreferences,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val securityPreferences: SecurityPreferences,
     private val getLibraryManga: GetLibraryManga,
@@ -124,12 +114,6 @@ class KuroVaultManager(
             dailyChapters = kuroStatsPreferences.dailyChapterGoal.get(),
             weeklyChapters = kuroStatsPreferences.weeklyChapterGoal.get(),
             dailyMinutes = kuroStatsPreferences.dailyMinutesGoal.get(),
-        )
-        val featureFlags = KuroVaultFeatureFlags(
-            releaseRadarEnabled = kuroFeaturePreferences.releaseRadarEnabled.get(),
-            momentsEnabled = kuroFeaturePreferences.momentsEnabled.get(),
-            moodShelvesEnabled = kuroFeaturePreferences.moodShelvesEnabled.get(),
-            rouletteEnabled = kuroFeaturePreferences.rouletteEnabled.get(),
         )
 
         val hiddenIds = if (includeSecretShelf) {
@@ -183,7 +167,6 @@ class KuroVaultManager(
             readingGoals = goals,
             recommendationFeedback = feedback,
             moments = moments,
-            featureFlags = featureFlags,
             includeSecretShelf = includeSecretShelf,
             secretMangaIds = secretMangaIds.toList(),
             secretCategoryIds = secretCategoryIds.toList(),
@@ -251,13 +234,6 @@ class KuroVaultManager(
         }
 
         payload.moments?.let { kuroMomentsStore.replaceAll(it) }
-
-        payload.featureFlags?.let { flags ->
-            kuroFeaturePreferences.releaseRadarEnabled.set(flags.releaseRadarEnabled)
-            kuroFeaturePreferences.momentsEnabled.set(flags.momentsEnabled)
-            kuroFeaturePreferences.moodShelvesEnabled.set(flags.moodShelvesEnabled)
-            kuroFeaturePreferences.rouletteEnabled.set(flags.rouletteEnabled)
-        }
 
         val restoreSecret = payload.includeSecretShelf && allowSecretShelfRestore
         if (restoreSecret) {
@@ -374,7 +350,6 @@ class KuroVaultManager(
             "readingGoals",
             "recommendationFeedback",
             "moments",
-            "featureFlags",
             "includeSecretShelf",
         )
 

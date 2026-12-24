@@ -74,7 +74,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.kuro.KuroChapterEtaTracker
-import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroMoment
 import eu.kanade.domain.kuro.KuroMomentTag
 import eu.kanade.domain.kuro.KuroMomentsStore
@@ -212,8 +211,6 @@ class ReaderActivity : BaseActivity() {
 
     @Inject private lateinit var kuroUpNextQueueStore: KuroUpNextQueueStore
 
-    @Inject private lateinit var kuroFeaturePreferences: KuroFeaturePreferences
-
     @Inject private lateinit var kuroMomentsStore: KuroMomentsStore
 
     @Inject private lateinit var getManga: GetManga
@@ -302,7 +299,6 @@ class ReaderActivity : BaseActivity() {
             val kuroChapterEta by readerPreferences.kuroChapterEta.collectAsState()
             val kuroNeonProgressBar by readerPreferences.kuroNeonProgressBar.collectAsState()
             val upNextIds by kuroUpNextQueueStore.queueIds.collectAsState()
-            val kuroMomentsEnabled by kuroFeaturePreferences.momentsEnabled.collectAsState()
             var pendingMomentPage by remember { mutableStateOf<ReaderPage?>(null) }
 
             val kuroTranslationEnabled by kuroTranslationPreferences.translationEnabled.collectAsState()
@@ -823,7 +819,7 @@ class ReaderActivity : BaseActivity() {
                         } else {
                             null
                         },
-                        onSaveMoment = if (kuroMomentsEnabled && dialog.page.stream != null) {
+                        onSaveMoment = if (dialog.page.stream != null) {
                             { pendingMomentPage = dialog.page }
                         } else {
                             null

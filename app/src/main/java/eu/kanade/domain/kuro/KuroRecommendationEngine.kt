@@ -3,7 +3,6 @@ package eu.kanade.domain.kuro
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.manga.model.MangaStatus
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -33,16 +32,6 @@ data class KuroRecommendedManga(
     val userRating: Int,
     val isInLibrary: Boolean,
 )
-
-data class KuroRecommendationFilters(
-    val genre: String? = null,
-    val status: MangaStatus? = null,
-    val minMatchPercent: Int = 0,
-    val minRatingStars: Int = 0,
-) {
-    val hasActive: Boolean
-        get() = genre != null || status != null || minMatchPercent > 0 || minRatingStars > 0
-}
 
 data class KuroTasteProfile(
     val genreWeights: Map<String, Double>,
@@ -137,7 +126,7 @@ object KuroRecommendationEngine {
         history: List<HistoryWithRelations>,
         feedback: KuroRecommendationUserData,
         excludeAlreadyRead: Boolean,
-        filters: KuroRecommendationFilters = KuroRecommendationFilters(),
+        mood: KuroMood? = null,
         refreshSeed: Int = 0,
         limit: Int = 30,
     ): List<KuroRecommendedManga> {
@@ -158,17 +147,15 @@ object KuroRecommendationEngine {
             if (manga.id in feedback.dislikedMangaIds) continue
             if (excludeAlreadyRead && manga.id in readIds) continue
 
-            if (!matchesFilters(manga, filters, feedback)) continue
+            if (mood != null && !KuroMoodMatcher.matches(manga.genre, mood)) continue
 
-            val candidate = scoreCandidate(
+            scored += scoreCandidate(
                 manga = manga,
                 profile = profile,
                 isInLibrary = libraryMap.containsKey(manga.id),
                 feedback = feedback,
                 refreshSeed = refreshSeed,
             )
-            if (candidate.matchPercent < filters.minMatchPercent) continue
-            scored += candidate
         }
 
         return scored
@@ -355,26 +342,6 @@ object KuroRecommendationEngine {
             userRating = feedback.userRatings[manga.id] ?: 0,
             isInLibrary = isInLibrary,
         )
-    }
-
-    private fun matchesFilters(
-        manga: Manga,
-        filters: KuroRecommendationFilters,
-        feedback: KuroRecommendationUserData,
-    ): Boolean {
-        val genreFilter = filters.genre
-        if (genreFilter != null) {
-            val hasGenre = manga.genre.orEmpty().any { it.equals(genreFilter, ignoreCase = true) }
-            if (!hasGenre) return false
-        }
-        if (filters.status != null && manga.status != filters.status) {
-            return false
-        }
-        if (filters.minRatingStars > 0) {
-            val rating = feedback.userRatings[manga.id] ?: 0
-            if (rating < filters.minRatingStars) return false
-        }
-        return true
     }
 
     private fun normalizeCreator(raw: String?): String? {

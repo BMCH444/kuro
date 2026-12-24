@@ -8,7 +8,6 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.interactor.TrustExtension
-import eu.kanade.domain.kuro.KuroFeaturePreferences
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroPageBookmarkStore
@@ -119,7 +118,6 @@ interface AppGraph : ViewModelGraph {
     val kuroTranslationManager: KuroTranslationManager
     val kuroSavedGenreSearchStore: KuroSavedGenreSearchStore
     val kuroUpNextQueueStore: KuroUpNextQueueStore
-    val kuroFeaturePreferences: KuroFeaturePreferences
     val kuroMomentsStore: KuroMomentsStore
     val kuroVaultManager: KuroVaultManager
     val readerPreferences: ReaderPreferences
