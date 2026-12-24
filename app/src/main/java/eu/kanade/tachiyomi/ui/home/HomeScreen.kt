@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -62,9 +61,6 @@ import mihon.core.navigation.UpdatesRoute
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Person
-import mihon.icons.materialsymbols.roundedfilled.Person
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
@@ -99,10 +95,10 @@ sealed interface TopLevelRoute : NavKey {
     data object Library : TopLevelRoute {
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
-            val image = AnimatedImageVector.animatedVectorResource(R.drawable.animated_library)
+            val iconRes = if (isSelected) R.drawable.ic_nav_library_filled else R.drawable.ic_nav_library
             return TabOptions(
                 title = stringResource(MR.strings.label_library),
-                icon = rememberAnimatedVectorPainter(image, isSelected),
+                icon = painterResource(iconRes),
             )
         }
     }
@@ -124,10 +120,10 @@ sealed interface TopLevelRoute : NavKey {
     data object More : TopLevelRoute {
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
-            val icon = if (isSelected) MaterialSymbols.RoundedFilled.Person else MaterialSymbols.Rounded.Person
+            val iconRes = if (isSelected) R.drawable.ic_nav_me_filled else R.drawable.ic_nav_me
             return TabOptions(
                 title = stringResource(MR.strings.kuro_tab_me),
-                icon = rememberVectorPainter(icon),
+                icon = painterResource(iconRes),
             )
         }
     }
