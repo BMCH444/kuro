@@ -63,6 +63,7 @@ fun UpdateScreen(
     onOpenChapter: (UpdatesItem) -> Unit,
     onFilterClicked: () -> Unit,
     hasActiveFilters: Boolean,
+    onNavigateUp: (() -> Unit)?,
 ) {
     BackHandler(enabled = state.selectionMode) {
         onSelectAll(false)
@@ -77,6 +78,7 @@ fun UpdateScreen(
                 onUpdateLibrary = { scope.launch { val _ = onUpdateLibrary() } },
                 onFilterClicked = { onFilterClicked() },
                 hasFilters = hasActiveFilters,
+                onNavigateUp = onNavigateUp,
                 actionModeCounter = state.selected.size,
                 onSelectAll = { onSelectAll(true) },
                 onInvertSelection = { onInvertSelection() },
@@ -158,6 +160,7 @@ private fun UpdatesAppBar(
     onUpdateLibrary: () -> Unit,
     onFilterClicked: () -> Unit,
     hasFilters: Boolean,
+    onNavigateUp: (() -> Unit)?,
     // For action mode
     actionModeCounter: Int,
     onSelectAll: () -> Unit,
@@ -169,6 +172,7 @@ private fun UpdatesAppBar(
     AppBar(
         modifier = modifier,
         title = stringResource(MR.strings.label_recent_updates),
+        navigateUp = onNavigateUp,
         actions = {
             AppBarActions(
                 listOf(

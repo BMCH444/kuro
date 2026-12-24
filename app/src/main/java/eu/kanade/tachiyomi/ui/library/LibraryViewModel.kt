@@ -78,6 +78,7 @@ import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @Inject
 @ViewModelKey
@@ -157,11 +158,11 @@ class LibraryViewModel(
 
     private val library = combine(
         searchQuery.debounce(0.25.seconds),
-        visibleCategories,
+        combine(visibleCategories, libraryPreferences.sortingMode.changes(), ::Pair),
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
-    ) { searchQuery, categories, favorites, (tracksMap, trackingFilters), itemPreferences ->
+    ) { searchQuery, (categories, wholeLibrarySort), favorites, (tracksMap, trackingFilters), itemPreferences ->
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
@@ -178,6 +179,7 @@ class LibraryViewModel(
             isInitialized = true,
             showSystemCategory = showSystemCategory,
             categories = categories,
+            wholeLibrarySort = wholeLibrarySort,
             favorites = filteredFavorites,
             tracksMap = tracksMap,
             loggedInTrackerIds = trackingFilters.keys,
@@ -188,7 +190,7 @@ class LibraryViewModel(
             Library(
                 data = data,
                 groupedFavorites = data.favorites
-                    .applyGrouping(data.categories, data.showSystemCategory)
+                    .applyGrouping(data.categories, data.showSystemCategory, data.wholeLibrarySort)
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
@@ -300,6 +302,7 @@ class LibraryViewModel(
     private fun List<LibraryItem>.applyGrouping(
         categories: List<Category>,
         showSystemCategory: Boolean,
+        wholeLibrarySort: LibrarySort,
     ): Map<Category, List</* LibraryItem */ Long>> {
         val groupCache = mutableMapOf</* Category */ Long, MutableList</* LibraryItem */ Long>>()
         forEach { item ->
@@ -307,8 +310,17 @@ class LibraryViewModel(
                 groupCache.getOrPut(categoryId) { mutableListOf() }.add(item.id)
             }
         }
-        return categories.filter { showSystemCategory || !it.isSystemCategory }
+        val grouped = categories.filter { showSystemCategory || !it.isSystemCategory }
             .associateWith { groupCache[it.id]?.toList().orEmpty() }
+        if (grouped.size < 2) return grouped
+
+        val wholeLibrary = Category(
+            id = Category.WHOLE_LIBRARY_ID,
+            name = "",
+            order = -1,
+            flags = wholeLibrarySort.flag,
+        )
+        return mapOf(wholeLibrary to map { it.id }) + grouped
     }
 
     private fun Map<Category, List</* LibraryItem */ Long>>.applySort(
@@ -802,11 +814,18 @@ class LibraryViewModel(
         val isInitialized: Boolean = false,
         val showSystemCategory: Boolean = false,
         val categories: List<Category> = emptyList(),
+        val wholeLibrarySort: LibrarySort = LibrarySort.default,
         val favorites: List<LibraryItem> = emptyList(),
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
         val loggedInTrackerIds: Set<Long> = emptySet(),
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
+
+        val newestUpdate by lazy {
+            favorites
+                .filter { it.newChaptersAt != null }
+                .maxByOrNull { it.newChaptersAt ?: Instant.DISTANT_PAST }
+        }
     }
 
     @Immutable
@@ -856,11 +875,14 @@ class LibraryViewModel(
         fun getToolbarTitle(
             defaultTitle: String,
             defaultCategoryTitle: String,
+            wholeLibraryTitle: String,
             page: Int,
         ): LibraryToolbarTitle {
             val category = displayedCategories.getOrNull(page) ?: return LibraryToolbarTitle(defaultTitle)
-            val categoryName = category.let {
-                if (it.isSystemCategory) defaultCategoryTitle else it.name
+            val categoryName = when {
+                category.isSystemCategory -> defaultCategoryTitle
+                category.isWholeLibrary -> wholeLibraryTitle
+                else -> category.name
             }
             val title = if (showCategoryTabs) defaultTitle else categoryName
             val count = when {

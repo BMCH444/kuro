@@ -20,11 +20,13 @@ class SetSortModeForCategory(
         if (type == LibrarySort.Type.Random) {
             preferences.randomSortSeed.set(Random.nextInt())
         }
-        if (category != null && preferences.categorizedDisplaySettings.get()) {
+        val isPerCategory = preferences.categorizedDisplaySettings.get()
+        if (category != null && isPerCategory) {
             categoryRepository.updateFlags(categoryId = category.id, flags = flags)
         } else {
             preferences.sortingMode.set(LibrarySort(type, direction))
-            categoryRepository.updateAllFlags(flags)
+            val keepsOtherCategories = isPerCategory && categoryId == Category.WHOLE_LIBRARY_ID
+            if (!keepsOtherCategories) categoryRepository.updateAllFlags(flags)
         }
     }
 

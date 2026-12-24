@@ -54,6 +54,7 @@ import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialog
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
+import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
@@ -67,6 +68,10 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<HistoryRoute> {
         val navigator = LocalNavigator.current
         HistoryTab(onNavigateUp = navigator::pop)
+    }
+    entry<UpdatesRoute> {
+        val navigator = LocalNavigator.current
+        UpdatesTab(onNavigateUp = navigator::pop)
     }
     entry<DeepLinkRoute> { route ->
         DeepLinkScreen(route.query)

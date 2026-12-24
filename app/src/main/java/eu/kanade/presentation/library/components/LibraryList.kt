@@ -23,6 +23,7 @@ internal fun LibraryList(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    header: (@Composable () -> Unit)?,
 ) {
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -36,6 +37,10 @@ internal fun LibraryList(
                     onClick = onGlobalSearchClicked,
                 )
             }
+        }
+
+        if (header != null) {
+            item(contentType = "library_header") { header() }
         }
 
         items(

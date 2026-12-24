@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -55,9 +56,13 @@ import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
+import mihon.core.navigation.UpdatesRoute
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Person
+import mihon.icons.materialsymbols.roundedfilled.Person
 import mihon.presentation.core.util.isTabletUi
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
@@ -130,7 +135,7 @@ sealed interface TopLevelRoute : NavKey {
             val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter)
             val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit)
             return TabOptions(
-                title = stringResource(MR.strings.browse),
+                title = stringResource(MR.strings.kuro_tab_discover),
                 icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
             )
         }
@@ -140,11 +145,10 @@ sealed interface TopLevelRoute : NavKey {
     data object More : TopLevelRoute {
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
-            val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_enter)
-            val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_exit)
+            val icon = if (isSelected) MaterialSymbols.RoundedFilled.Person else MaterialSymbols.Rounded.Person
             return TabOptions(
-                title = stringResource(MR.strings.label_more),
-                icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
+                title = stringResource(MR.strings.kuro_tab_me),
+                icon = rememberVectorPainter(icon),
             )
         }
     }
@@ -156,6 +160,7 @@ fun HomeScreen() {
     val uiPreferences = remember { context.appGraph.uiPreferences }
     val kuroHomeEnabled by uiPreferences.kuroHomeEnabled.collectAsState()
     val tabs = if (kuroHomeEnabled) KURO_TABS else CLASSIC_TABS
+    val updatesTab = if (kuroHomeEnabled) TopLevelRoute.Library else TopLevelRoute.Updates
 
     val tabNavigator = rememberNavigator(if (kuroHomeEnabled) TopLevelRoute.Home else TopLevelRoute.Library)
     val navigator = LocalNavigator.current
@@ -171,7 +176,7 @@ fun HomeScreen() {
         if (tabletUi) navigationSuiteState.show()
     }
     LaunchedEffect(kuroHomeEnabled) {
-        if (kuroHomeEnabled && tabNavigator.current == TopLevelRoute.History) {
+        if (kuroHomeEnabled && tabNavigator.current !in KURO_TABS) {
             tabNavigator.replaceAll(TopLevelRoute.Home)
         } else if (!kuroHomeEnabled && tabNavigator.current == TopLevelRoute.Home) {
             tabNavigator.replaceAll(TopLevelRoute.Library)
@@ -195,7 +200,7 @@ fun HomeScreen() {
         ),
         navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
-            tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
+            tabs.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType, updatesTab) }
         },
     ) {
         HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
@@ -208,7 +213,13 @@ fun HomeScreen() {
                 if (it.query != null) resultEventBus.sendResult(LibrarySearchEvent(it.query))
                 TopLevelRoute.Library
             }
-            TabEvent.Updates -> TopLevelRoute.Updates
+            TabEvent.Updates -> {
+                if (kuroHomeEnabled) {
+                    navigator.push(UpdatesRoute)
+                    return@ResultEffect
+                }
+                TopLevelRoute.Updates
+            }
             TabEvent.History -> {
                 if (kuroHomeEnabled) {
                     navigator.push(HistoryRoute)
@@ -282,6 +293,7 @@ private fun NavigationSuiteItem(
     tab: TopLevelRoute,
     tabNavigator: Navigator,
     navigationSuiteType: NavigationSuiteType,
+    updatesTab: TopLevelRoute,
 ) {
     val resultEventBus = LocalResultEventBus.current
     val selected = tabNavigator.current == tab
@@ -314,17 +326,20 @@ private fun NavigationSuiteItem(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        badge = tabBadge(tab),
+        badge = tabBadge(tab, updatesTab),
     )
 }
 
 @Composable
-private fun tabBadgeCount(tab: TopLevelRoute): Int {
+private fun tabBadgeCount(
+    tab: TopLevelRoute,
+    updatesTab: TopLevelRoute,
+): Int {
     val context = LocalContext.current
-    val count by produceState(initialValue = 0, tab) {
+    val count by produceState(initialValue = 0, tab, updatesTab) {
         val graph = context.appGraph
         when (tab) {
-            is TopLevelRoute.Updates -> {
+            updatesTab -> {
                 combine(
                     graph.libraryPreferences.newShowUpdatesCount.changes(),
                     graph.libraryPreferences.newUpdatesCount.changes(),
@@ -346,14 +361,17 @@ private fun tabBadgeCount(tab: TopLevelRoute): Int {
 }
 
 @Composable
-private fun tabBadge(tab: TopLevelRoute): (@Composable () -> Unit)? {
-    val count = tabBadgeCount(tab)
+private fun tabBadge(
+    tab: TopLevelRoute,
+    updatesTab: TopLevelRoute,
+): (@Composable () -> Unit)? {
+    val count = tabBadgeCount(tab, updatesTab)
     if (count <= 0) return null
     val badgeText = if (count > 99) "99+" else count.toString()
     return {
         Badge {
             val desc = when (tab) {
-                is TopLevelRoute.Updates -> pluralStringResource(
+                updatesTab -> pluralStringResource(
                     MR.plurals.notification_chapters_generic,
                     count = count,
                     count,
@@ -407,7 +425,6 @@ private val spec = materialFadeThroughIn(
 private val KURO_TABS: List<TopLevelRoute> = listOf(
     TopLevelRoute.Home,
     TopLevelRoute.Library,
-    TopLevelRoute.Updates,
     TopLevelRoute.Browse,
     TopLevelRoute.More,
 )

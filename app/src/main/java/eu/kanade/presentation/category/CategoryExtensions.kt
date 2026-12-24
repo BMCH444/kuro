@@ -11,11 +11,13 @@ val Category.visualName: String
     @Composable
     get() = when {
         isSystemCategory -> stringResource(MR.strings.label_default)
+        isWholeLibrary -> stringResource(MR.strings.kuro_home_all_categories)
         else -> name
     }
 
 fun Category.visualName(context: Context): String =
     when {
         isSystemCategory -> context.stringResource(MR.strings.label_default)
+        isWholeLibrary -> context.stringResource(MR.strings.kuro_home_all_categories)
         else -> name
     }

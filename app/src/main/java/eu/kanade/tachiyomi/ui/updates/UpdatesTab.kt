@@ -26,7 +26,9 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 
 @Composable
-fun UpdatesTab() {
+fun UpdatesTab(
+    onNavigateUp: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val resultBus = LocalResultEventBus.current
@@ -54,6 +56,7 @@ fun UpdatesTab() {
         onCalendarClicked = { navigator.push(UpcomingRoute) },
         onFilterClicked = viewModel::showFilterDialog,
         hasActiveFilters = state.hasActiveFilters,
+        onNavigateUp = onNavigateUp,
     )
 
     val onDismissDialog = { viewModel.setDialog(null) }

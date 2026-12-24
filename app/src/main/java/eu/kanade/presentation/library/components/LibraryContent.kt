@@ -45,6 +45,10 @@ fun LibraryContent(
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
+    newChaptersCount: Int,
+    onClickNewChapters: (() -> Unit)?,
+    newestUpdate: LibraryItem?,
+    onReadManga: (LibraryManga) -> Unit,
 ) {
     Column(
         modifier = Modifier.padding(
@@ -58,7 +62,8 @@ fun LibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
-        if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
+        val hasPages = categories.size > 1 || categories.any { !it.isSystemCategory }
+        if (showPageTabs && categories.isNotEmpty() && (hasPages || onClickNewChapters != null)) {
             LaunchedEffect(categories) {
                 if (categories.size <= pagerState.currentPage) {
                     pagerState.scrollToPage(categories.size - 1)
@@ -68,6 +73,8 @@ fun LibraryContent(
                 categories = categories,
                 pagerState = pagerState,
                 getItemCountForCategory = getItemCountForCategory,
+                newChaptersCount = newChaptersCount,
+                onClickNewChapters = onClickNewChapters,
                 onTabItemClick = {
                     scope.launch {
                         pagerState.animateScrollToPage(it)
@@ -109,6 +116,17 @@ fun LibraryContent(
                 },
                 onLongClickManga = onToggleRangeSelection,
                 onClickContinueReading = onContinueReadingClicked,
+                header = newestUpdate
+                    ?.takeIf { selection.isEmpty() && searchQuery.isNullOrEmpty() }
+                    ?.let { item ->
+                        {
+                            LibraryNewChapterCard(
+                                item = item,
+                                onClick = { onClickManga(item.id) },
+                                onClickRead = { onReadManga(item.libraryManga) },
+                            )
+                        }
+                    },
             )
         }
 

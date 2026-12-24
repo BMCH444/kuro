@@ -10,6 +10,9 @@ data object HomeRoute : NavKey
 data object HistoryRoute : NavKey
 
 @Serializable
+data object UpdatesRoute : NavKey
+
+@Serializable
 data class DeepLinkRoute(val query: String) : NavKey
 
 @Serializable

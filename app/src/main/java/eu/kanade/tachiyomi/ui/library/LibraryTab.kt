@@ -40,6 +40,7 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
+import mihon.core.navigation.UpdatesRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
@@ -54,6 +55,7 @@ import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.source.local.isLocal
+import kotlin.time.Duration.Companion.days
 
 @Composable
 fun LibraryTab() {
@@ -72,18 +74,32 @@ fun LibraryTab() {
     val securityPreferences = remember { context.appGraph.securityPreferences }
     val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
     val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
+    val hasKuroTabs by remember { context.appGraph.uiPreferences }.kuroHomeEnabled.collectAsState()
+    val newChaptersCount by remember { context.appGraph.libraryPreferences }.newUpdatesCount.collectAsState()
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
-        val started = LibraryUpdateWorker.startNow(context.workManager, category)
+        val updatesWholeLibrary = category == null || category.isWholeLibrary
+        val started = LibraryUpdateWorker.startNow(context.workManager, category.takeIf { !updatesWholeLibrary })
         scope.launch {
             val msgRes = when {
                 !started -> MR.strings.update_already_running
-                category != null -> MR.strings.updating_category
-                else -> MR.strings.updating_library
+                updatesWholeLibrary -> MR.strings.updating_library
+                else -> MR.strings.updating_category
             }
             snackbarHostState.showSnackbar(context.stringResource(msgRes))
         }
         started
+    }
+
+    val onReadManga: (LibraryManga) -> Unit = {
+        scope.launch {
+            val chapter = viewModel.getNextUnreadChapter(it.manga)
+            if (chapter != null) {
+                context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
+            } else {
+                snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
+            }
+        }
     }
 
     Scaffold(
@@ -91,6 +107,7 @@ fun LibraryTab() {
             val title = state.getToolbarTitle(
                 defaultTitle = stringResource(MR.strings.label_library),
                 defaultCategoryTitle = stringResource(MR.strings.label_default),
+                wholeLibraryTitle = stringResource(MR.strings.kuro_home_all_categories),
                 page = state.coercedActiveCategoryIndex,
             )
             LibraryToolbar(
@@ -190,19 +207,7 @@ fun LibraryTab() {
                     showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                     onChangeCurrentPage = viewModel::updateActiveCategoryIndex,
                     onClickManga = { navigator.push(MangaRoute(it)) },
-                    onContinueReadingClicked = { it: LibraryManga ->
-                        scope.launch {
-                            val chapter = viewModel.getNextUnreadChapter(it.manga)
-                            if (chapter != null) {
-                                context.startActivity(
-                                    ReaderActivity.newIntent(context, chapter.mangaId, chapter.id),
-                                )
-                            } else {
-                                snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
-                            }
-                        }
-                        Unit
-                    }.takeIf { state.showMangaContinueButton },
+                    onContinueReadingClicked = onReadManga.takeIf { state.showMangaContinueButton },
                     onToggleSelection = viewModel::toggleSelection,
                     onToggleRangeSelection = { category, manga ->
                         viewModel.toggleRangeSelection(category, manga)
@@ -216,6 +221,10 @@ fun LibraryTab() {
                     getDisplayMode = { viewModel.getDisplayMode() },
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
+                    newChaptersCount = newChaptersCount,
+                    onClickNewChapters = { navigator.push(UpdatesRoute) }.takeIf { hasKuroTabs },
+                    newestUpdate = state.libraryData.newestUpdate?.takeIf { it.hasChaptersNewerThan(1.days) },
+                    onReadManga = onReadManga,
                 )
             }
         }

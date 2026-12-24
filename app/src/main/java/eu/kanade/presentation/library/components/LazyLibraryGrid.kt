@@ -44,3 +44,14 @@ internal fun LazyGridScope.globalSearchItem(
         }
     }
 }
+
+internal fun LazyGridScope.headerItem(header: (@Composable () -> Unit)?) {
+    if (header != null) {
+        item(
+            span = { GridItemSpan(maxLineSpan) },
+            contentType = { "library_header" },
+        ) {
+            header()
+        }
+    }
+}

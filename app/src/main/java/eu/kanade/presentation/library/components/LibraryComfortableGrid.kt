@@ -8,6 +8,9 @@ import androidx.compose.ui.Modifier
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.MangaCover
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.time.Duration.Companion.days
 
 @Composable
 internal fun LibraryComfortableGrid(
@@ -20,6 +23,7 @@ internal fun LibraryComfortableGrid(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    header: (@Composable () -> Unit)?,
 ) {
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
@@ -27,6 +31,7 @@ internal fun LibraryComfortableGrid(
         contentPadding = contentPadding,
     ) {
         globalSearchItem(searchQuery, onGlobalSearchClicked)
+        headerItem(header)
 
         items(
             items = items,
@@ -36,6 +41,8 @@ internal fun LibraryComfortableGrid(
             MangaComfortableGridItem(
                 isSelected = manga.id in selection,
                 title = manga.title,
+                titleMaxLines = 1,
+                subtitle = readingStateText(libraryItem),
                 coverData = MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,
@@ -45,7 +52,7 @@ internal fun LibraryComfortableGrid(
                 ),
                 coverBadgeStart = {
                     DownloadsBadge(count = libraryItem.badges.downloadCount)
-                    UnreadBadge(count = libraryItem.badges.unreadCount)
+                    NewChaptersBadge(isNew = libraryItem.hasChaptersNewerThan(3.days))
                 },
                 coverBadgeEnd = {
                     StatusBadge(status = libraryItem.badges.status)
@@ -63,5 +70,14 @@ internal fun LibraryComfortableGrid(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun readingStateText(item: LibraryItem): String {
+    return when {
+        item.unreadCount == 0L -> stringResource(MR.strings.kuro_library_read_all)
+        !item.libraryManga.hasStarted -> stringResource(MR.strings.kuro_library_not_started)
+        else -> stringResource(MR.strings.kuro_library_chapters_left, item.unreadCount.toInt())
     }
 }
