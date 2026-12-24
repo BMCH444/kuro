@@ -146,10 +146,12 @@ fun KuroGenreExploreContent(
             )
         },
     ) { contentPadding ->
-        AnimatedContent(targetState = query, label = "genre_page") { shownQuery ->
+        // The results that are leaving keep what they showed until the animation ends
+        AnimatedContent(targetState = state, contentKey = { it.query }, label = "genre_page") { shownState ->
+            val shownQuery = shownState.query
             if (shownQuery == null) {
                 GenreShelf(
-                    state = state,
+                    state = shownState,
                     contentPadding = contentPadding,
                     onOpenGenre = onOpenGenre,
                     onOpenSavedSearch = onOpenSavedSearch,
@@ -157,7 +159,7 @@ fun KuroGenreExploreContent(
                 )
             } else {
                 GenreResults(
-                    state = state,
+                    state = shownState,
                     contentPadding = contentPadding,
                     onSelectSource = onSelectSource,
                     onShowSources = { showSources = true },
