@@ -20,11 +20,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
-import eu.kanade.domain.kuro.KuroCoverColorExtractor
 import eu.kanade.domain.manga.model.toSManga
-import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.kuro.KuroCoverTheme
 import eu.kanade.presentation.kuro.KuroMangaSmartDownloadSheet
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
@@ -36,7 +35,6 @@ import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
-import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.source.Source
@@ -76,6 +74,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
@@ -100,8 +99,6 @@ fun MangaScreen(
     val smartDownloadState by viewModel.smartDownloadState.collectAsStateWithLifecycle()
     val smartDlPrefs = remember { context.appGraph.kuroSmartDownloadPreferences }
     val smartDownloadsEnabled by smartDlPrefs.smartDownloadsEnabled.collectAsState()
-    val uiPreferences = remember { context.appGraph.uiPreferences }
-    val dynamicCoverTheme by uiPreferences.kuroDynamicCoverTheme.collectAsState()
     val upNextQueueStore = remember { context.appGraph.kuroUpNextQueueStore }
     val upNextIds by upNextQueueStore.queueIds.collectAsStateWithLifecycle()
     val securityPreferences = remember { context.appGraph.securityPreferences }
@@ -118,20 +115,6 @@ fun MangaScreen(
 
     val successState = state as MangaViewModel.State.Success
     val isHttpSource = remember { successState.source is HttpSource }
-
-    var coverAccentColor by remember(mangaId) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(
-        dynamicCoverTheme,
-        successState.manga.id,
-        successState.manga.thumbnailUrl,
-        successState.manga.coverLastModified,
-    ) {
-        coverAccentColor = if (dynamicCoverTheme) {
-            KuroCoverColorExtractor.extractCoverAccentColor(context, successState.manga)
-        } else {
-            null
-        }
-    }
 
     LaunchedEffect(successState.manga, viewModel.source) {
         if (isHttpSource) {
@@ -151,10 +134,7 @@ fun MangaScreen(
     } else {
         successState.manga.id in secretMangaIds
     }
-    KuroDynamicThemeWrapper(
-        enabled = dynamicCoverTheme && coverAccentColor != null,
-        accentColor = coverAccentColor,
-    ) {
+    KuroCoverTheme(cover = successState.manga.asMangaCover()) {
         MangaScreen(
             state = successState,
             snackbarHostState = viewModel.snackbarHostState,
@@ -424,24 +404,6 @@ fun MangaScreen(
 
 private fun continueReading(context: Context, unreadChapter: Chapter?) {
     if (unreadChapter != null) openChapter(context, unreadChapter)
-}
-
-@Composable
-private fun KuroDynamicThemeWrapper(
-    enabled: Boolean,
-    accentColor: Int?,
-    content: @Composable () -> Unit,
-) {
-    if (enabled && accentColor != null) {
-        TachiyomiTheme(
-            appTheme = AppTheme.CUSTOM,
-            customSeedColor = accentColor,
-        ) {
-            content()
-        }
-    } else {
-        content()
-    }
 }
 
 private fun openChapter(context: Context, chapter: Chapter) {

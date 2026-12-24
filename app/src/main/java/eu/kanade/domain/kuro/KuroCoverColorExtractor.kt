@@ -11,12 +11,12 @@ import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaCover
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Extracts a vivid seed accent color from cover pixels or a Manga thumbnail for Dynamic Cover-Art Theming.
+ * Extracts a vivid seed accent color from a cover for Dynamic Cover-Art Theming.
  */
 object KuroCoverColorExtractor {
 
@@ -25,27 +25,28 @@ object KuroCoverColorExtractor {
     private const val HUE_BINS = 24
 
     private val cacheLock = Any()
-    private val cache = object : LinkedHashMap<String, Int?>(MAX_CACHE_ENTRIES, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int?>): Boolean {
+    private val cache = object : LinkedHashMap<MangaCover, Int?>(MAX_CACHE_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<MangaCover, Int?>): Boolean {
             return size > MAX_CACHE_ENTRIES
         }
     }
 
+    fun getCachedAccentColor(cover: MangaCover): Int? = synchronized(cacheLock) { cache[cover] }
+
     suspend fun extractCoverAccentColor(
         context: Context,
-        manga: Manga,
+        cover: MangaCover,
     ): Int? {
-        val cacheKey = "${manga.id}_${manga.coverLastModified}_${manga.thumbnailUrl.orEmpty()}"
         synchronized(cacheLock) {
-            if (cache.containsKey(cacheKey)) {
-                return cache[cacheKey]
+            if (cache.containsKey(cover)) {
+                return cache[cover]
             }
         }
 
         val result = withContext(Dispatchers.IO) {
             try {
                 val request = ImageRequest.Builder(context)
-                    .data(manga)
+                    .data(cover)
                     .size(Size(64, 96))
                     .build()
                 val imageResult = context.imageLoader.execute(request)
@@ -76,7 +77,7 @@ object KuroCoverColorExtractor {
         val (extracted, shouldCache) = result
         if (shouldCache) {
             synchronized(cacheLock) {
-                cache[cacheKey] = extracted
+                cache[cover] = extracted
             }
         }
         return extracted

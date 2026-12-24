@@ -30,7 +30,7 @@ fun MangaToolbar(
     title: String,
     hasFilters: Boolean,
     navigateUp: () -> Unit,
-    onClickFilter: () -> Unit,
+    onClickFilter: (() -> Unit)?,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
@@ -42,6 +42,9 @@ fun MangaToolbar(
     onToggleUpNext: (() -> Unit)? = null,
     isInSecretShelf: Boolean = false,
     onToggleSecretShelf: (() -> Unit)? = null,
+    onClickTracking: (() -> Unit)? = null,
+    onClickWebView: (() -> Unit)? = null,
+    onClickInterval: (() -> Unit)? = null,
 
     // For action mode
     actionModeCounter: Int,
@@ -107,20 +110,46 @@ fun MangaToolbar(
                             ),
                         )
                     }
-                    add(
-                        AppBar.Action(
-                            title = stringResource(MR.strings.action_filter),
-                            icon = MaterialSymbols.Rounded.FilterList,
-                            iconTint = filterTint,
-                            onClick = onClickFilter,
-                        ),
-                    )
+                    if (onClickFilter != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(MR.strings.action_filter),
+                                icon = MaterialSymbols.Rounded.FilterList,
+                                iconTint = filterTint,
+                                onClick = onClickFilter,
+                            ),
+                        )
+                    }
+                    if (onClickTracking != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.manga_tracking_tab),
+                                onClick = onClickTracking,
+                            ),
+                        )
+                    }
+                    if (onClickWebView != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.action_open_in_web_view),
+                                onClick = onClickWebView,
+                            ),
+                        )
+                    }
                     add(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),
                             onClick = onClickRefresh,
                         ),
                     )
+                    if (onClickInterval != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.kuro_manga_update_frequency),
+                                onClick = onClickInterval,
+                            ),
+                        )
+                    }
                     if (onClickEditCategory != null) {
                         add(
                             AppBar.OverflowAction(

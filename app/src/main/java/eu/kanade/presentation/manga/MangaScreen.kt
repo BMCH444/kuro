@@ -2,11 +2,8 @@ package eu.kanade.presentation.manga
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -25,37 +22,28 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FabPosition
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
@@ -63,15 +51,21 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.kuro.KuroMangaRecommendationSection
 import eu.kanade.presentation.kuro.KuroMangaStatsCard
+import eu.kanade.presentation.kuro.kuroHeroHeight
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
+import eu.kanade.presentation.manga.components.KuroChapterRangeRow
+import eu.kanade.presentation.manga.components.KuroMangaHero
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
+import eu.kanade.presentation.manga.components.MangaReadLabel
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.manga.components.kuroChapterRanges
+import eu.kanade.presentation.manga.components.query
 import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
@@ -79,12 +73,10 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
-import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import kotlinx.coroutines.launch
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.TwoPanelBox
@@ -320,6 +312,10 @@ private fun MangaScreenSmallImpl(
     onInvertSelection: () -> Unit,
 ) {
     val chapterListState = rememberLazyListState()
+    val isCinematicUi = LocalKuroCinematicUi.current
+    val isFirstItemVisible by remember {
+        derivedStateOf { chapterListState.firstVisibleItemIndex == 0 }
+    }
 
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
@@ -335,11 +331,14 @@ private fun MangaScreenSmallImpl(
 
     Scaffold(
         topBar = {
-            val isFirstItemVisible by remember {
-                derivedStateOf { chapterListState.firstVisibleItemIndex == 0 }
+            // The hero stays under a clear bar until its title comes close to it
+            val clearScrollDistance = if (isCinematicUi) {
+                with(LocalDensity.current) { (kuroHeroHeight() * 0.4f).roundToPx() }
+            } else {
+                0
             }
-            val isFirstItemScrolled by remember {
-                derivedStateOf { chapterListState.firstVisibleItemScrollOffset > 0 }
+            val isFirstItemScrolled by remember(clearScrollDistance) {
+                derivedStateOf { chapterListState.firstVisibleItemScrollOffset > clearScrollDistance }
             }
             val titleAlpha by animateFloatAsState(
                 if (!isFirstItemVisible) 1f else 0f,
@@ -353,9 +352,9 @@ private fun MangaScreenSmallImpl(
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterClicked,
+                onClickFilter = onFilterClicked.takeIf { !isCinematicUi },
                 onClickShare = onShareClicked,
-                onClickDownload = onDownloadActionClicked,
+                onClickDownload = onDownloadActionClicked.takeIf { !isCinematicUi },
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
@@ -365,6 +364,9 @@ private fun MangaScreenSmallImpl(
                 onToggleUpNext = onToggleUpNext,
                 isInSecretShelf = isInSecretShelf,
                 onToggleSecretShelf = onToggleSecretShelf,
+                onClickTracking = onTrackingClicked.takeIf { isCinematicUi },
+                onClickWebView = onWebViewClicked.takeIf { isCinematicUi },
+                onClickInterval = onEditIntervalClicked.takeIf { isCinematicUi },
                 actionModeCounter = state.selectedChapters.size,
                 onCancelActionMode = { onAllChapterSelected(false) },
                 onSelectAll = { onAllChapterSelected(true) },
@@ -387,7 +389,7 @@ private fun MangaScreenSmallImpl(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             MangaReadButton(
-                visible = state.hasUnreadChapters && !isAnySelected,
+                visible = state.hasUnreadChapters && !isAnySelected && !(isCinematicUi && isFirstItemVisible),
                 hasReadChapters = state.hasReadChapters,
                 nextChapterNumber = state.nextUnreadChapter?.chapterNumber,
                 onClick = onContinueReading,
@@ -407,7 +409,14 @@ private fun MangaScreenSmallImpl(
             indicatorPadding = PaddingValues(top = topPadding),
         ) {
             val layoutDirection = LocalLayoutDirection.current
-            val isCinematicUi = LocalKuroCinematicUi.current
+            val coroutineScope = rememberCoroutineScope()
+            val density = LocalDensity.current
+            val chapterRanges = remember(listItem) { kuroChapterRanges(listItem) }
+            val extrasCount = if (isCinematicUi) {
+                listOfNotNull(state.kuroMangaStats, state.kuroRecommendations).size
+            } else {
+                0
+            }
             val totalChaptersCount = state.chapters.size
             val readChaptersCount = remember(state.chapters) {
                 state.chapters.count { it.chapter.read }
@@ -430,6 +439,29 @@ private fun MangaScreenSmallImpl(
                         key = MangaScreenItem.INFO_BOX,
                         contentType = MangaScreenItem.INFO_BOX,
                     ) {
+                        if (isCinematicUi) {
+                            KuroMangaHero(
+                                appBarPadding = topPadding,
+                                manga = state.manga,
+                                sourceName = state.sourceName,
+                                sourceQuery = remember { state.source.query() },
+                                isStubSource = remember { state.source is StubSource },
+                                readCount = readChaptersCount,
+                                totalCount = totalChaptersCount,
+                                hasUnreadChapters = state.hasUnreadChapters,
+                                nextChapterNumber = state.nextUnreadChapter?.chapterNumber,
+                                onContinueReading = onContinueReading,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onEditCategory = onEditCategoryClicked,
+                                onDownloadActionClicked = onDownloadActionClicked,
+                                onCoverClick = onCoverClicked,
+                                doSearch = onSearch,
+                                scrollOffsetProvider = {
+                                    chapterListState.firstVisibleItemScrollOffset.toFloat()
+                                },
+                            )
+                            return@item
+                        }
                         MangaInfoBox(
                             isTabletUi = false,
                             appBarPadding = topPadding,
@@ -439,32 +471,27 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
-                            scrollOffsetProvider = {
-                                if (chapterListState.firstVisibleItemIndex == 0) {
-                                    chapterListState.firstVisibleItemScrollOffset.toFloat()
-                                } else {
-                                    600f
-                                }
-                            },
                         )
                     }
 
-                    item(
-                        key = MangaScreenItem.ACTION_ROW,
-                        contentType = MangaScreenItem.ACTION_ROW,
-                    ) {
-                        MangaActionRow(
-                            favorite = state.manga.favorite,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                        )
+                    if (!isCinematicUi) {
+                        item(
+                            key = MangaScreenItem.ACTION_ROW,
+                            contentType = MangaScreenItem.ACTION_ROW,
+                        ) {
+                            MangaActionRow(
+                                favorite = state.manga.favorite,
+                                trackingCount = state.trackingCount,
+                                nextUpdate = nextUpdate,
+                                isUserIntervalMode = state.manga.fetchInterval < 0,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onWebViewClicked = onWebViewClicked,
+                                onWebViewLongClicked = onWebViewLongClicked,
+                                onTrackingClicked = onTrackingClicked,
+                                onEditIntervalClicked = onEditIntervalClicked,
+                                onEditCategory = onEditCategoryClicked,
+                            )
+                        }
                     }
 
                     item(
@@ -483,43 +510,14 @@ private fun MangaScreenSmallImpl(
                         )
                     }
 
-                    state.kuroMangaStats?.let { stats ->
-                        item(
-                            key = MangaScreenItem.KURO_STATS,
-                            contentType = MangaScreenItem.KURO_STATS,
-                        ) {
-                            KuroMangaStatsCard(stats = stats)
-                        }
-                    }
-
-                    state.kuroRecommendations?.let { rec ->
-                        item(
-                            key = MangaScreenItem.KURO_RECOMMENDATIONS,
-                            contentType = MangaScreenItem.KURO_RECOMMENDATIONS,
-                        ) {
-                            KuroMangaRecommendationSection(
-                                userRating = rec.userRating,
-                                isLiked = rec.isLiked,
-                                isDisliked = rec.isDisliked,
-                                similarManga = rec.similarManga,
-                                onSelectRating = onSelectKuroRating,
-                                onToggleLike = onToggleKuroLike,
-                                onToggleDislike = onToggleKuroDislike,
-                                onClickSimilarManga = onClickSimilarManga,
-                            )
-                        }
-                    }
-
-                    if (isCinematicUi && totalChaptersCount > 0) {
-                        item(
-                            key = MangaScreenItem.KURO_PROGRESS,
-                            contentType = MangaScreenItem.KURO_PROGRESS,
-                        ) {
-                            KuroMangaReadingProgressPill(
-                                readCount = readChaptersCount,
-                                totalCount = totalChaptersCount,
-                            )
-                        }
+                    if (!isCinematicUi) {
+                        kuroMangaExtras(
+                            state = state,
+                            onSelectRating = onSelectKuroRating,
+                            onToggleLike = onToggleKuroLike,
+                            onToggleDislike = onToggleKuroDislike,
+                            onClickSimilarManga = onClickSimilarManga,
+                        )
                     }
 
                     item(
@@ -531,7 +529,30 @@ private fun MangaScreenSmallImpl(
                             chapterCount = chapters.size,
                             missingChapterCount = state.missingChapterCount,
                             onClick = onFilterClicked,
+                            hasFilters = state.filterActive,
                         )
+                    }
+
+                    if (chapterRanges.isNotEmpty()) {
+                        item(
+                            key = MangaScreenItem.KURO_CHAPTER_RANGES,
+                            contentType = MangaScreenItem.KURO_CHAPTER_RANGES,
+                        ) {
+                            KuroChapterRangeRow(
+                                ranges = chapterRanges,
+                                onClick = { range ->
+                                    val itemsBeforeChapters =
+                                        chapterListState.layoutInfo.totalItemsCount - listItem.size - extrasCount
+                                    val appBarHeight = with(density) { topPadding.roundToPx() }
+                                    coroutineScope.launch {
+                                        chapterListState.scrollToItem(
+                                            index = itemsBeforeChapters + range.index,
+                                            scrollOffset = -appBarHeight,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
 
                     sharedChapterItems(
@@ -547,6 +568,16 @@ private fun MangaScreenSmallImpl(
                         onChapterSwipe = onChapterSwipe,
                         thumbnailRatio = state.chapterThumbnailRatio,
                     )
+
+                    if (isCinematicUi) {
+                        kuroMangaExtras(
+                            state = state,
+                            onSelectRating = onSelectKuroRating,
+                            onToggleLike = onToggleKuroLike,
+                            onToggleDislike = onToggleKuroDislike,
+                            onClickSimilarManga = onClickSimilarManga,
+                        )
+                    }
                 }
             }
         }
@@ -778,6 +809,7 @@ fun MangaScreenLargeImpl(
                                     chapterCount = chapters.size,
                                     missingChapterCount = state.missingChapterCount,
                                     onClick = onFilterButtonClicked,
+                                    hasFilters = state.filterActive,
                                 )
                             }
 
@@ -852,10 +884,6 @@ private fun MangaReadButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val action = stringResource(if (hasReadChapters) MR.strings.action_resume else MR.strings.action_start)
-    val chapter = nextChapterNumber
-        ?.takeIf { it >= 0 }
-        ?.let { stringResource(MR.strings.kuro_home_chapter_fmt, formatChapterNumber(it)) }
     Button(
         onClick = onClick,
         elevation = ButtonDefaults.elevatedButtonElevation(),
@@ -866,64 +894,40 @@ private fun MangaReadButton(
             )
             .heightIn(min = 52.dp),
     ) {
-        Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null)
-        Text(
-            text = listOfNotNull(action, chapter).joinToString(" • "),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        MangaReadLabel(hasReadChapters = hasReadChapters, nextChapterNumber = nextChapterNumber)
     }
 }
 
-@Composable
-private fun KuroMangaReadingProgressPill(
-    readCount: Int,
-    totalCount: Int,
+private fun LazyListScope.kuroMangaExtras(
+    state: MangaViewModel.State.Success,
+    onSelectRating: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
+    onClickSimilarManga: (Long) -> Unit,
 ) {
-    val fraction = if (totalCount > 0) readCount.toFloat() / totalCount.toFloat() else 0f
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        label = "kuro_manga_progress",
-    )
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+    state.kuroMangaStats?.let { stats ->
+        item(
+            key = MangaScreenItem.KURO_STATS,
+            contentType = MangaScreenItem.KURO_STATS,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(MR.strings.kuro_manga_progress, readCount, totalCount),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "${(fraction * 100f).toInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            LinearProgressIndicator(
-                progress = { animatedFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape),
+            KuroMangaStatsCard(stats = stats)
+        }
+    }
+
+    state.kuroRecommendations?.let { rec ->
+        item(
+            key = MangaScreenItem.KURO_RECOMMENDATIONS,
+            contentType = MangaScreenItem.KURO_RECOMMENDATIONS,
+        ) {
+            KuroMangaRecommendationSection(
+                userRating = rec.userRating,
+                isLiked = rec.isLiked,
+                isDisliked = rec.isDisliked,
+                similarManga = rec.similarManga,
+                onSelectRating = onSelectRating,
+                onToggleLike = onToggleLike,
+                onToggleDislike = onToggleDislike,
+                onClickSimilarManga = onClickSimilarManga,
             )
         }
     }
@@ -979,9 +983,7 @@ private fun LazyListScope.sharedChapterItems(
                         },
                     scanlator = item.chapter.scanlator.takeIf { !it.isNullOrBlank() },
                     thumbnail = if (manga.showChapterThumbnail) {
-                        item.chapter.thumbnail
-                            ?.let { ChapterThumbnailImage(manga.source, it.url) }
-                            ?: manga.asMangaCover()
+                        item.chapter.thumbnail?.let { ChapterThumbnailImage(manga.source, it.url) }
                     } else {
                         null
                     },
