@@ -43,6 +43,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Put the page slider, the main reader actions and the chapter buttons in one panel
 - Use four tabs: Home, Library, Discover and Me. New chapters now open from the library, which also shows everything in one place and how many chapters are left
 - Show what you are reading on Home as large covers you can swipe through
 - Redesign the manga page around its cover, with colors taken from it, quick jumps in long chapter lists and simpler chapter rows

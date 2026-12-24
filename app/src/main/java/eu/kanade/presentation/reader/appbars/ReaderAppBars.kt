@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -29,9 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,10 +39,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.kuro.rememberKuroGlassBorderBrush
 import eu.kanade.presentation.reader.components.AutoScrollControls
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.presentation.reader.components.KuroPageSlider
 import eu.kanade.presentation.theme.LocalKuroCinematicUi
 import eu.kanade.presentation.theme.LocalKuroMotionEnabled
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
@@ -74,6 +71,7 @@ fun ReaderAppBars(
     verticalNavigatorHeight: Float,
     onNextChapter: () -> Unit,
     enabledNext: Boolean,
+    nextChapterNumber: Double?,
     onPreviousChapter: () -> Unit,
     enabledPrevious: Boolean,
     currentPage: Int,
@@ -93,6 +91,7 @@ fun ReaderAppBars(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    onClickBrightness: () -> Unit,
     showPageBookmarks: Boolean = false,
     currentPageBookmarked: Boolean = false,
     pageBookmarksCount: Int = 0,
@@ -240,7 +239,7 @@ fun ReaderAppBars(
                             .windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Right)),
                     )
                 }
-                if (chapterNavigatorType.isHorizontal()) {
+                if (chapterNavigatorType.isHorizontal() && !cinematic) {
                     ChapterNavigator(
                         modifier = Modifier.windowInsetsPadding(navigatorInsets.only(WindowInsetsSides.Horizontal)),
                         type = chapterNavigatorType,
@@ -255,41 +254,48 @@ fun ReaderAppBars(
                     )
                 }
                 if (cinematic) {
-                    val dockGlassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                        alpha = if (isSystemInDarkTheme()) 0.92f else 0.96f,
-                    )
-                    Surface(
+                    KuroReaderSheet(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .windowInsetsPadding(bottomDockInsets)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        color = dockGlassColor,
-                        shadowElevation = 12.dp,
-                        border = BorderStroke(1.dp, rememberKuroGlassBorderBrush()),
-                    ) {
-                        ReaderBottomBar(
-                            modifier = Modifier.fillMaxWidth(),
-                            readingMode = readingMode,
-                            onClickReadingMode = onClickReadingMode,
-                            orientation = orientation,
-                            onClickOrientation = onClickOrientation,
-                            cropEnabled = cropEnabled,
-                            onClickCropBorder = onClickCropBorder,
-                            onClickSettings = onClickSettings,
-                            showPageBookmarks = showPageBookmarks,
-                            currentPageBookmarked = currentPageBookmarked,
-                            pageBookmarksCount = pageBookmarksCount,
-                            onClickPageBookmarks = onClickPageBookmarks,
-                            showTranslation = showTranslation,
-                            isTranslationActive = isTranslationActive,
-                            isTranslating = isTranslating,
-                            onClickTranslation = onClickTranslation,
-                            showPresets = showPresets,
-                            hasActiveVisualPreset = hasActiveVisualPreset,
-                            onClickPresets = onClickPresets,
-                        )
-                    }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        pageSlider = if (chapterNavigatorType.isHorizontal()) {
+                            {
+                                KuroPageSlider(
+                                    isRtl = chapterNavigatorType == ChapterNavigatorType.HORIZONTAL_RTL,
+                                    currentPage = currentPage,
+                                    totalPages = totalPages,
+                                    onPageIndexChange = onPageIndexChange,
+                                    onPageIndexChangeFinished = onPageIndexChangeFinished,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onNextChapter = onNextChapter,
+                        enabledNext = enabledNext,
+                        nextChapterNumber = nextChapterNumber,
+                        onPreviousChapter = onPreviousChapter,
+                        enabledPrevious = enabledPrevious,
+                        readingMode = readingMode,
+                        onClickReadingMode = onClickReadingMode,
+                        orientation = orientation,
+                        onClickOrientation = onClickOrientation,
+                        cropEnabled = cropEnabled,
+                        onClickCropBorder = onClickCropBorder,
+                        onClickBrightness = onClickBrightness,
+                        onClickSettings = onClickSettings,
+                        showPageBookmarks = showPageBookmarks,
+                        currentPageBookmarked = currentPageBookmarked,
+                        pageBookmarksCount = pageBookmarksCount,
+                        onClickPageBookmarks = onClickPageBookmarks,
+                        showTranslation = showTranslation,
+                        isTranslationActive = isTranslationActive,
+                        isTranslating = isTranslating,
+                        onClickTranslation = onClickTranslation,
+                        showPresets = showPresets,
+                        hasActiveVisualPreset = hasActiveVisualPreset,
+                        onClickPresets = onClickPresets,
+                    )
                 } else {
                     ReaderBottomBar(
                         modifier = Modifier

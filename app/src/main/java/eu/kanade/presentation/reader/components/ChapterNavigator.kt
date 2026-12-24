@@ -88,30 +88,8 @@ fun ChapterNavigator(
     onPageIndexChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
-
-    val state = if (totalPages > 1) {
-        key(totalPages) {
-            rememberSliderState(
-                value = currentPage.toFloat(),
-                steps = totalPages - 2,
-                trackRange = 1f..totalPages.toFloat(),
-            )
-        }
-            .also {
-                it.value = currentPage.toFloat()
-            }
-    } else {
-        null
-    }
-
     val interactionSource = remember { MutableInteractionSource() }
-    val sliderDragged by interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(currentPage) {
-        if (sliderDragged) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
-    }
+    val state = rememberPageSliderState(currentPage, totalPages, interactionSource)
 
     val isTabletUi = isTabletUi()
     val mainAxisPadding = if (isTabletUi) 24.dp else 8.dp
@@ -145,7 +123,6 @@ fun ChapterNavigator(
             mainAxisPadding = mainAxisPadding,
             backgroundColor = backgroundColor,
             buttonColor = buttonColor,
-            cinematic = cinematic,
             modifier = modifier,
         )
     } else {
@@ -170,6 +147,89 @@ fun ChapterNavigator(
 }
 
 @Composable
+private fun rememberPageSliderState(
+    currentPage: Int,
+    totalPages: Int,
+    interactionSource: MutableInteractionSource,
+): SliderState? {
+    val haptic = LocalHapticFeedback.current
+
+    val state = if (totalPages > 1) {
+        key(totalPages) {
+            rememberSliderState(
+                value = currentPage.toFloat(),
+                steps = totalPages - 2,
+                trackRange = 1f..totalPages.toFloat(),
+            )
+        }
+            .also {
+                it.value = currentPage.toFloat()
+            }
+    } else {
+        null
+    }
+
+    val sliderDragged by interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(currentPage) {
+        if (sliderDragged) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    return state
+}
+
+/** The page slider on its own, running in the direction the chapter is read. */
+@Composable
+fun KuroPageSlider(
+    isRtl: Boolean,
+    currentPage: Int,
+    totalPages: Int,
+    onPageIndexChange: (Int) -> Unit,
+    onPageIndexChangeFinished: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val state = rememberPageSliderState(currentPage, totalPages, interactionSource) ?: return
+    val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(contentAlignment = Alignment.CenterEnd) {
+                Text(
+                    text = currentPage.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                // Preserve width so the slider doesn't shift when digit count changes
+                Text(
+                    text = totalPages.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.Transparent,
+                )
+            }
+
+            Slider(
+                state = state,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                onValueChange = { onPageIndexChange(it.roundToInt() - 1) },
+                onValueChangeFinished = onPageIndexChangeFinished,
+                interactionSource = interactionSource,
+            )
+
+            Text(
+                text = totalPages.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 fun HorizontalChapterNavigator(
     isRtl: Boolean,
     state: SliderState?,
@@ -186,13 +246,8 @@ fun HorizontalChapterNavigator(
     backgroundColor: Color,
     buttonColor: IconButtonColors,
     modifier: Modifier = Modifier,
-    cinematic: Boolean = LocalKuroCinematicUi.current,
 ) {
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-        alpha = if (isSystemInDarkTheme()) 0.90f else 0.95f,
-    )
-    val glassBorder = rememberKuroGlassBorderBrush()
 
     // We explicitly handle direction based on the reader viewer rather than the system direction
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -201,104 +256,48 @@ fun HorizontalChapterNavigator(
                 .fillMaxWidth()
                 .padding(horizontal = mainAxisPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (cinematic) Arrangement.spacedBy(8.dp) else Arrangement.Start,
         ) {
             val leftDescription = stringResource(
                 if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
             )
-            if (cinematic) {
-                KuroGlassNavCircleButton(
-                    enabled = if (isRtl) enabledNext else enabledPrevious,
-                    onClick = if (isRtl) onNextChapter else onPreviousChapter,
+            FilledIconButton(
+                enabled = if (isRtl) enabledNext else enabledPrevious,
+                onClick = if (isRtl) onNextChapter else onPreviousChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
                     contentDescription = leftDescription,
-                    icon = MaterialSymbols.Rounded.SkipPrevious,
                 )
-            } else {
-                FilledIconButton(
-                    enabled = if (isRtl) enabledNext else enabledPrevious,
-                    onClick = if (isRtl) onNextChapter else onPreviousChapter,
-                    colors = buttonColor,
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                        contentDescription = leftDescription,
-                    )
-                }
             }
 
             if (state != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                    if (cinematic) {
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(26.dp),
-                            color = glassColor,
-                            shadowElevation = 8.dp,
-                            border = BorderStroke(1.dp, glassBorder),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(contentAlignment = Alignment.CenterEnd) {
-                                    Text(
-                                        text = currentPage.toString(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    // Preserve width so the slider doesn't shift when digit count changes
-                                    Text(
-                                        text = totalPages.toString(),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = Color.Transparent,
-                                    )
-                                }
-
-                                Slider(
-                                    state = state,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 8.dp),
-                                    onValueChange = { onPageChange(it.roundToInt()) },
-                                    onValueChangeFinished = onPageChangeFinished,
-                                    interactionSource = interactionSource,
-                                )
-
-                                Text(
-                                    text = totalPages.toString(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(backgroundColor)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(contentAlignment = Alignment.CenterEnd) {
+                            Text(text = currentPage.toString())
+                            // Taking up full length so the slider doesn't shift when 'currentPage' length changes
+                            Text(text = totalPages.toString(), color = Color.Transparent)
                         }
-                    } else {
-                        Row(
+
+                        Slider(
+                            state = state,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(backgroundColor)
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(contentAlignment = Alignment.CenterEnd) {
-                                Text(text = currentPage.toString())
-                                // Taking up full length so the slider doesn't shift when 'currentPage' length changes
-                                Text(text = totalPages.toString(), color = Color.Transparent)
-                            }
+                                .padding(horizontal = 8.dp),
+                            onValueChange = { onPageChange(it.roundToInt()) },
+                            onValueChangeFinished = onPageChangeFinished,
+                            interactionSource = interactionSource,
+                        )
 
-                            Slider(
-                                state = state,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                onValueChange = { onPageChange(it.roundToInt()) },
-                                onValueChangeFinished = onPageChangeFinished,
-                                interactionSource = interactionSource,
-                            )
-
-                            Text(text = totalPages.toString())
-                        }
+                        Text(text = totalPages.toString())
                     }
                 }
             } else {
@@ -308,24 +307,15 @@ fun HorizontalChapterNavigator(
             val rightDescription = stringResource(
                 if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
             )
-            if (cinematic) {
-                KuroGlassNavCircleButton(
-                    enabled = if (isRtl) enabledPrevious else enabledNext,
-                    onClick = if (isRtl) onPreviousChapter else onNextChapter,
+            FilledIconButton(
+                enabled = if (isRtl) enabledPrevious else enabledNext,
+                onClick = if (isRtl) onPreviousChapter else onNextChapter,
+                colors = buttonColor,
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.SkipNext,
                     contentDescription = rightDescription,
-                    icon = MaterialSymbols.Rounded.SkipNext,
                 )
-            } else {
-                FilledIconButton(
-                    enabled = if (isRtl) enabledPrevious else enabledNext,
-                    onClick = if (isRtl) onPreviousChapter else onNextChapter,
-                    colors = buttonColor,
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Rounded.SkipNext,
-                        contentDescription = rightDescription,
-                    )
-                }
             }
         }
     }

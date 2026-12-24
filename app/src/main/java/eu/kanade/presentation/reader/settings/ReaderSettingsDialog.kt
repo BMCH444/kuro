@@ -20,6 +20,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun ReaderSettingsDialog(
+    initialPage: Int,
     onDismissRequest: () -> Unit,
     onShowMenus: () -> Unit,
     onHideMenus: () -> Unit,
@@ -30,7 +31,7 @@ fun ReaderSettingsDialog(
         stringResource(MR.strings.pref_category_general),
         stringResource(MR.strings.custom_filter),
     )
-    val pagerState = rememberPagerState { tabTitles.size }
+    val pagerState = rememberPagerState(initialPage) { tabTitles.size }
 
     BoxWithConstraints {
         TabbedDialog(
@@ -45,7 +46,7 @@ fun ReaderSettingsDialog(
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
             LaunchedEffect(pagerState.currentPage) {
-                if (pagerState.currentPage == 2) {
+                if (pagerState.currentPage == READER_COLOR_FILTER_PAGE) {
                     window?.setDimAmount(0f)
                     onHideMenus()
                 } else {
@@ -62,9 +63,11 @@ fun ReaderSettingsDialog(
                 when (page) {
                     0 -> ReadingModePage(viewModel)
                     1 -> GeneralPage(viewModel)
-                    2 -> ColorFilterPage(viewModel)
+                    READER_COLOR_FILTER_PAGE -> ColorFilterPage(viewModel)
                 }
             }
         }
     }
 }
+
+const val READER_COLOR_FILTER_PAGE = 2

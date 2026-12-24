@@ -111,6 +111,7 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.presentation.reader.settings.READER_COLOR_FILTER_PAGE
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
@@ -923,6 +924,7 @@ class ReaderActivity : BaseActivity() {
             when (val dialog = state.dialog) {
                 is ReaderViewModel.Dialog.Settings -> {
                     ReaderSettingsDialog(
+                        initialPage = dialog.initialPage,
                         onDismissRequest = onDismissRequest,
                         onShowMenus = { setMenuVisibility(true) },
                         onHideMenus = { setMenuVisibility(false) },
@@ -1409,6 +1411,7 @@ class ReaderActivity : BaseActivity() {
             verticalNavigatorHeight = verticalNavigatorHeight / 100f,
             onNextChapter = ::loadNextChapter,
             enabledNext = state.viewerChapters?.nextChapter != null,
+            nextChapterNumber = state.viewerChapters?.nextChapter?.chapter?.chapterNumber,
             onPreviousChapter = ::loadPreviousChapter,
             enabledPrevious = state.viewerChapters?.prevChapter != null,
             currentPage = state.currentPage,
@@ -1440,7 +1443,8 @@ class ReaderActivity : BaseActivity() {
                 menuToggleToast?.cancel()
                 menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
             },
-            onClickSettings = viewModel::openSettingsDialog,
+            onClickSettings = { viewModel.openSettingsDialog() },
+            onClickBrightness = { viewModel.openSettingsDialog(READER_COLOR_FILTER_PAGE) },
             showPageBookmarks = showPageBookmarks,
             currentPageBookmarked = currentPageBookmarked,
             pageBookmarksCount = pageBookmarksCount,
