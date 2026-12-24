@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -29,6 +31,7 @@ fun ChapterHeader(
     missingChapterCount: Int,
     hasFilters: Boolean,
     onClick: () -> Unit,
+    onFindClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -54,6 +57,13 @@ fun ChapterHeader(
             )
 
             MissingChaptersWarning(missingChapterCount)
+        }
+        IconButton(onClick = onFindClick, enabled = enabled) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Search,
+                contentDescription = stringResource(MR.strings.kuro_chapter_find_hint),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Icon(
             imageVector = MaterialSymbols.Rounded.FilterList,

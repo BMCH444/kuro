@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Find a chapter by its number from the page of a title
 - Set a minimum number of chapters when browsing by genre, for example only titles with 50 chapters or more
 - Narrow a genre down with one tap on the genres that go with it, and sort by popular, latest or top rated
 - See how the genre search went on each source, retry the ones that failed, and look inside those that have no such filter

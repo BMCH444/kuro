@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import eu.kanade.presentation.kuro.kuroHeroHeight
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
+import eu.kanade.presentation.manga.components.KuroChapterFinder
 import eu.kanade.presentation.manga.components.KuroChapterRangeRow
 import eu.kanade.presentation.manga.components.KuroMangaHero
 import eu.kanade.presentation.manga.components.MangaActionRow
@@ -315,6 +318,17 @@ private fun MangaScreenSmallImpl(
         derivedStateOf { chapterListState.firstVisibleItemIndex == 0 }
     }
 
+    var showChapterFinder by rememberSaveable { mutableStateOf(false) }
+    if (showChapterFinder) {
+        KuroChapterFinder(
+            chapters = remember(state.chapters) { state.chapters.map { it.chapter } },
+            onClickChapter = {
+                showChapterFinder = false
+                onChapterClicked(it)
+            },
+            onDismissRequest = { showChapterFinder = false },
+        )
+    }
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
             first = state.processedChapters,
@@ -474,6 +488,7 @@ private fun MangaScreenSmallImpl(
                             chapterCount = chapters.size,
                             missingChapterCount = state.missingChapterCount,
                             onClick = onFilterClicked,
+                            onFindClick = { showChapterFinder = true },
                             hasFilters = state.filterActive,
                         )
                     }
@@ -590,6 +605,17 @@ fun MangaScreenLargeImpl(
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
 
+    var showChapterFinder by rememberSaveable { mutableStateOf(false) }
+    if (showChapterFinder) {
+        KuroChapterFinder(
+            chapters = remember(state.chapters) { state.chapters.map { it.chapter } },
+            onClickChapter = {
+                showChapterFinder = false
+                onChapterClicked(it)
+            },
+            onDismissRequest = { showChapterFinder = false },
+        )
+    }
     val (chapters, listItem, isAnySelected) = remember(state) {
         Triple(
             first = state.processedChapters,
@@ -752,6 +778,7 @@ fun MangaScreenLargeImpl(
                                     chapterCount = chapters.size,
                                     missingChapterCount = state.missingChapterCount,
                                     onClick = onFilterButtonClicked,
+                                    onFindClick = { showChapterFinder = true },
                                     hasFilters = state.filterActive,
                                 )
                             }
