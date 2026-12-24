@@ -1,5 +1,6 @@
 package eu.kanade.domain.kuro
 
+import android.content.Context
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
@@ -7,11 +8,14 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import java.io.File
+import java.nio.file.Files
 
 class KuroEntryBackupTest {
 
@@ -64,6 +68,27 @@ class KuroEntryBackupTest {
         install.queue.getAllSnapshot() shouldBe listOf(3L, 4L)
     }
 
+    @Test
+    fun `moment images move with their moments and leave the secret ones out`() = runTest {
+        val old = Install(secretIds = setOf(2L))
+        val moments = listOf(moment("shown", mangaId = 1, chapterId = 1), moment("secret", mangaId = 2, chapterId = 2))
+        old.moments.replaceAll(moments)
+        val oldImages = File(old.files, "kuro_moments").apply { mkdirs() }
+        moments.forEach { File(oldImages, it.imageFileName).writeText(it.id) }
+
+        val images = old.backup.momentImages(includeSecretManga = false).toList()
+
+        images.map { it.fileName } shouldBe listOf("shown.jpg")
+
+        val new = Install()
+        new.backup.restoreMomentImage(images.single())
+        File(new.files, "kuro_moments/shown.jpg").exists() shouldBe false
+
+        new.moments.replaceAll(moments)
+        new.backup.restoreMomentImage(images.single())
+        File(new.files, "kuro_moments/shown.jpg").readText() shouldBe "shown"
+    }
+
     private inner class Install(secretIds: Set<Long> = emptySet()) {
         private val preferences = InMemoryPreferenceStore()
         private val secretShelfManager = mockk<KuroSecretShelfManager> {
@@ -76,7 +101,10 @@ class KuroEntryBackupTest {
         val queue = KuroUpNextQueueStore(preferences, json)
         val bookmarks = KuroPageBookmarkStore(preferences, json)
         val moments = KuroMomentsStore(preferences, json)
+        val files: File = Files.createTempDirectory("kuro_entry_backup").toFile()
+        private val context = mockk<Context> { every { filesDir } returns files }
         val backup = KuroEntryBackup(
+            context = context,
             upNextQueueStore = queue,
             pageBookmarkStore = bookmarks,
             momentsStore = moments,

@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupMomentImage
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
@@ -98,6 +99,30 @@ class BackupStreamTest {
 
         val (entries, metadata) = read(input)
 
+        entries.map(::encode) shouldBe backup.backupManga.map(::encode)
+        encode(metadata) shouldBe encode(backup.copy(backupManga = emptyList()))
+    }
+
+    @Test
+    fun `moment images are handed over and stay out of the rest`() {
+        val backup = backup()
+        val sink = Buffer()
+        val writer = BackupWriter(sink, parser)
+        writer.writeMomentImage(BackupMomentImage("before.jpg", byteArrayOf(1, 2)))
+        backup.backupManga.forEach(writer::writeEntry)
+        writer.writeMomentImage(BackupMomentImage("after.jpg", byteArrayOf(3)))
+        writer.writeMetadata(backup.copy(backupManga = emptyList()))
+        val bytes = sink.readByteArray()
+
+        val images = mutableListOf<BackupMomentImage>()
+        val reader = BackupReader(Buffer().write(bytes), parser, images::add)
+        while (reader.nextEntry()) reader.skipEntry()
+
+        images.map { it.fileName to it.bytes.toList() } shouldBe listOf(
+            "before.jpg" to listOf<Byte>(1, 2),
+            "after.jpg" to listOf<Byte>(3),
+        )
+        val (entries, metadata) = read(bytes)
         entries.map(::encode) shouldBe backup.backupManga.map(::encode)
         encode(metadata) shouldBe encode(backup.copy(backupManga = emptyList()))
     }

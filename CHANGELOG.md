@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Backups now hold the pictures of your saved moments too
 - Browse by genre straight from Discover, starting with the genres you read most
 - Move extensions installed as phone apps into Kuro, so they no longer show in your app list
 - Add every extension of a language at once with "Add all"

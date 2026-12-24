@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup
 
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupMomentImage
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -28,6 +29,14 @@ class BackupWriter(
         isEmpty = false
     }
 
+    fun writeMomentImage(image: BackupMomentImage) {
+        val bytes = parser.encodeToByteArray(BackupMomentImage.serializer(), image)
+        sink.writeVarint(MOMENT_IMAGE_TAG)
+        sink.writeVarint(bytes.size.toLong())
+        sink.write(bytes)
+        isEmpty = false
+    }
+
     /**
      * Writes the other fields after the entries, as [metadata] without entries of its own.
      */
@@ -39,14 +48,15 @@ class BackupWriter(
 }
 
 /**
- * Reads an encoded [Backup] one entry at a time. Every other field is set aside for [readMetadata], wherever it
- * appears.
+ * Reads an encoded [Backup] one entry at a time. Images of moments are handed over as they come, or skipped, and
+ * every other field is set aside for [readMetadata], wherever it appears.
  *
  * Malformed or truncated input throws an [IOException].
  */
 class BackupReader(
     private val source: BufferedSource,
     private val parser: ProtoBuf,
+    private val onMomentImage: ((BackupMomentImage) -> Unit)? = null,
 ) {
     private val metadata = Buffer()
     private var entryLength = NO_ENTRY
@@ -67,6 +77,16 @@ class BackupReader(
             if (tag == ENTRY_TAG) {
                 entryLength = source.readLength()
                 return true
+            }
+
+            if (tag == MOMENT_IMAGE_TAG) {
+                val length = source.readLength()
+                if (onMomentImage == null) {
+                    source.skip(length)
+                } else {
+                    onMomentImage(decode(BackupMomentImage.serializer(), source.readByteArray(length)))
+                }
+                continue
             }
 
             metadata.writeVarint(tag)
@@ -154,5 +174,8 @@ private const val WIRE_TYPE_FIXED32 = 5
 
 // Backup.backupManga is field 1, and each entry is length-delimited
 private const val ENTRY_TAG = 1L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
+
+// Far from the numbers in use by Backup, which other apps share
+private const val MOMENT_IMAGE_TAG = 4000L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
 
 private const val NO_ENTRY = -1L

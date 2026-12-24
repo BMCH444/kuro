@@ -1,15 +1,21 @@
 package eu.kanade.domain.kuro
 
+import android.content.Context
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
+import eu.kanade.tachiyomi.data.backup.models.BackupMomentImage
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
+import eu.kanade.tachiyomi.data.kuro.KuroMomentImageSaver
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.Json
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 
 /** Backs up the preferences that hold manga and chapter ids, together with what those ids stand for. */
 @Inject
 class KuroEntryBackup(
+    private val context: Context,
     private val upNextQueueStore: KuroUpNextQueueStore,
     private val pageBookmarkStore: KuroPageBookmarkStore,
     private val momentsStore: KuroMomentsStore,
@@ -41,6 +47,24 @@ class KuroEntryBackup(
             REFS_KEY to json.encodeToString(refs),
         )
             .map { (key, value) -> BackupPreference(key, StringPreferenceValue(value)) }
+    }
+
+    fun momentImages(includeSecretManga: Boolean): Flow<BackupMomentImage> = flow {
+        val secretIds = if (includeSecretManga) {
+            emptySet()
+        } else {
+            secretShelfManager.secretMangaIds(getLibraryManga)
+        }
+        momentsStore.getAllSnapshot()
+            .filterNot { it.mangaId in secretIds }
+            .map { KuroMomentImageSaver.resolveImageFile(context, it.imageFileName) }
+            .filter { it.isFile }
+            .forEach { emit(BackupMomentImage(it.name, it.readBytes())) }
+    }
+
+    fun restoreMomentImage(image: BackupMomentImage) {
+        val isWanted = momentsStore.getAllSnapshot().any { it.imageFileName == image.fileName }
+        if (isWanted) KuroMomentImageSaver.resolveImageFile(context, image.fileName).writeBytes(image.bytes)
     }
 
     /** Has to run after the library is restored, as it looks the entries up there. */

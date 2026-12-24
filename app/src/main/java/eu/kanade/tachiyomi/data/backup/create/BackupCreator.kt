@@ -6,6 +6,7 @@ import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import eu.kanade.domain.kuro.KuroEntryBackup
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.BackupWriter
@@ -55,6 +56,7 @@ class BackupCreator(
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
     private val backupFileValidator: BackupFileValidator,
+    private val kuroEntryBackup: KuroEntryBackup,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -99,6 +101,10 @@ class BackupCreator(
                     backupManga.collect { manga ->
                         writer.writeEntry(manga)
                         sourceIds += manga.source
+                    }
+                    if (options.appSettings) {
+                        kuroEntryBackup.momentImages(includeSecretManga = options.privateSettings)
+                            .collect(writer::writeMomentImage)
                     }
                     writer.writeMetadata(
                         Backup(

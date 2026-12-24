@@ -157,6 +157,7 @@ class BackupRestorer(
         if (options.appSettings) {
             try {
                 kuroEntryBackup.restore(backup.backupPreferences)
+                backupDecoder.decodeMomentImages(uri, kuroEntryBackup::restoreMomentImage)
             } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 errors.add(Date() to "Error restoring Up Next, page bookmarks and moments: ${e.message}")
