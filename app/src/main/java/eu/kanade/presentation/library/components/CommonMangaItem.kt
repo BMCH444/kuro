@@ -338,18 +338,12 @@ private fun GridItemSelectable(
                     if (isSelected) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f)
+                        Color.Transparent
                     },
                 )
                 .border(
-                    border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
-                        },
-                    ),
+                    width = 2.dp,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = cardShape,
                 )
                 .combinedClickable(

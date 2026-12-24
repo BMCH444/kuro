@@ -43,6 +43,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Show three covers per row with the title below them in the library and sources by default, without a frame around each cover
 - Make read chapters in Updates easier to read
 - Simplify Home: a larger resume button, four shortcuts in place of a long row, and no manga shown twice
 - Use a solid bottom bar that names every tab, instead of one floating over the page
