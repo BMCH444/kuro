@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
@@ -121,6 +122,7 @@ fun kuroHeroHeight(): Dp {
     val windowSize = LocalWindowInfo.current.containerSize
     return with(LocalDensity.current) {
         min(windowSize.width.toDp() * HERO_HEIGHT_TO_WIDTH, windowSize.height.toDp() * HERO_MAX_WINDOW_FRACTION)
+            .coerceAtLeast(HeroMinHeight)
     }
 }
 
@@ -141,6 +143,8 @@ internal fun heroScrim(
     endY = endY,
 )
 
+// Leaves room for the top bar and the title on a phone held sideways
+private val HeroMinHeight = 260.dp
 private const val HERO_HEIGHT_TO_WIDTH = 1.25f
 private const val HERO_MAX_WINDOW_FRACTION = 0.58f
 private const val MIN_COVER_WIDTH_FRACTION = 0.4f
