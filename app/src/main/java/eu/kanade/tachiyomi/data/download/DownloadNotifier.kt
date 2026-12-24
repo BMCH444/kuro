@@ -74,7 +74,7 @@ class DownloadNotifier(
      * @param download download object containing download information.
      */
     @Synchronized
-    fun onProgressChange(download: Download, speedText: String? = null) {
+    fun onProgressChange(download: Download, speedText: String? = null, hideTitle: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
         val isComplete = download.downloadedImages == download.pages?.size
         if (!isComplete && now - lastProgressNotificationTime < PROGRESS_NOTIFICATION_INTERVAL_MS) return
@@ -94,11 +94,13 @@ class DownloadNotifier(
                     context.stringResource(MR.strings.action_pause),
                     NotificationReceiver.pauseDownloadsPendingBroadcast(context),
                 )
-                addAction(
-                    MaterialSymbolsR.drawable.rounded_book,
-                    context.stringResource(MR.strings.action_show_manga),
-                    NotificationReceiver.openEntryPendingActivity(context, download.manga.id),
-                )
+                if (!hideTitle) {
+                    addAction(
+                        MaterialSymbolsR.drawable.rounded_book,
+                        context.stringResource(MR.strings.action_show_manga),
+                        NotificationReceiver.openEntryPendingActivity(context, download.manga.id),
+                    )
+                }
             }
 
             val baseProgressText = context.stringResource(
@@ -112,7 +114,7 @@ class DownloadNotifier(
                 baseProgressText
             }
 
-            if (preferences.hideNotificationContent.get()) {
+            if (hideTitle || preferences.hideNotificationContent.get()) {
                 setContentTitle(downloadingProgressText)
                 setContentText(null)
             } else {

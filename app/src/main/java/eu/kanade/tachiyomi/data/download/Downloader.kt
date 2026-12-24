@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.chapter.model.toSChapter
 import eu.kanade.domain.manga.model.getComicInfo
+import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -95,6 +96,7 @@ class Downloader(
     private val getTracks: GetTracks,
     private val store: DownloadStore,
     private val notifier: DownloadNotifier,
+    private val secretShelfManager: KuroSecretShelfManager,
 ) {
     /**
      * Queue where active downloads are kept.
@@ -434,32 +436,23 @@ class Downloader(
      * @param pagesStarted completed once every page has a slot.
      */
     private suspend fun downloadChapter(download: Download, slots: Semaphore, pagesStarted: CompletableDeferred<Unit>) {
+        val isSecret = isSecret(download.manga)
         if (!smartDownloadManager.ensureStorageCapacity(download.manga.id, download.chapter.id)) {
             download.status = Download.State.ERROR
-            notifier.onError(
-                context.stringResource(MR.strings.kuro_dl_storage_cap_reached),
-                download.chapter.name,
-                download.manga.title,
-                download.manga.id,
-            )
+            notifyError(download, context.stringResource(MR.strings.kuro_dl_storage_cap_reached))
             return
         }
 
         val mangaDir = provider.getMangaDir(download.manga.title, download.source).getOrElse { e ->
             download.status = Download.State.ERROR
-            notifier.onError(e.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifyError(download, e.message)
             return
         }
 
         val availSpace = DiskUtil.getAvailableStorageSpace(mangaDir)
         if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
             download.status = Download.State.ERROR
-            notifier.onError(
-                context.stringResource(MR.strings.download_insufficient_space),
-                download.chapter.name,
-                download.manga.title,
-                download.manga.id,
-            )
+            notifyError(download, context.stringResource(MR.strings.download_insufficient_space))
             return
         }
 
@@ -519,7 +512,7 @@ class Downloader(
                         downloadMetrics.updateQueueSnapshot(queueState.value, isRunning)
                         val speed = downloadMetrics.snapshot.value.bytesPerSecond
                         val speedText = if (speed > 0L) KuroDownloadMetrics.formatSpeed(speed) else null
-                        notifier.onProgressChange(download, speedText)
+                        notifier.onProgressChange(download, speedText, hideTitle = isSecret)
                     }.invokeOnCompletion { slots.release() }
                 }
                 pagesStarted.complete(Unit)
@@ -578,7 +571,20 @@ class Downloader(
             // If the page list threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = Download.State.ERROR
-            notifier.onError(error.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifyError(download, error.message)
+        }
+    }
+
+    private suspend fun isSecret(manga: Manga): Boolean {
+        val shelf = secretShelfManager.currentFilterState()
+        return shelf.isActive && shelf.isHidden(manga.id, getCategories.await(manga.id).map { it.id })
+    }
+
+    private suspend fun notifyError(download: Download, error: String?) {
+        if (isSecret(download.manga)) {
+            notifier.onError(error)
+        } else {
+            notifier.onError(error, download.chapter.name, download.manga.title, download.manga.id)
         }
     }
 
@@ -621,7 +627,7 @@ class Downloader(
             // Mark this page as error and allow to download the remaining
             page.progress = 0
             page.status = Page.State.Error(e)
-            notifier.onError(e.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifyError(download, e.message)
         }
     }
 
