@@ -20,6 +20,8 @@ import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.util.system.logcat
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 
 @Serializable
 data class KuroReadingSession(
@@ -71,6 +73,7 @@ class KuroReadingSessionStore(
         scope.launch(Dispatchers.IO) {
             fileMutex.withLock {
                 ensureLoadedLocked()
+                if (!loaded) return@withLock
                 val updated = (_sessions.value + entry).let { list ->
                     if (list.size > MAX_SESSIONS) list.takeLast(MAX_SESSIONS) else list
                 }
@@ -106,17 +109,23 @@ class KuroReadingSessionStore(
 
     private fun ensureLoadedLocked() {
         if (loaded) return
-        loaded = true
         // No exists() pre-check: AtomicFile also recovers from its backup/new files after an interrupted write.
-        val raw = runCatching {
+        val raw = try {
             AtomicFile(sessionsFile).openRead().use { it.readBytes().decodeToString() }
-        }.getOrElse { e ->
-            if (e !is java.io.FileNotFoundException) {
-                logcat(LogPriority.ERROR, e) { "Failed to read Kuro reading sessions" }
-            }
+        } catch (_: FileNotFoundException) {
             ""
+        } catch (e: IOException) {
+            // Left unloaded, so the sessions that couldn't be read aren't overwritten
+            logcat(LogPriority.ERROR, e) { "Failed to read Kuro reading sessions" }
+            return
         }
-        _sessions.value = decode(json, raw)
+        val sessions = decodeOrNull(json, raw)
+        if (sessions == null) {
+            logcat(LogPriority.ERROR) { "Kuro reading sessions are corrupt, keeping a copy" }
+            sessionsFile.copyTo(File(sessionsFile.parentFile, "$SESSIONS_FILE_NAME.corrupt"), overwrite = true)
+        }
+        _sessions.value = sessions.orEmpty()
+        loaded = true
     }
 
     private fun writeLocked(list: List<KuroReadingSession>) {
@@ -138,10 +147,12 @@ class KuroReadingSessionStore(
         }
 
         fun decode(json: Json, raw: String): List<KuroReadingSession> {
+            return decodeOrNull(json, raw).orEmpty()
+        }
+
+        private fun decodeOrNull(json: Json, raw: String): List<KuroReadingSession>? {
             if (raw.isBlank()) return emptyList()
-            return runCatching {
-                json.decodeFromString<List<KuroReadingSession>>(raw)
-            }.getOrElse { emptyList() }
+            return runCatching { json.decodeFromString<List<KuroReadingSession>>(raw) }.getOrNull()
         }
     }
 }
