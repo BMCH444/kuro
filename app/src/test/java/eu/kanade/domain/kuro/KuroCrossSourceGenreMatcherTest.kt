@@ -2,8 +2,8 @@ package eu.kanade.domain.kuro
 
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.collections.shouldContain
-import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -101,11 +101,74 @@ class KuroCrossSourceGenreMatcherTest {
     }
 
     @Test
-    fun `extractGenreLabels returns genre filters and skips status group`() {
-        val filters = FilterList(
-            TestGroup("الحالة", listOf(TestCheckBox("مستمر"), TestCheckBox("مكتمل"))),
-            TestGroup("التصنيفات", listOf(TestCheckBox("أكشن"), TestTriState("فانتازيا"))),
-        )
-        KuroCrossSourceGenreMatcher.extractGenreLabels(filters) shouldContainExactly listOf("أكشن", "فانتازيا")
+    fun `understands accents plurals counts and other languages`() {
+        mapOf(
+            "Comédie" to "comedy",
+            "Vampires" to "vampires",
+            "Martial-Arts (120)" to "martial_arts",
+            "الخيال العلمي" to "sci_fi",
+            "Sihir" to "magic",
+            "Боевые искусства" to "martial_arts",
+            "Manhua" to "manhua",
+        ).forEach { (label, id) -> KuroCrossSourceGenreMatcher.resolveCanonicalId(label) shouldBe id }
     }
+
+    @Test
+    fun `no spelling belongs to two genres`() {
+        KURO_GENRES.flatMap { it.aliasKeys }.shouldBeUnique()
+    }
+
+    @Test
+    fun `picks only the option that names the genre best`() {
+        val combined = TestCheckBox("Action & Adventure")
+        val war = TestCheckBox("War")
+        val military = TestCheckBox("Military")
+        val action = TestCheckBox("Action")
+        apply(FilterList(combined, war, military, action), included = setOf("action", "military"))
+        listOf(combined, war, military, action).map { it.state } shouldBe listOf(false, false, true, true)
+    }
+
+    @Test
+    fun `falls back to an option that names several genres`() {
+        val combined = TestCheckBox("أكشن ومغامرة")
+        val result = apply(FilterList(combined), included = setOf("action", "adventure"))
+        result.matchedIncluded shouldBe setOf("action", "adventure")
+        combined.state shouldBe true
+    }
+
+    @Test
+    fun `a dropdown takes one genre and reports the others as missing`() {
+        val select = TestSelect("Genre", arrayOf("All", "Action", "Romance"))
+        apply(FilterList(select), included = setOf("romance", "action")).matchedIncluded shouldBe setOf("romance")
+        select.state shouldBe 2
+    }
+
+    @Test
+    fun `leaves genres out through the source's own exclusion list`() {
+        val includedHorror = TestCheckBox("Horror")
+        val excludedHorror = TestCheckBox("Horror")
+        val filters = FilterList(
+            TestGroup("Genres", listOf(includedHorror)),
+            TestGroup("Exclude genres", listOf(excludedHorror)),
+        )
+        apply(filters, excluded = setOf("horror")).matchedExcluded shouldBe setOf("horror")
+        includedHorror.state shouldBe false
+        excludedHorror.state shouldBe true
+    }
+
+    @Test
+    fun `asks for every genre when the source lets it choose`() {
+        val mode = TestSelect("Included tags mode", arrayOf("OR", "AND"))
+        val genres = TestGroup("Tags", listOf(TestTriState("Action"), TestTriState("Drama")))
+        apply(FilterList(mode, genres), included = setOf("action"))
+        mode.state shouldBe 0
+        apply(FilterList(mode, genres), included = setOf("action", "drama"))
+        mode.state shouldBe 1
+    }
+
+    private fun apply(
+        filters: FilterList,
+        included: Set<String> = emptySet(),
+        excluded: Set<String> = emptySet(),
+    ) = KuroCrossSourceGenreMatcher.applyGenresToFilterList(filters, included, excluded)
 }

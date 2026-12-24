@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.kuro.KURO_GENRES
 import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroCrossSourceGenreMatcher
 import eu.kanade.domain.kuro.KuroGenreChipState
@@ -198,7 +199,7 @@ fun KuroGenreExploreContent(
 
 @Composable
 private fun genreLabel(genre: String): String {
-    val known = remember(genre) { KuroCrossSourceGenreMatcher.CANONICAL_GENRES.find { it.id == genre } }
+    val known = remember(genre) { KURO_GENRES.find { it.id == genre } }
     return known?.let { stringResource(it.labelRes) } ?: genre
 }
 

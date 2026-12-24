@@ -80,6 +80,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Find 29 more genres, such as reincarnation, vampires, cooking and villainess, on sources in more languages
 - Update extensions on their own when Kuro opens on Wi-Fi, and offer the rest in one card in Discover
 - Make source icons fill their place in Discover instead of looking small
 - Show the finished and next chapters as cards at the end of a chapter, with a button to go on

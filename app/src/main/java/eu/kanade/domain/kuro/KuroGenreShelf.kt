@@ -34,6 +34,6 @@ class KuroGenreShelf(
             }
             .groupingBy { it }
             .eachCount()
-        return KuroCrossSourceGenreMatcher.CANONICAL_GENRES.sortedByDescending { libraryCounts[it.id] ?: 0 }
+        return KURO_GENRES.sortedByDescending { libraryCounts[it.id] ?: 0 }
     }
 }

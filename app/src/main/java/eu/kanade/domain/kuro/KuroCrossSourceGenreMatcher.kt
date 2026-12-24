@@ -1,9 +1,7 @@
 package eu.kanade.domain.kuro
 
-import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
-import tachiyomi.i18n.MR
 
 enum class KuroGenreStatusFilter {
     ANY,
@@ -17,383 +15,154 @@ enum class KuroGenreChipState {
     EXCLUDE,
 }
 
-data class KuroCanonicalGenre(
-    val id: String,
-    val labelRes: StringResource,
-    val aliases: Set<String>,
-) {
-    val normalizedAliases: Set<String> by lazy {
-        (aliases + id).mapNotNullTo(HashSet()) { raw ->
-            KuroCrossSourceGenreMatcher.normalizeToken(raw).takeIf { it.isNotEmpty() }
-        }
-    }
-}
-
 data class KuroFilterMatchResult(
     val matchedIncluded: Set<String>,
     val matchedExcluded: Set<String>,
     val matchedStatus: Boolean,
-    val displayMatchedLabels: List<String>,
 ) {
     val hasNativeMatch: Boolean
         get() = matchedIncluded.isNotEmpty() || matchedExcluded.isNotEmpty() || matchedStatus
 }
 
+/** Finds the genres asked for among the filters of any source, whatever its language and spelling. */
 object KuroCrossSourceGenreMatcher {
 
-    val CANONICAL_GENRES: List<KuroCanonicalGenre> = listOf(
-        genre("action", MR.strings.kuro_genre_tag_action, "action", "اكشن", "قوة", "قتال", "baston"),
-        genre("fantasy", MR.strings.kuro_genre_tag_fantasy, "fantasy", "فانتازيا", "فنتازيا", "خيال", "fantaisie"),
-        genre("adventure", MR.strings.kuro_genre_tag_adventure, "adventure", "مغامرة", "مغامرات", "aventure"),
-        genre(
-            "romance",
-            MR.strings.kuro_genre_tag_romance,
-            "romance",
-            "رومانسي",
-            "رومانسية",
-            "رومنسي",
-            "رومانس",
-            "حب",
-            "romantic",
-        ),
-        genre("comedy", MR.strings.kuro_genre_tag_comedy, "comedy", "كوميديا", "كوميدي", "comedie", "humour"),
-        genre("drama", MR.strings.kuro_genre_tag_drama, "drama", "دراما", "درامي", "drame"),
-        genre(
-            "isekai",
-            MR.strings.kuro_genre_tag_isekai,
-            "isekai",
-            "إيسيكاي",
-            "ايسيكاي",
-            "عالم اخر",
-            "reincarnation",
-        ),
-        genre(
-            "martial_arts",
-            MR.strings.kuro_genre_tag_martial_arts,
-            "martial arts",
-            "martialart",
-            "فنون قتالية",
-            "قتالية",
-            "موريم",
-            "murim",
-        ),
-        genre(
-            "sci_fi",
-            MR.strings.kuro_genre_tag_sci_fi,
-            "sci fi",
-            "scifi",
-            "science fiction",
-            "خيال علمي",
-        ),
-        genre("mystery", MR.strings.kuro_genre_tag_mystery, "mystery", "غموض", "غامض", "الغاز", "mystere"),
-        genre("horror", MR.strings.kuro_genre_tag_horror, "horror", "رعب", "horreur"),
-        genre(
-            "supernatural",
-            MR.strings.kuro_genre_tag_supernatural,
-            "supernatural",
-            "خارق للطبيعة",
-            "خارق",
-            "surnaturel",
-        ),
-        genre(
-            "psychological",
-            MR.strings.kuro_genre_tag_psychological,
-            "psychological",
-            "نفسي",
-            "نفسية",
-            "psychologique",
-        ),
-        genre(
-            "slice_of_life",
-            MR.strings.kuro_genre_tag_slice_of_life,
-            "slice of life",
-            "sliceoflife",
-            "شريحة من الحياة",
-            "حياة يومية",
-            "tranche de vie",
-        ),
-        genre(
-            "school_life",
-            MR.strings.kuro_genre_tag_school_life,
-            "school life",
-            "school",
-            "حياة مدرسية",
-            "مدرسي",
-            "مدرسة",
-            "ecole",
-        ),
-        genre("historical", MR.strings.kuro_genre_tag_historical, "historical", "history", "تاريخي", "تاريخ"),
-        genre("sports", MR.strings.kuro_genre_tag_sports, "sports", "sport", "رياضة", "رياضي"),
-        genre("seinen", MR.strings.kuro_genre_tag_seinen, "seinen", "سينين", "سينن"),
-        genre("shounen", MR.strings.kuro_genre_tag_shounen, "shounen", "shonen", "شونين", "شونن"),
-        genre("shoujo", MR.strings.kuro_genre_tag_shoujo, "shoujo", "shojo", "شوجو"),
-        genre("mecha", MR.strings.kuro_genre_tag_mecha, "mecha", "ميكا", "الات"),
-        genre("tragedy", MR.strings.kuro_genre_tag_tragedy, "tragedy", "تراجيدي", "تراجيديا", "ماساة", "tragedie"),
-        genre("magic", MR.strings.kuro_genre_tag_magic, "magic", "سحر", "سحري", "magie"),
-        genre("manhwa", MR.strings.kuro_genre_tag_manhwa, "manhwa", "مانهوا", "مانوا"),
-    )
+    private val genresById = KURO_GENRES.associateBy { it.id }
+    private val genreIdsByKey = KURO_GENRES
+        .flatMap { genre -> genre.aliasKeys.map { it to genre.id } }
+        .toMap()
 
-    private val canonicalById = CANONICAL_GENRES.associateBy { it.id }
+    fun resolveCanonicalId(rawTag: String): String? = genreIdsByKey[rawTag.genreKey()]
 
-    private val ongoingTokens = setOf(
-        "ongoing",
-        "publishing",
-        "releasing",
-        "مستمر",
-        "مستمرة",
-        "en cours",
-    ).map { normalizeToken(it) }.toSet()
+    fun normalizeToken(raw: String): String = normalizeGenreLabel(raw)
 
-    private val completedTokens = setOf(
-        "completed",
-        "complete",
-        "finished",
-        "مكتمل",
-        "مكتملة",
-        "منتهي",
-        "منتهية",
-        "termine",
-    ).map { normalizeToken(it) }.toSet()
+    /** Whether any of [labels], as a source names them, is one of [genres]. */
+    fun containsAny(labels: List<String>, genres: Set<String>): Boolean = genres.any { labels.hasGenre(it) }
 
-    private val statusGroupTokens = setOf(
-        "status",
-        "حالة",
-        "الحالة",
-        "الحاله",
-        "publication status",
-        "statut",
-        "estado",
-    ).map { normalizeToken(it) }.toSet()
-
-    fun resolveCanonicalId(rawTag: String): String? {
-        val norm = normalizeToken(rawTag)
-        if (norm.isEmpty()) return null
-        return CANONICAL_GENRES.firstOrNull { matchesAlias(norm, it.normalizedAliases) }?.id
+    private fun List<String>.hasGenre(genre: String): Boolean {
+        val keys = keysOf(genre)
+        return any { label -> rankOf(label, keys) != null }
     }
 
-    fun resolveAliasSet(genreKeyOrLabel: String): Set<String> {
-        canonicalById[genreKeyOrLabel]?.let { return it.normalizedAliases }
-        resolveCanonicalId(genreKeyOrLabel)?.let { id ->
-            canonicalById[id]?.let { return it.normalizedAliases }
-        }
-        val norm = normalizeToken(genreKeyOrLabel)
-        return if (norm.isEmpty()) emptySet() else setOf(norm)
-    }
-
-    fun normalizeToken(raw: String): String {
-        val sb = StringBuilder(raw.length)
-        var lastWasSpace = true
-        for (ch in raw) {
-            if (ch in '\u064B'..'\u065F' || ch == '\u0670' || ch == '\u0640') {
-                continue
-            }
-            val mapped = when (ch) {
-                'أ', 'إ', 'آ' -> 'ا'
-                'ة' -> 'ه'
-                'ى', 'ئ' -> 'ي'
-                'ؤ' -> 'و'
-                '-', '_', '/', '.', '\'', '’', '(', ')', ',', ':' -> ' '
-                else -> ch.lowercaseChar()
-            }
-            if (mapped.isWhitespace()) {
-                if (!lastWasSpace) {
-                    sb.append(' ')
-                    lastWasSpace = true
-                }
-            } else {
-                sb.append(mapped)
-                lastWasSpace = false
-            }
-        }
-        return sb.toString().trim()
-    }
-
+    /**
+     * Sets [filters] to look for the genres. Each genre picks the one option that names it best, as picking every
+     * option close to it would leave sources that want all of them at once with nothing to show.
+     */
     fun applyGenresToFilterList(
         filters: FilterList,
         includedGenres: Set<String>,
         excludedGenres: Set<String>,
         statusFilter: KuroGenreStatusFilter = KuroGenreStatusFilter.ANY,
     ): KuroFilterMatchResult {
-        val includeMap = includedGenres.associateWith { resolveAliasSet(it) }
-            .filterValues { it.isNotEmpty() }
-        val excludeMap = excludedGenres.associateWith { resolveAliasSet(it) }
-            .filterValues { it.isNotEmpty() }
+        val options = filters.flatMap { it.options() }
+        val (statusOptions, genreOptions) = options.partition { it.isStatus }
 
-        val matchedInclude = LinkedHashSet<String>()
-        val matchedExclude = LinkedHashSet<String>()
-        val matchedLabels = LinkedHashSet<String>()
-        var matchedStatus = false
-
-        fun visit(item: Filter<*>, inStatusContainer: Boolean) {
-            when (item) {
-                is Filter.Sort, is Filter.Header, is Filter.Separator, is Filter.Text -> Unit
-                is Filter.Group<*> -> {
-                    val isStatusGroup = inStatusContainer || isStatusLabel(item.name)
-                    item.state.forEach { child ->
-                        if (child is Filter<*>) {
-                            visit(child, isStatusGroup)
-                        }
-                    }
-                }
-                is Filter.CheckBox -> {
-                    val labelNorm = normalizeToken(item.name)
-                    if (labelNorm.isEmpty()) return
-                    val incHit = findMatchingKey(labelNorm, includeMap)
-                    if (incHit != null) {
-                        item.state = true
-                        matchedInclude += incHit
-                        matchedLabels += item.name
-                        return
-                    }
-                    if (statusFilter != KuroGenreStatusFilter.ANY &&
-                        matchesStatusToken(labelNorm, statusFilter, inStatusContainer)
-                    ) {
-                        item.state = true
-                        matchedStatus = true
-                    }
-                }
-                is Filter.TriState -> {
-                    val labelNorm = normalizeToken(item.name)
-                    if (labelNorm.isEmpty()) return
-                    val incHit = findMatchingKey(labelNorm, includeMap)
-                    if (incHit != null) {
-                        item.state = Filter.TriState.STATE_INCLUDE
-                        matchedInclude += incHit
-                        matchedLabels += item.name
-                        return
-                    }
-                    val excHit = findMatchingKey(labelNorm, excludeMap)
-                    if (excHit != null) {
-                        item.state = Filter.TriState.STATE_EXCLUDE
-                        matchedExclude += excHit
-                        matchedLabels += "-${item.name}"
-                        return
-                    }
-                    if (statusFilter != KuroGenreStatusFilter.ANY &&
-                        matchesStatusToken(labelNorm, statusFilter, inStatusContainer)
-                    ) {
-                        item.state = Filter.TriState.STATE_INCLUDE
-                        matchedStatus = true
-                    }
-                }
-                is Filter.Select<*> -> {
-                    val values = item.values
-                    if (isStatusLabel(item.name) && statusFilter != KuroGenreStatusFilter.ANY) {
-                        val idx = values.indexOfFirst { v ->
-                            val norm = normalizeToken(v?.toString().orEmpty())
-                            matchesStatusToken(norm, statusFilter, explicitStatusGroup = true)
-                        }
-                        if (idx >= 0) {
-                            item.state = idx
-                            matchedStatus = true
-                        }
-                        return
-                    }
-                    for ((key, aliases) in includeMap) {
-                        if (key in matchedInclude) continue
-                        val keyNorm = normalizeToken(key)
-                        val exactIdx = values.indexOfFirst { v ->
-                            val norm = normalizeToken(v?.toString().orEmpty())
-                            norm.isNotEmpty() && norm == keyNorm
-                        }
-                        val idx = if (exactIdx >= 0) {
-                            exactIdx
-                        } else {
-                            values.indexOfFirst { v ->
-                                val norm = normalizeToken(v?.toString().orEmpty())
-                                norm.isNotEmpty() && matchesAlias(norm, aliases)
-                            }
-                        }
-                        if (idx >= 0) {
-                            item.state = idx
-                            matchedInclude += key
-                            matchedLabels += values[idx]?.toString().orEmpty()
-                            break
-                        }
-                    }
-                }
-            }
+        fun choose(genre: String, choice: Choice): Boolean {
+            val keys = keysOf(genre)
+            return genreOptions
+                .mapNotNull { option -> rankOf(option.label, keys)?.let { rank -> rank to option } }
+                .sortedBy { (rank, _) -> rank }
+                .any { (_, option) -> option.choose(choice) }
         }
 
-        filters.forEach { visit(it, inStatusContainer = false) }
-        return KuroFilterMatchResult(
-            matchedIncluded = matchedInclude,
-            matchedExcluded = matchedExclude,
-            matchedStatus = matchedStatus,
-            displayMatchedLabels = matchedLabels.filter { it.isNotBlank() },
-        )
-    }
-
-    fun extractGenreLabels(filters: FilterList): List<String> {
-        val labels = LinkedHashSet<String>()
-        fun collect(item: Filter<*>, inStatus: Boolean) {
-            when (item) {
-                is Filter.Group<*> -> {
-                    val statusGrp = inStatus || isStatusLabel(item.name)
-                    item.state.forEach { child ->
-                        if (child is Filter<*>) collect(child, statusGrp)
-                    }
-                }
-                is Filter.CheckBox -> if (!inStatus && item.name.isNotBlank()) labels += item.name
-                is Filter.TriState -> if (!inStatus && item.name.isNotBlank()) labels += item.name
-                else -> Unit
-            }
+        val matchedIncluded = includedGenres.filterTo(LinkedHashSet()) { choose(it, Choice.Include) }
+        val matchedExcluded = excludedGenres.filterTo(LinkedHashSet()) { choose(it, Choice.Exclude) }
+        val statusWords = when (statusFilter) {
+            KuroGenreStatusFilter.ANY -> emptySet()
+            KuroGenreStatusFilter.ONGOING -> ONGOING_WORDS
+            KuroGenreStatusFilter.COMPLETED -> COMPLETED_WORDS
         }
-        filters.forEach { collect(it, inStatus = false) }
-        return labels.toList()
+        val matchedStatus =
+            statusOptions.any { it.label.hasWord(statusWords) && it.choose(Choice.Include) } ||
+                genreOptions.any { normalizeToken(it.label) in statusWords && it.choose(Choice.Include) }
+
+        if (matchedIncluded.size > 1) filters.forEach { it.requireEveryGenre() }
+        return KuroFilterMatchResult(matchedIncluded, matchedExcluded, matchedStatus)
     }
 
-    private fun findMatchingKey(
-        normalizedLabel: String,
-        candidates: Map<String, Set<String>>,
-    ): String? {
-        for ((key, aliases) in candidates) {
-            if (matchesAlias(normalizedLabel, aliases)) return key
-        }
-        return null
+    private fun keysOf(genre: String): List<String> {
+        val known = genresById[genre] ?: genresById[resolveCanonicalId(genre)]
+        return known?.aliasKeys?.toList() ?: listOf(genre.genreKey()).filter { it.isNotEmpty() }
     }
 
-    private fun matchesAlias(normalizedLabel: String, aliases: Set<String>): Boolean {
-        return normalizedLabel in aliases || normalizedLabel.removePrefix(ARABIC_ARTICLE) in aliases
+    /** How well [label] names the genre spelled as [keys], the lower the better, or null when it is another genre. */
+    private fun rankOf(label: String, keys: List<String>): Int? {
+        val wholeRank = keys.indexOf(label.genreKey())
+        if (wholeRank >= 0) return wholeRank
+        val partRank = label.genreParts().map { keys.indexOf(it.genreKey()) }.filter { it >= 0 }.minOrNull()
+        return partRank?.let { it + keys.size }
     }
 
-    /** Whether any of [labels], as a source names them, is one of [genres]. */
-    fun containsAny(labels: List<String>, genres: Set<String>): Boolean {
-        val aliasSets = genres.map(::resolveAliasSet)
-        return labels.any { label ->
-            val normalizedLabel = normalizeToken(label)
-            aliasSets.any { matchesAlias(normalizedLabel, it) }
-        }
-    }
+    private enum class Choice { Include, Exclude }
 
-    private fun isStatusLabel(name: String): Boolean {
-        val norm = normalizeToken(name)
-        return norm in statusGroupTokens || statusGroupTokens.any { token -> norm.contains(token) }
-    }
-
-    private fun matchesStatusToken(
-        normalizedLabel: String,
-        statusFilter: KuroGenreStatusFilter,
-        explicitStatusGroup: Boolean,
-    ): Boolean {
-        val targetSet = when (statusFilter) {
-            KuroGenreStatusFilter.ANY -> return false
-            KuroGenreStatusFilter.ONGOING -> ongoingTokens
-            KuroGenreStatusFilter.COMPLETED -> completedTokens
-        }
-        if (normalizedLabel in targetSet) return true
-        return explicitStatusGroup && targetSet.any { token -> normalizedLabel.contains(token) }
-    }
-
-    private fun genre(
-        id: String,
-        labelRes: StringResource,
-        vararg aliases: String,
-    ): KuroCanonicalGenre = KuroCanonicalGenre(
-        id = id,
-        labelRes = labelRes,
-        aliases = aliases.toSet(),
+    /** One thing a source lets its catalogue be narrowed down to. [choose] tells whether the filter allowed it. */
+    private class FilterOption(
+        val label: String,
+        val isStatus: Boolean,
+        val choose: (Choice) -> Boolean,
     )
-}
 
-private const val ARABIC_ARTICLE = "ال"
+    private fun Filter<*>.options(isStatus: Boolean = false, isExclusion: Boolean = false): List<FilterOption> {
+        val isStatusFilter = isStatus || name.hasWord(STATUS_WORDS)
+        val isExclusionFilter = isExclusion || name.hasWord(EXCLUSION_WORDS)
+        val onlyChoice = if (isExclusionFilter) Choice.Exclude else Choice.Include
+        return when (this) {
+            is Filter.Group<*> ->
+                state
+                    .filterIsInstance<Filter<*>>()
+                    .flatMap { it.options(isStatusFilter, isExclusionFilter) }
+            is Filter.CheckBox -> listOf(
+                FilterOption(name, isStatus) { choice ->
+                    (choice == onlyChoice).also { isAllowed -> if (isAllowed) state = true }
+                },
+            )
+            is Filter.TriState -> listOf(
+                FilterOption(name, isStatus) { choice ->
+                    val wanted = when (choice) {
+                        Choice.Include -> Filter.TriState.STATE_INCLUDE
+                        Choice.Exclude -> Filter.TriState.STATE_EXCLUDE
+                    }
+                    if (isIgnored()) state = wanted
+                    state == wanted
+                },
+            )
+            is Filter.Select<*> -> {
+                var chosenIndex: Int? = null
+                values.mapIndexed { index, value ->
+                    FilterOption(value.toString(), isStatusFilter) { choice ->
+                        val isAllowed = choice == onlyChoice && (chosenIndex == null || chosenIndex == index)
+                        if (isAllowed) {
+                            chosenIndex = index
+                            state = index
+                        }
+                        isAllowed
+                    }
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /** Some sources ask whether a title needs all the genres or any of them. */
+    private fun Filter<*>.requireEveryGenre() {
+        when (this) {
+            is Filter.Group<*> -> state.filterIsInstance<Filter<*>>().forEach { it.requireEveryGenre() }
+            is Filter.Select<*> -> {
+                val choices = values.map { normalizeToken(it.toString()) }
+                val everyIndex = choices.indexOf("and")
+                if (everyIndex >= 0 && "or" in choices && !name.hasWord(EXCLUSION_WORDS)) state = everyIndex
+            }
+            else -> Unit
+        }
+    }
+
+    private fun String.hasWord(words: Set<String>): Boolean = normalizeToken(this).split(' ').any { it in words }
+
+    private val ONGOING_WORDS =
+        setOf("ongoing", "publishing", "releasing", "مستمر", "مستمره", "cours", "emision", "andamento", "berjalan")
+    private val COMPLETED_WORDS =
+        setOf("completed", "complete", "finished", "مكتمل", "مكتمله", "منتهي", "منتهيه", "termine", "completo", "tamat")
+    private val STATUS_WORDS = setOf("status", "state", "حاله", "الحاله", "statut", "estado", "durum", "статус")
+    private val EXCLUSION_WORDS =
+        setOf("exclude", "excluded", "exclusion", "without", "استبعاد", "بدون", "excluir", "exclure", "sans", "sem")
+}
