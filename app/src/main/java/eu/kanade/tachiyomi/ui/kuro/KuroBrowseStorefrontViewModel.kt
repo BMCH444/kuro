@@ -376,7 +376,7 @@ class KuroBrowseStorefrontViewModel(
         } else {
             libraryPreferences.portraitColumns
         }.get()
-        return if (columns == 0) GridCells.Adaptive(148.dp) else GridCells.Fixed(columns)
+        return if (columns == 0) GridCells.Adaptive(104.dp) else GridCells.Fixed(columns)
     }
 
     fun getColumnCount(orientation: Int): Int {
@@ -386,7 +386,7 @@ class KuroBrowseStorefrontViewModel(
         } else {
             libraryPreferences.portraitColumns
         }.get()
-        return if (columns == 0) 2 else columns.coerceIn(2, 4)
+        return if (columns == 0) 3 else columns.coerceIn(2, 4)
     }
 
     @Composable
@@ -450,28 +450,10 @@ class KuroBrowseStorefrontViewModel(
             }
 
             val needPopular = forceRefresh || cached == null || cached.popularItems.isEmpty()
-            val needLatest = catalogue.supportsLatest &&
-                (forceRefresh || cached == null || cached.latestItems.isEmpty())
+            if (!needPopular) return@launch
 
-            if (!needPopular && !needLatest) return@launch
-
-            if (needPopular) {
-                _state.update { it.copy(popularLoading = true, popularError = null) }
-            }
-            if (needLatest) {
-                _state.update { it.copy(latestLoading = true, latestError = null) }
-            }
-
-            if (needPopular) {
-                launch {
-                    fetchPopularPage(catalogue, page = 1, append = false)
-                }
-            }
-            if (needLatest) {
-                launch {
-                    fetchLatestPage(catalogue, page = 1, append = false)
-                }
-            }
+            _state.update { it.copy(popularLoading = true, popularError = null) }
+            fetchPopularPage(catalogue, page = 1, append = false)
         }
     }
 
@@ -703,16 +685,6 @@ class KuroBrowseStorefrontViewModel(
                     fetchFilteredPage(catalogue, current.filters, page = 1, append = false)
                 }
             }
-        }
-    }
-
-    /** Retries the inline Latest rail without switching the active storefront feed away from Popular. */
-    fun retryLatestFeed() {
-        val primaryId = _state.value.primarySource?.id ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val catalogue = sourceManager.getOrStub(primaryId)
-            _state.update { it.copy(latestLoading = true, latestError = null) }
-            fetchLatestPage(catalogue, page = 1, append = false)
         }
     }
 

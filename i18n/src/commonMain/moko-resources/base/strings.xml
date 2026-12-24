@@ -1718,15 +1718,4 @@
     <string name="kuro_moments_chapter_page">%1$s • p.%2$d</string>
     <string name="kuro_ai_error_ocr_failed">OCR processing failed</string>
     <string name="kuro_ai_error_translation_failed">Translation failed</string>
-    <string name="kuro_hub_library">In Library</string>
-    <string name="kuro_hub_streak">%1$dd streak</string>
-    <string name="kuro_hub_read_time">%1$s read</string>
-    <string name="kuro_manga_progress">Reading Progress: %1$d / %2$d</string>
-    <string name="kuro_browse_open_btn">Open</string>
-    <string name="kuro_browse_featured_label">Featured • #1 %1$s</string>
-    <string name="kuro_browse_see_all">See all</string>
-    <string name="kuro_browse_popular_on">Popular on %1$s</string>
-    <string name="kuro_browse_latest_on">Latest on %1$s</string>
-    <string name="kuro_browse_filtered_on">Filtered on %1$s</string>
-    <string name="kuro_browse_switch_site">Switch Site</string>
 </resources>

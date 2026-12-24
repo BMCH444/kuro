@@ -20,9 +20,9 @@ import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.kuro.KuroBrowseStorefrontScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import mihon.app.di.appGraph
-import mihon.core.navigation.BrowseExtensionsRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.ManageSourcesRoute
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -45,7 +45,7 @@ fun BrowseTab() {
         KuroBrowseStorefrontScreen(focusSearchTrigger = focusSearchTrigger)
 
         ResultEffect<BrowseShowExtensionsEvent> {
-            navigator.push(BrowseExtensionsRoute)
+            navigator.push(ManageSourcesRoute(showExtensions = true))
         }
 
         ResultEffect<Unit>(resultKey = TopLevelRoute.Browse.reselectEventKey) {

@@ -87,13 +87,10 @@ data class MigrationListRoute(
 data object SourcesFilterRoute : NavKey
 
 @Serializable
-data object BrowseExtensionsRoute : NavKey
+data class ManageSourcesRoute(val showExtensions: Boolean = false) : NavKey
 
 @Serializable
 data object BrowseMigrateRoute : NavKey
-
-@Serializable
-data object BrowseAllSourcesRoute : NavKey
 
 @Serializable
 data class SourcePreferencesRoute(val sourceId: Long) : NavKey

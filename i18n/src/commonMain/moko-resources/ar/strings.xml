@@ -1472,15 +1472,4 @@
     <string name="kuro_moments_chapter_page">%1$s • ص.%2$d</string>
     <string name="kuro_ai_error_ocr_failed">فشلت معالجة قراءة النص (OCR)</string>
     <string name="kuro_ai_error_translation_failed">فشلت الترجمة</string>
-    <string name="kuro_hub_library">في المكتبة</string>
-    <string name="kuro_hub_streak">سلسلة %1$d ي</string>
-    <string name="kuro_hub_read_time">قراءة %1$s</string>
-    <string name="kuro_manga_progress">تقدم القراءة: %1$d / %2$d</string>
-    <string name="kuro_browse_open_btn">افتح</string>
-    <string name="kuro_browse_featured_label">الأبرز • #1 %1$s</string>
-    <string name="kuro_browse_see_all">عرض الكل</string>
-    <string name="kuro_browse_popular_on">الأكثر شهرة في %1$s</string>
-    <string name="kuro_browse_latest_on">الأحدث في %1$s</string>
-    <string name="kuro_browse_filtered_on">نتائج الفلتر في %1$s</string>
-    <string name="kuro_browse_switch_site">تبديل الموقع</string>
 </resources>

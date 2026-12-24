@@ -25,7 +25,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
-fun sourcesTab(): TabContent {
+fun sourcesTab(showSearchShortcuts: Boolean = true): TabContent {
     val navigator = LocalNavigator.current
     val viewModel = metroViewModel<SourcesViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,8 +71,8 @@ fun sourcesTab(): TabContent {
                 },
                 onClickPin = viewModel::togglePin,
                 onLongClickItem = viewModel::showSourceDialog,
-                onClickGenreExplorer = { navigator.push(GenreExploreRoute()) },
-                onClickGlobalSearch = { navigator.push(GlobalSearchRoute()) },
+                onClickGenreExplorer = { navigator.push(GenreExploreRoute()) }.takeIf { showSearchShortcuts },
+                onClickGlobalSearch = { navigator.push(GlobalSearchRoute()) }.takeIf { showSearchShortcuts },
             )
 
             state.dialog?.let { dialog ->

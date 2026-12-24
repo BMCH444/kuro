@@ -12,13 +12,12 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroBrowseStorefrontContent
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
-import mihon.core.navigation.BrowseAllSourcesRoute
-import mihon.core.navigation.BrowseExtensionsRoute
 import mihon.core.navigation.BrowseMigrateRoute
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.ManageSourcesRoute
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.SourcePreferencesRoute
 import mihon.core.navigation.WebViewRoute
@@ -50,7 +49,6 @@ fun KuroBrowseStorefrontScreen(
         onSelectFeedMode = viewModel::selectFeedMode,
         onRefreshPrimary = viewModel::refreshPrimarySource,
         onRetryFeed = viewModel::retryActiveFeed,
-        onRetryLatest = viewModel::retryLatestFeed,
         onLoadMore = viewModel::loadMore,
         onOpenFilterSheet = viewModel::openFilterSheet,
         onToggleDisplayMode = viewModel::toggleDisplayMode,
@@ -61,9 +59,9 @@ fun KuroBrowseStorefrontScreen(
         onSelectSearchScope = viewModel::setSearchScope,
         onToggleOnlyWithResults = viewModel::toggleOnlyWithResults,
         onOpenGenreExplorer = { navigator.push(GenreExploreRoute()) },
-        onOpenExtensions = { navigator.push(BrowseExtensionsRoute) },
+        onOpenExtensions = { navigator.push(ManageSourcesRoute(showExtensions = true)) },
         onOpenMigrate = { navigator.push(BrowseMigrateRoute) },
-        onOpenAllSources = { navigator.push(BrowseAllSourcesRoute) },
+        onOpenAllSources = { navigator.push(ManageSourcesRoute()) },
         onOpenWebView = {
             val primary = state.primarySource
             val url = state.primaryHomeUrl

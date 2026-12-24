@@ -23,9 +23,8 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.debug.BackupSchemaScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
 import eu.kanade.presentation.more.settings.screen.debug.WorkerInfoScreen
-import eu.kanade.tachiyomi.ui.browse.BrowseAllSourcesScreen
-import eu.kanade.tachiyomi.ui.browse.BrowseExtensionsScreen
 import eu.kanade.tachiyomi.ui.browse.BrowseMigrateScreen
+import eu.kanade.tachiyomi.ui.browse.ManageSourcesScreen
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionFilterScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsScreen
 import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
@@ -138,14 +137,11 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<SourcesFilterRoute> {
         SourcesFilterScreen()
     }
-    entry<BrowseExtensionsRoute> {
-        BrowseExtensionsScreen()
+    entry<ManageSourcesRoute> { route ->
+        ManageSourcesScreen(showExtensions = route.showExtensions)
     }
     entry<BrowseMigrateRoute> {
         BrowseMigrateScreen()
-    }
-    entry<BrowseAllSourcesRoute> {
-        BrowseAllSourcesScreen()
     }
     entry<SourcePreferencesRoute> { route ->
         SourcePreferencesScreen(route.sourceId)
