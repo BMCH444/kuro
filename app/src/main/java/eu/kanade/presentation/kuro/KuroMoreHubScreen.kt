@@ -1,11 +1,7 @@
 package eu.kanade.presentation.kuro
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,9 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -29,8 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -41,8 +35,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.kuro.KuroAchievement
+import eu.kanade.domain.kuro.KuroMoment
 import eu.kanade.presentation.util.toDurationString
-import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -79,6 +74,8 @@ data class KuroHubStats(
     val totalReadingMinutes: Long = 0L,
     val upNextCount: Int = 0,
     val momentsCount: Int = 0,
+    val achievements: List<KuroAchievement> = emptyList(),
+    val recentMoments: List<KuroMoment> = emptyList(),
     val releaseRadarEnabled: Boolean = true,
     val momentsEnabled: Boolean = true,
     val moodShelvesEnabled: Boolean = true,
@@ -142,98 +139,45 @@ fun KuroMoreHubScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "kuro_hub_hero") {
+            item(key = "kuro_me_header") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(MR.strings.kuro_tab_me),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp),
+                    )
+                    IconButton(onClick = onClickSettings) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Settings,
+                            contentDescription = stringResource(MR.strings.label_settings),
+                        )
+                    }
+                }
+            }
+
+            item(key = "kuro_me_stats") {
                 val readTime = hubStats.totalReadingMinutes.minutes
                 val roundedReadTime = if (readTime >= 1.hours) readTime.inWholeHours.hours else readTime
-                val readTimeText = roundedReadTime.toDurationString(context, fallback = "0m")
-                KuroGlassCard(highlightBorder = true) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.25f),
-                                    ),
-                                ),
-                            )
-                            .padding(16.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                    ),
-                                    modifier = Modifier.size(58.dp),
-                                ) {
-                                    Image(
-                                        painter = painterResource(R.drawable.kuro_logo),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(4.dp)
-                                            .clip(RoundedCornerShape(14.dp)),
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(MR.strings.app_name),
-                                            style = MaterialTheme.typography.headlineSmall,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            shape = CircleShape,
-                                        ) {
-                                            Text(
-                                                text = "v${BuildConfig.VERSION_NAME}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = stringResource(MR.strings.kuro_hub_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
+                KuroMeStatsRow(
+                    libraryCount = hubStats.libraryCount,
+                    streakDays = hubStats.streakDays,
+                    readTime = roundedReadTime.toDurationString(context, fallback = "0m"),
+                    onClick = onClickStats,
+                )
+            }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                HubMiniStatPill(
-                                    label = "${hubStats.libraryCount} ${stringResource(MR.strings.kuro_hub_library)}",
-                                    modifier = Modifier.weight(1f),
-                                )
-                                HubMiniStatPill(
-                                    label = stringResource(MR.strings.kuro_hub_streak, hubStats.streakDays),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                HubMiniStatPill(
-                                    label = stringResource(MR.strings.kuro_hub_read_time, readTimeText),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
+            if (hubStats.achievements.isNotEmpty()) {
+                item(key = "kuro_me_badges") {
+                    KuroMeBadges(achievements = hubStats.achievements, onClick = onClickStats)
+                }
+            }
+
+            if (hubStats.momentsEnabled && hubStats.recentMoments.isNotEmpty()) {
+                item(key = "kuro_me_moments") {
+                    KuroMeMoments(moments = hubStats.recentMoments, onClick = onClickMoments)
                 }
             }
 
@@ -429,15 +373,6 @@ fun KuroMoreHubScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 KuroGlassCard {
                     HubActionRow(
-                        title = stringResource(MR.strings.label_settings),
-                        icon = MaterialSymbols.Rounded.Settings,
-                        onClick = onClickSettings,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    HubActionRow(
                         title = stringResource(MR.strings.label_support_us),
                         icon = MaterialSymbols.RoundedFilled.VolunteerActivism,
                         onClick = onClickSupport,
@@ -463,28 +398,6 @@ fun KuroMoreHubScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HubMiniStatPill(
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-        )
     }
 }
 

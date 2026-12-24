@@ -21,6 +21,7 @@ import eu.kanade.domain.kuro.KuroReadingGoals
 import eu.kanade.domain.kuro.KuroReadingSession
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsCalculator
+import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.domain.kuro.hiddenMangaIds
 import eu.kanade.presentation.kuro.KuroHubStats
@@ -112,6 +113,7 @@ class MoreViewModel(
     kuroUpNextQueueStore: KuroUpNextQueueStore,
     kuroMomentsStore: KuroMomentsStore,
     kuroFeaturePreferences: KuroFeaturePreferences,
+    kuroStatsPreferences: KuroStatsPreferences,
     kuroSecretShelfManager: KuroSecretShelfManager,
 ) : ViewModel() {
 
@@ -140,14 +142,15 @@ class MoreViewModel(
         kuroUpNextQueueStore.queueIds,
         kuroMomentsStore.moments,
         kuroSecretShelfManager.filterState,
-        featureFlagsFlow,
-    ) { sessions, queueIds, moments, stealth, features ->
+        combine(featureFlagsFlow, kuroStatsPreferences.dailyChapterGoal.changes(), ::Pair),
+    ) { sessions, queueIds, moments, stealth, (features, dailyChapterGoal) ->
         KuroSignalsSnapshot(
             sessions = sessions,
             queueIds = queueIds,
             moments = moments,
             stealth = stealth,
             features = features,
+            goals = KuroReadingGoals(dailyChapters = dailyChapterGoal),
         )
     }
 
@@ -169,8 +172,8 @@ class MoreViewModel(
         val visibleQueueIds = kuro.queueIds.filterNot {
             stealth.isHidden(it, categoriesByManga[it].orEmpty())
         }
-        val visibleMomentsCount = kuro.moments.count {
-            !stealth.isHidden(it.mangaId, categoriesByManga[it.mangaId].orEmpty())
+        val visibleMoments = kuro.moments.filterNot {
+            stealth.isHidden(it.mangaId, categoriesByManga[it.mangaId].orEmpty())
         }
         val totalReadDuration = if (stealth.isActive) {
             visibleSessions.sumOf { it.durationMillis }
@@ -183,14 +186,16 @@ class MoreViewModel(
             sessions = visibleSessions,
             totalReadDurationFromDb = totalReadDuration,
             sourceNames = emptyMap(),
-            goals = KuroReadingGoals(),
+            goals = kuro.goals,
         )
         KuroHubStats(
             libraryCount = visibleLibrary.size,
             streakDays = computed.currentStreakDays,
             totalReadingMinutes = (computed.totalReadDurationMs / 60_000L).coerceAtLeast(0L),
             upNextCount = visibleQueueIds.size,
-            momentsCount = visibleMomentsCount,
+            momentsCount = visibleMoments.size,
+            achievements = computed.achievements,
+            recentMoments = visibleMoments.sortedByDescending { it.createdAt }.take(RECENT_MOMENTS),
             releaseRadarEnabled = kuro.features.releaseRadarEnabled,
             momentsEnabled = kuro.features.momentsEnabled,
             moodShelvesEnabled = kuro.features.moodShelvesEnabled,
@@ -214,6 +219,7 @@ class MoreViewModel(
         val moments: List<KuroMoment>,
         val stealth: StealthFilterState,
         val features: FeatureFlagsSnapshot,
+        val goals: KuroReadingGoals,
     )
 
     private val visibleDownloadQueueSizeFlow = combine(
@@ -247,6 +253,8 @@ class MoreViewModel(
         }
     }
 }
+
+private const val RECENT_MOMENTS = 10
 
 sealed interface DownloadQueueState {
     data object Stopped : DownloadQueueState

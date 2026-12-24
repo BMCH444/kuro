@@ -721,7 +721,7 @@ private fun KuroAchievementsCard(achievements: List<KuroAchievement>) {
             }
 
             achievements.forEach { badge ->
-                val (title, description) = badgeText(badge.id)
+                val (title, description) = kuroAchievementText(badge.id)
                 val fraction = if (badge.target > 0) {
                     (badge.current.toFloat() / badge.target.toFloat()).coerceIn(0f, 1f)
                 } else {
@@ -789,7 +789,7 @@ private fun KuroAchievementsCard(achievements: List<KuroAchievement>) {
 }
 
 @Composable
-private fun badgeText(id: KuroAchievementId): Pair<String, String> {
+internal fun kuroAchievementText(id: KuroAchievementId): Pair<String, String> {
     return when (id) {
         KuroAchievementId.FIRST_CHAPTER -> {
             stringResource(MR.strings.kuro_stats_badge_first) to
