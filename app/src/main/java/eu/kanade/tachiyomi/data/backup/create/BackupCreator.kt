@@ -147,7 +147,7 @@ class BackupCreator(
         return sourcesBackupCreator(sourceIds)
     }
 
-    private fun backupAppPreferences(options: BackupOptions): List<BackupPreference> {
+    private suspend fun backupAppPreferences(options: BackupOptions): List<BackupPreference> {
         if (!options.appSettings) return emptyList()
 
         return preferenceBackupCreator.createApp(includePrivatePreferences = options.privateSettings)

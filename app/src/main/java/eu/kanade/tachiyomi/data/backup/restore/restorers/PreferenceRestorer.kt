@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 import android.content.Context
 import android.util.Log
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.kuro.KuroEntryBackup
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -63,6 +64,8 @@ class PreferenceRestorer(
             if (key == "kuro_secret_manga_ids" || key == "kuro_secret_category_ids") {
                 return@forEach
             }
+            // Restored after the library, which their ids are looked up in
+            if (key in KuroEntryBackup.KEYS) return@forEach
             try {
                 when (value) {
                     is IntPreferenceValue -> {

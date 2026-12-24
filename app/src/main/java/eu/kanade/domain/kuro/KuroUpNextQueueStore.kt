@@ -32,7 +32,7 @@ class KuroUpNextQueueStore private constructor(
     ) : this(null, preferenceStore, json)
 
     private val preference = preferenceStore.getString(
-        key = "kuro_up_next_queue_v1",
+        key = PREFERENCE_KEY,
         defaultValue = "[]",
     )
 
@@ -123,6 +123,7 @@ class KuroUpNextQueueStore private constructor(
     }
 
     companion object {
+        const val PREFERENCE_KEY = "kuro_up_next_queue_v1"
         fun encode(json: Json, ids: List<Long>): String = json.encodeToString(ids)
 
         fun decode(json: Json, raw: String): List<Long> {

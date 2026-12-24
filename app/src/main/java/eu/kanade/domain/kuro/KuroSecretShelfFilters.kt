@@ -32,3 +32,12 @@ suspend fun KuroSecretShelfManager.currentHiddenMangaIds(getLibraryManga: GetLib
     if (!stealth.isActive) return emptySet()
     return stealth.hiddenMangaIds(getLibraryManga.await())
 }
+
+/** Every manga on the Secret Shelf, whether it is locked or not. */
+suspend fun KuroSecretShelfManager.secretMangaIds(getLibraryManga: GetLibraryManga): Set<Long> {
+    val secretCategories = getSecretCategoryIdsSnapshot()
+    val fromCategories = getLibraryManga.await()
+        .filter { manga -> manga.categories.any { it in secretCategories } }
+        .map { it.id }
+    return getSecretMangaIdsSnapshot() + fromCategories
+}

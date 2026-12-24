@@ -60,7 +60,7 @@ class KuroMomentsStore private constructor(
     ) : this(null, preferenceStore, json)
 
     private val preference = preferenceStore.getString(
-        key = "kuro_moments_v1",
+        key = PREFERENCE_KEY,
         defaultValue = "[]",
     )
 
@@ -111,7 +111,8 @@ class KuroMomentsStore private constructor(
     }
 
     companion object {
-        private const val MAX_MOMENTS = 300
+        const val PREFERENCE_KEY = "kuro_moments_v1"
+        private const val MAX_MOMENTS = 1000
 
         fun encode(json: Json, list: List<KuroMoment>): String = json.encodeToString(list)
 

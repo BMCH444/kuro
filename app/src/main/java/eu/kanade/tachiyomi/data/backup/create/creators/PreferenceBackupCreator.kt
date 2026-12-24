@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.backup.create.creators
 
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.kuro.KuroEntryBackup
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue
@@ -20,11 +21,14 @@ import tachiyomi.domain.source.service.SourceManager
 class PreferenceBackupCreator(
     private val sourceManager: SourceManager,
     private val preferenceStore: PreferenceStore,
+    private val kuroEntryBackup: KuroEntryBackup,
 ) {
 
-    fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
+    suspend fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
         return preferenceStore.getAll().toBackupPreferences()
             .withPrivatePreferences(includePrivatePreferences)
+            .filterNot { it.key in KuroEntryBackup.KEYS }
+            .plus(kuroEntryBackup.create(includeSecretManga = includePrivatePreferences))
     }
 
     suspend fun createSource(includePrivatePreferences: Boolean): List<BackupSourcePreferences> {

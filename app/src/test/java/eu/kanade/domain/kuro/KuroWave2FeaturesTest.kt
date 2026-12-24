@@ -351,6 +351,9 @@ class KuroWave2FeaturesTest {
                 fakeLibraryManga(id = 30L, title = "Public", categories = listOf(1L)),
             )
 
+            val refResolver = mockk<KuroEntryRefResolver>()
+            coEvery { refResolver.describe(any(), any(), any()) } returns KuroEntryRefs()
+
             val vault = KuroVaultManager(
                 kuroHomePreferences = KuroHomePreferences(prefs),
                 kuroReaderPresetStore = KuroReaderPresetStore(prefs, json),
@@ -365,6 +368,7 @@ class KuroWave2FeaturesTest {
                 kuroSecretShelfManager = secretManager,
                 securityPreferences = securityPrefs,
                 getLibraryManga = getLibraryManga,
+                entryRefResolver = refResolver,
                 json = json,
             )
 

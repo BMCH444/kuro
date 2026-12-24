@@ -42,7 +42,7 @@ class KuroPageBookmarkStore private constructor(
     ) : this(null, preferenceStore, json)
 
     private val preference = preferenceStore.getString(
-        key = "kuro_reader_page_bookmarks_v1",
+        key = PREFERENCE_KEY,
         defaultValue = "[]",
     )
 
@@ -119,6 +119,7 @@ class KuroPageBookmarkStore private constructor(
     }
 
     companion object {
+        const val PREFERENCE_KEY = "kuro_reader_page_bookmarks_v1"
         fun encode(json: Json, list: List<KuroPageBookmark>): String {
             return json.encodeToString(list)
         }
