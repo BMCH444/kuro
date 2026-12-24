@@ -1,9 +1,11 @@
 package eu.kanade.presentation.kuro
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -39,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -51,7 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.theme.LocalKuroMotionEnabled
+import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
 
 fun Modifier.kuroSpringPress(
     interactionSource: MutableInteractionSource,
@@ -102,6 +106,37 @@ fun Modifier.kuroBounceOnTrigger(
         scaleY = scale.value
     }
 }
+
+/** Sends a ring out from the content when [enabled] turns true. */
+fun Modifier.kuroPulseWhenEnabled(
+    enabled: Boolean,
+    color: Color,
+): Modifier = composed {
+    val motion = LocalKuroMotionEnabled.current
+    val pulse = remember { Animatable(1f) }
+    var wasEnabled by remember { mutableStateOf(enabled) }
+
+    LaunchedEffect(enabled) {
+        val turnedOn = enabled && !wasEnabled
+        wasEnabled = enabled
+        if (turnedOn && motion) {
+            pulse.snapTo(0f)
+            pulse.animateTo(1f, tween(PULSE_MILLIS, easing = LinearOutSlowInEasing))
+        }
+    }
+
+    drawBehind {
+        if (pulse.value == 1f) return@drawBehind
+        drawCircle(
+            color = color,
+            radius = size.minDimension * (0.4f + 0.7f * pulse.value),
+            alpha = 1f - pulse.value,
+            style = Stroke(width = 3.dp.toPx() * (1f - pulse.value)),
+        )
+    }
+}
+
+private const val PULSE_MILLIS = 550
 
 @Composable
 fun KuroGlassCard(

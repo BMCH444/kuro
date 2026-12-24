@@ -3,7 +3,6 @@ package eu.kanade.presentation.kuro
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -475,32 +474,7 @@ private fun KuroDailyGoalLine(
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        if (goal.target <= MAX_GOAL_SEGMENTS) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(goal.target) { index ->
-                    val color = if (index < goal.chaptersRead) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(color),
-                    )
-                }
-            }
-        } else {
-            LinearProgressIndicator(
-                progress = { (goal.chaptersRead.toFloat() / goal.target).coerceIn(0f, 1f) },
-                drawStopIndicator = {},
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp),
-            )
-        }
+        KuroGoalLine(chaptersRead = goal.chaptersRead, target = goal.target, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -930,5 +904,3 @@ private fun statusDisplayName(status: MangaStatus): String = when (status) {
     MangaStatus.Upcoming -> stringResource(MR.strings.upcoming)
     else -> stringResource(MR.strings.unknown)
 }
-
-private const val MAX_GOAL_SEGMENTS = 10

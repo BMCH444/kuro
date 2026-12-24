@@ -12,6 +12,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- The end of a chapter shows your daily goal, and its moon lights up once you reach it
+- Covers grow into the page of their title and shrink back when it closes
 - Backups now hold the pictures of your saved moments too
 - Browse by genre straight from Discover, starting with the genres you read most
 - Move extensions installed as phone apps into Kuro, so they no longer show in your app list
@@ -47,6 +49,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Livelier details: a moon rises as the app opens, waxes while pages load and greets you on empty ones, and badges and the heart move too
 - The Me tab lists everything in two groups, My library and App, and help and support moved into About
 - Home is shorter: reading history moved to the top bar, and what already has its own page is gone
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
@@ -65,8 +68,6 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Redesign the manga page around its cover, with colors taken from it, quick jumps in long chapter lists and simpler chapter rows
 - Show three covers per row with the title below them in the library and sources by default, without a frame around each cover
 - Make read chapters in Updates easier to read
-- Simplify Home: a larger resume button, four shortcuts in place of a long row, and no manga shown twice
-- Use a solid bottom bar that names every tab, instead of one floating over the page
 - Use a new decoder for images Android can't decode itself, like AVIF, JPEG XL and HEIF, and support JPEG 2000 images ([@wwww-wwww](https://github.com/wwww-wwww)) ([#3786](https://github.com/mihonapp/mihon/pull/3786))
 - Keep online chapters cached for a day instead of up to a size limit ([@AntsyLich](https://github.com/AntsyLich))
 - Apply the reader's grayscale and inverted colors to pages only, not to transition, loading and error pages ([@AntsyLich](https://github.com/AntsyLich))

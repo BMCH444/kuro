@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.theme.LocalKuroMotionEnabled
+import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

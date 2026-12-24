@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.reader.ChapterEndGoal
 import eu.kanade.presentation.reader.ChapterTransition
 import eu.kanade.presentation.reader.reportPress
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
@@ -53,6 +54,15 @@ fun ReaderTransitionPage(
                     downloadState.goingToChapterDownloaded,
                 )
             }
+        }
+
+        if (transition is ChapterTransition.Next) {
+            ChapterEndGoal(
+                modifier = Modifier
+                    .padding(top = 20.dp)
+                    .widthIn(max = 460.dp)
+                    .fillMaxWidth(),
+            )
         }
 
         val toChapter = transition.to ?: return@Column

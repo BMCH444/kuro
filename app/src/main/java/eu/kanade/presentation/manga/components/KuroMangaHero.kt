@@ -21,9 +21,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.kuro.KuroHeroCover
+import eu.kanade.presentation.kuro.LocalKuroCoverTransition
 import eu.kanade.presentation.kuro.kuroBounceOnTrigger
 import eu.kanade.presentation.kuro.kuroHeroHeight
+import eu.kanade.presentation.kuro.kuroPulseWhenEnabled
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -80,6 +84,15 @@ fun KuroMangaHero(
     modifier: Modifier = Modifier,
 ) {
     val heroHeight = kuroHeroHeight()
+    val coverTransition = LocalKuroCoverTransition.current
+    val currentScroll by rememberUpdatedState(scrollOffsetProvider)
+    DisposableEffect(coverTransition) {
+        val heroScroll = { currentScroll() }
+        coverTransition?.heroScroll = heroScroll
+        onDispose {
+            if (coverTransition?.heroScroll === heroScroll) coverTransition.heroScroll = null
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -91,6 +104,8 @@ fun KuroMangaHero(
             topPadding = appBarPadding,
             onClick = onCoverClick,
             scrollOffsetProvider = scrollOffsetProvider,
+            fadesIn = remember { coverTransition?.coversHeroOf(manga.id) != true },
+            onCoverShown = { coverTransition?.onHeroShown(manga.id) },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -291,7 +306,9 @@ private fun RowScope.LibraryAction(
         tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         onClick = onClick,
         onLongClick = onLongClick,
-        iconModifier = Modifier.kuroBounceOnTrigger(favorite),
+        iconModifier = Modifier
+            .kuroPulseWhenEnabled(enabled = favorite, color = MaterialTheme.colorScheme.primary)
+            .kuroBounceOnTrigger(favorite),
         modifier = if (showLabel) Modifier.weight(1f) else Modifier,
     )
 }

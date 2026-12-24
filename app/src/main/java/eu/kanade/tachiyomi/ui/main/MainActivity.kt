@@ -79,6 +79,9 @@ import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
+import eu.kanade.presentation.kuro.KuroCoverTransition
+import eu.kanade.presentation.kuro.KuroCoverTransitionLayer
+import eu.kanade.presentation.kuro.LocalKuroCoverTransition
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoreDeepLinkEvent
 import eu.kanade.presentation.more.settings.screen.openSettings
@@ -257,6 +260,8 @@ class MainActivity : BaseActivity() {
             }
 
             val navigator = rememberNavigator(HomeRoute)
+            val coverTransition = remember(navigator) { KuroCoverTransition(navigator) }
+            val isTabletUi = isTabletUi()
             val twoPaneStrategy = rememberTwoPaneSettingsSceneStrategy<NavKey>()
             val overlaySheetSceneStrategy = rememberOverlaySheetSceneStrategy<NavKey>()
             val resultEventBus = rememberResultEventBus()
@@ -266,6 +271,7 @@ class MainActivity : BaseActivity() {
 
             CompositionLocalProvider(
                 LocalNavigator provides navigator,
+                LocalKuroCoverTransition provides coverTransition,
                 LocalAssistContentManager provides assistContentManager,
             ) {
                 LaunchedEffect(navigator) {
@@ -305,8 +311,14 @@ class MainActivity : BaseActivity() {
                         NavigatorDisplay(
                             navigator = navigator,
                             sceneStrategies = listOf(twoPaneStrategy, overlaySheetSceneStrategy),
-                            transitionSpec = { materialSharedAxisX(forward = true, slideDistance = slideDistance) },
-                            popTransitionSpec = { materialSharedAxisX(forward = false, slideDistance = slideDistance) },
+                            transitionSpec = {
+                                coverTransition.openingTransform()
+                                    ?: materialSharedAxisX(forward = true, slideDistance = slideDistance)
+                            },
+                            popTransitionSpec = {
+                                coverTransition.closingTransform()
+                                    ?: materialSharedAxisX(forward = false, slideDistance = slideDistance)
+                            },
                             predictivePopTransitionSpec = { predictiveBackPop() },
                             entryDecorators = listOf(
                                 rememberSaveableStateHolderNavEntryDecorator(),
@@ -320,6 +332,15 @@ class MainActivity : BaseActivity() {
                             modifier = Modifier
                                 .padding(contentPadding)
                                 .consumeWindowInsets(contentPadding),
+                        )
+
+                        KuroCoverTransitionLayer(
+                            transition = coverTransition,
+                            navigator = navigator,
+                            isAllowed = !isTabletUi,
+                            modifier = Modifier
+                                .padding(contentPadding)
+                                .matchParentSize(),
                         )
 
                         // Draw navigation bar scrim when needed

@@ -8,12 +8,17 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
@@ -22,6 +27,8 @@ import tachiyomi.core.common.util.system.logcat
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @Serializable
 data class KuroReadingSession(
@@ -31,6 +38,14 @@ data class KuroReadingSession(
     val durationMillis: Long,
     val chapterCompleted: Boolean = false,
 )
+
+internal fun List<KuroReadingSession>.countFinishedOnDayOf(
+    now: Instant,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Int {
+    val startOfDay = now.toLocalDateTime(timeZone).date.atStartOfDayIn(timeZone).toEpochMilliseconds()
+    return count { it.chapterCompleted && it.timestampMillis >= startOfDay }
+}
 
 @Inject
 @SingleIn(AppScope::class)
@@ -54,6 +69,8 @@ class KuroReadingSessionStore(
             }
         }
     }
+
+    fun chaptersFinishedToday(): Flow<Int> = sessions.map { it.countFinishedOnDayOf(Clock.System.now()) }
 
     fun recordSession(
         mangaId: Long,

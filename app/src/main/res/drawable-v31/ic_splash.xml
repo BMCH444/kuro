@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:scaleX="0.68"
+                android:scaleY="0.68"
+                android:translateX="17.28"
+                android:translateY="23.06">
+                <group android:name="moon">
+                    <path
+                        android:name="moon_disc"
+                        android:fillColor="#8B45F0"
+                        android:pathData="M58,13a29,29 0,1 1,0 58a29,29 0,1 1,0 -58z" />
+                </group>
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M25,22h13v56h-13zM38,49L63,22h17L52,52zM45,45l11,-6l27,39h-16z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="moon">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="translateY"
+                android:valueFrom="34"
+                android:valueTo="0"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="moon_disc">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="300"
+                android:propertyName="fillAlpha"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

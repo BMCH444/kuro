@@ -35,9 +35,9 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.manga.components.MangaCover
-import eu.kanade.presentation.theme.LocalKuroMotionEnabled
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
 import tachiyomi.domain.manga.model.MangaCover as MangaCoverData
 
 /** A cover filling the top of a page and fading into its background. */
@@ -48,6 +48,8 @@ fun KuroHeroCover(
     onClick: () -> Unit,
     scrollOffsetProvider: () -> Float,
     modifier: Modifier = Modifier,
+    fadesIn: Boolean = true,
+    onCoverShown: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val motion = LocalKuroMotionEnabled.current
@@ -56,7 +58,7 @@ fun KuroHeroCover(
     val request = remember(cover) {
         ImageRequest.Builder(context)
             .data(cover)
-            .crossfade(true)
+            .crossfade(fadesIn)
             .build()
     }
     var isLowResolution by remember(cover) { mutableStateOf(false) }
@@ -78,11 +80,18 @@ fun KuroHeroCover(
             alignment = CoverAlignment,
             onSuccess = {
                 isLowResolution = it.result.image.width < windowWidth * MIN_COVER_WIDTH_FRACTION
+                onCoverShown()
             },
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    if (motion) translationY = scrollOffsetProvider() * PARALLAX_FACTOR
+                    if (motion) {
+                        val scrolled = scrollOffsetProvider()
+                        val zoom = 1f + SCROLL_ZOOM * (scrolled / size.height)
+                        translationY = scrolled * PARALLAX_FACTOR
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
                 }
                 .then(if (isLowResolution) Modifier.blur(24.dp).alpha(0.5f) else Modifier),
         )
@@ -90,15 +99,7 @@ fun KuroHeroCover(
             modifier = Modifier
                 .matchParentSize()
                 .background(
-                    Brush.verticalGradient(
-                        0f to background.copy(alpha = 0.75f),
-                        0.16f to background.copy(alpha = 0.5f),
-                        0.3f to Color.Transparent,
-                        0.38f to Color.Transparent,
-                        0.6f to background.copy(alpha = 0.72f),
-                        0.75f to background.copy(alpha = 0.86f),
-                        1f to background,
-                    ),
+                    heroScrim(background),
                 ),
         )
         if (isLowResolution) {
@@ -123,10 +124,29 @@ fun kuroHeroHeight(): Dp {
     }
 }
 
+/** Fades a cover into the page below it, darkest behind the page's bar and title. */
+internal fun heroScrim(
+    background: Color,
+    startY: Float = 0f,
+    endY: Float = Float.POSITIVE_INFINITY,
+): Brush = Brush.verticalGradient(
+    0f to background.copy(alpha = 0.75f),
+    0.16f to background.copy(alpha = 0.5f),
+    0.3f to Color.Transparent,
+    0.38f to Color.Transparent,
+    0.6f to background.copy(alpha = 0.72f),
+    0.75f to background.copy(alpha = 0.86f),
+    1f to background,
+    startY = startY,
+    endY = endY,
+)
+
 private const val HERO_HEIGHT_TO_WIDTH = 1.25f
 private const val HERO_MAX_WINDOW_FRACTION = 0.58f
 private const val MIN_COVER_WIDTH_FRACTION = 0.4f
 private const val PARALLAX_FACTOR = 0.35f
+private const val SCROLL_ZOOM = 0.12f
 
 // Faces are usually in the upper half of a cover
-private val CoverAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.6f)
+internal const val HERO_COVER_VERTICAL_BIAS = -0.6f
+private val CoverAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = HERO_COVER_VERTICAL_BIAS)

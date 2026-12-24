@@ -1,5 +1,8 @@
 package eu.kanade.presentation.kuro
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +23,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -37,6 +46,7 @@ import eu.kanade.domain.kuro.KuroMoment
 import eu.kanade.tachiyomi.data.kuro.KuroMomentImageSaver
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
 
 @Composable
 fun KuroMeStatsRow(
@@ -106,6 +116,14 @@ private fun Badge(
 ) {
     val colors = MaterialTheme.colorScheme
     val (title, description) = kuroAchievementText(achievement.id)
+    val hasMotion = LocalKuroMotionEnabled.current
+    var hasSpun by rememberSaveable(achievement.unlocked) { mutableStateOf(!achievement.unlocked) }
+    val spin = remember { Animatable(0f) }
+    LaunchedEffect(achievement.unlocked) {
+        if (hasSpun) return@LaunchedEffect
+        hasSpun = true
+        if (hasMotion) spin.animateTo(360f, tween(SPIN_MILLIS, easing = FastOutSlowInEasing))
+    }
     Column(
         modifier = Modifier
             .width(88.dp)
@@ -115,7 +133,15 @@ private fun Badge(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(56.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(56.dp)
+                .graphicsLayer {
+                    rotationY = spin.value
+                    cameraDistance = 12f * density
+                },
+        ) {
             CircularProgressIndicator(
                 progress = { achievement.fraction },
                 modifier = Modifier.fillMaxSize(),
@@ -146,6 +172,8 @@ private fun Badge(
         )
     }
 }
+
+private const val SPIN_MILLIS = 900
 
 private val KuroAchievement.fraction: Float
     get() = if (target > 0) (current.toFloat() / target).coerceIn(0f, 1f) else 0f

@@ -39,10 +39,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
 import eu.kanade.presentation.reader.components.KuroPageSlider
-import eu.kanade.presentation.theme.LocalKuroMotionEnabled
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
 
 @Composable
 fun ReaderAppBars(
