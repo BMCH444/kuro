@@ -195,7 +195,7 @@ private fun UpdatesUiItem(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val textAlpha = if (update.read) DISABLED_ALPHA else 1f
+    val textAlpha = if (update.read) READ_ALPHA else 1f
     val cinematic = LocalKuroCinematicUi.current
 
     if (cinematic) {
@@ -398,3 +398,5 @@ private fun UpdatesUiItem(
         )
     }
 }
+
+private const val READ_ALPHA = 0.6f
