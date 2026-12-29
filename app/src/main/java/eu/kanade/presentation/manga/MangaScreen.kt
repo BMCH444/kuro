@@ -81,6 +81,7 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.VerticalFastScroller
@@ -125,6 +126,7 @@ fun MangaScreen(
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    onFindOtherVersionClicked: () -> Unit,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
@@ -185,6 +187,7 @@ fun MangaScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
+            onFindOtherVersionClicked = onFindOtherVersionClicked,
             onEditNotesClicked = onEditNotesClicked,
             onSmartDownloadClicked = onSmartDownloadClicked,
             isInUpNext = isInUpNext,
@@ -232,6 +235,7 @@ fun MangaScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
+            onFindOtherVersionClicked = onFindOtherVersionClicked,
             onEditNotesClicked = onEditNotesClicked,
             onSmartDownloadClicked = onSmartDownloadClicked,
             isInUpNext = isInUpNext,
@@ -289,6 +293,7 @@ private fun MangaScreenSmallImpl(
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    onFindOtherVersionClicked: () -> Unit,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
@@ -365,6 +370,8 @@ private fun MangaScreenSmallImpl(
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
+                isNovel = isNovelSource(state.manga.source),
+                onClickFindOtherVersion = onFindOtherVersionClicked,
                 onClickEditNotes = onEditNotesClicked,
                 onClickSmartDownload = onSmartDownloadClicked,
                 isInUpNext = isInUpNext,
@@ -578,6 +585,7 @@ fun MangaScreenLargeImpl(
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    onFindOtherVersionClicked: () -> Unit,
     onEditNotesClicked: () -> Unit,
     onSmartDownloadClicked: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
@@ -647,6 +655,8 @@ fun MangaScreenLargeImpl(
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
+                isNovel = isNovelSource(state.manga.source),
+                onClickFindOtherVersion = onFindOtherVersionClicked,
                 onClickEditNotes = onEditNotesClicked,
                 onClickSmartDownload = onSmartDownloadClicked,
                 isInUpNext = isInUpNext,

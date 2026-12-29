@@ -1227,6 +1227,8 @@
     <string name="kuro_novel_last_chapter">That was the last chapter</string>
     <string name="kuro_novel_last_chapter_hint">Kuro tells you when the next one is out if the novel is in your library.</string>
     <string name="kuro_novel_badge">Novel</string>
+    <string name="kuro_novel_find_novel">Continue in the novel</string>
+    <string name="kuro_novel_find_comic">Find the comic</string>
     <string name="kuro_novel_moment_open">Open in the novel</string>
     <string name="kuro_about_support_summary">The free project Kuro is built on</string>
     <string name="kuro_pick_title">Not sure what to read?</string>

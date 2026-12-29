@@ -67,6 +67,7 @@ import mihon.core.navigation.MangaNotesRoute
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
 import mihon.core.navigation.Navigator
+import mihon.core.navigation.NovelPluginsRoute
 import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
@@ -201,6 +202,17 @@ fun MangaScreen(
             onMigrateClicked = {
                 navigator.push(MigrationConfigRoute(successState.manga.id))
             }.takeIf { successState.manga.favorite },
+            onFindOtherVersionClicked = {
+                val isNovel = isNovelSource(successState.manga.source)
+                val hasNoNovelSource = context.appGraph.sourcePreferences.novelPlugins.get().isEmpty()
+                navigator.push(
+                    if (!isNovel && hasNoNovelSource) {
+                        NovelPluginsRoute
+                    } else {
+                        GlobalSearchRoute(searchQuery = successState.manga.title, isNovel = !isNovel)
+                    },
+                )
+            },
             onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
             onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
                 !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled

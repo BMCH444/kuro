@@ -36,6 +36,8 @@ fun MangaToolbar(
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
+    isNovel: Boolean,
+    onClickFindOtherVersion: () -> Unit,
     onClickEditNotes: () -> Unit,
     onClickSmartDownload: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
@@ -140,6 +142,14 @@ fun MangaToolbar(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),
                             onClick = onClickRefresh,
+                        ),
+                    )
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(
+                                if (isNovel) MR.strings.kuro_novel_find_comic else MR.strings.kuro_novel_find_novel,
+                            ),
+                            onClick = onClickFindOtherVersion,
                         ),
                     )
                     if (onClickInterval != null) {

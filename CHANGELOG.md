@@ -18,6 +18,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Long-press a sentence in a novel to make a quote card out of it, then share it or keep it in Moments
 - Replace a badly translated name, or take out a word, in every novel
 - Download novels to read them offline
+- Find the novel a comic is based on from the menu of its page, and the other way around
 - Find a chapter by its number from the page of a title
 - Set a minimum number of chapters when browsing by genre, for example only titles with 50 chapters or more
 - Narrow a genre down with one tap on the genres that go with it, and sort by popular, latest or top rated
