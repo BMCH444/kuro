@@ -46,6 +46,7 @@ import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
 import mihon.icons.materialsymbols.rounded.Bookmark
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Image
 import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Search
@@ -217,6 +218,7 @@ private fun BarAction(icon: ImageVector, label: StringResource, onClick: () -> U
 /** What can be done with the sentences selected. */
 @Composable
 internal fun NovelSelectionBar(
+    onQuote: () -> Unit,
     onCopy: () -> Unit,
     onSearch: () -> Unit,
     onReplace: () -> Unit,
@@ -229,6 +231,19 @@ internal fun NovelSelectionBar(
         modifier = modifier,
     ) {
         Row(modifier = Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(onClick = onQuote, color = MaterialTheme.colorScheme.primary, shape = CircleShape) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(MaterialSymbols.Rounded.Image, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = stringResource(MR.strings.kuro_novel_quote_card),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
             IconButton(onClick = onCopy) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.ContentCopy,

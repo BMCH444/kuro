@@ -247,11 +247,7 @@ fun KuroMomentsContent(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = stringResource(
-                                            MR.strings.kuro_moments_chapter_page,
-                                            moment.chapterName,
-                                            moment.pageNumber,
-                                        ),
+                                        text = moment.placeText(),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
@@ -373,11 +369,7 @@ private fun KuroMomentViewerDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = stringResource(
-                                MR.strings.kuro_moments_chapter_page,
-                                moment.chapterName,
-                                moment.pageNumber,
-                            ),
+                            text = moment.placeText(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -467,7 +459,11 @@ private fun KuroMomentViewerDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = stringResource(MR.strings.kuro_moments_jump_page, moment.pageNumber),
+                            text = if (moment.isFromNovel) {
+                                stringResource(MR.strings.kuro_novel_moment_open)
+                            } else {
+                                stringResource(MR.strings.kuro_moments_jump_page, moment.pageNumber)
+                            },
                             modifier = Modifier.padding(start = 6.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -541,5 +537,14 @@ fun kuroMomentTagLabel(tag: String): String {
         KuroMomentTag.EMOTIONAL -> stringResource(MR.strings.kuro_moments_tag_emotional)
         KuroMomentTag.QUOTE -> stringResource(MR.strings.kuro_moments_tag_quote)
         else -> tag
+    }
+}
+
+@Composable
+private fun KuroMoment.placeText(): String {
+    return if (isFromNovel) {
+        chapterName
+    } else {
+        stringResource(MR.strings.kuro_moments_chapter_page, chapterName, pageNumber)
     }
 }

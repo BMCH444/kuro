@@ -1,9 +1,11 @@
 package eu.kanade.presentation.reader.novel
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
 import eu.kanade.tachiyomi.novel.reader.NovelReplacement
+import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.Quote
 
 @Immutable
 class NovelReaderActions(
@@ -23,4 +25,7 @@ class NovelReaderActions(
     val onSearchWeb: (String) -> Unit,
     val onAddReplacement: (original: String, replacement: String) -> Unit,
     val onRemoveReplacement: (NovelReplacement) -> Unit,
+    val onShareQuote: (Bitmap) -> Unit,
+    val onSaveQuoteImage: (Bitmap) -> Unit,
+    val onSaveQuoteMoment: (Bitmap, Quote) -> Unit,
 )

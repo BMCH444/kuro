@@ -29,7 +29,10 @@ data class KuroMoment(
     val note: String = "",
     val tag: String = "",
     val createdAt: Long = 0L,
-)
+) {
+    /** Novels have no pages to number. */
+    val isFromNovel: Boolean get() = pageNumber == 0
+}
 
 object KuroMomentTag {
     const val EPIC = "epic"

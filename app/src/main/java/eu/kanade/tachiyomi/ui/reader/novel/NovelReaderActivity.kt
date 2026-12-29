@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.reader.novel
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,14 +26,17 @@ import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.Quote
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -155,6 +159,9 @@ class NovelReaderActivity : BaseActivity() {
         onSearchWeb = ::searchWeb,
         onAddReplacement = viewModel::addReplacement,
         onRemoveReplacement = viewModel::removeReplacement,
+        onShareQuote = ::shareQuote,
+        onSaveQuoteImage = ::saveQuoteImage,
+        onSaveQuoteMoment = ::saveQuoteMoment,
     )
 
     private fun openEntry() {
@@ -180,6 +187,31 @@ class NovelReaderActivity : BaseActivity() {
             startActivity(intent)
         } else {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SEARCH_URL + Uri.encode(text))))
+        }
+    }
+
+    private fun shareQuote(card: Bitmap) {
+        lifecycleScope.launch {
+            val uri = viewModel.saveQuoteImage(card, isShared = true)
+            if (uri == null) {
+                toast(MR.strings.kuro_novel_card_failed)
+            } else {
+                startActivity(uri.toShareIntent(this@NovelReaderActivity))
+            }
+        }
+    }
+
+    private fun saveQuoteImage(card: Bitmap) {
+        lifecycleScope.launch {
+            val uri = viewModel.saveQuoteImage(card, isShared = false)
+            toast(if (uri == null) MR.strings.kuro_novel_card_failed else MR.strings.picture_saved)
+        }
+    }
+
+    private fun saveQuoteMoment(card: Bitmap, quote: Quote) {
+        lifecycleScope.launch {
+            val isSaved = viewModel.saveQuoteMoment(card, quote)
+            toast(if (isSaved) MR.strings.kuro_moments_saved_toast else MR.strings.kuro_novel_card_failed)
         }
     }
 

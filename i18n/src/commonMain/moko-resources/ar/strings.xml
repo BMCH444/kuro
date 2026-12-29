@@ -967,6 +967,13 @@
     <string name="kuro_novel_word_replacement_hint">اتركها فارغة لحذف الكلمة</string>
     <string name="kuro_novel_percent">%1$d%%</string>
     <string name="kuro_novel_minutes_left">%1$d د متبقية</string>
+    <string name="kuro_novel_quote_card">بطاقة اقتباس</string>
+    <string name="kuro_novel_card_kuro">كورو</string>
+    <string name="kuro_novel_card_sumi">أبيض سومي</string>
+    <string name="kuro_novel_card_crimson">قرمزي</string>
+    <string name="kuro_novel_save_to_moments">حفظ في لحظاتي</string>
+    <string name="kuro_novel_save_image">حفظ كصورة</string>
+    <string name="kuro_novel_card_failed">تعذّر إنشاء البطاقة</string>
     <string name="kuro_novel_image_error">الصورة غير متاحة</string>
     <string name="kuro_novel_chapter_failed">تعذّر فتح هذا الفصل</string>
     <string name="kuro_novel_chapter_empty">لم يرسل الموقع نصا لهذا الفصل. افتحه في WebView لترى إن كان مقفلا.</string>
@@ -975,6 +982,7 @@
     <string name="kuro_novel_last_chapter">هذا كان آخر فصل</string>
     <string name="kuro_novel_last_chapter_hint">سيخبرك كورو عند صدور الفصل القادم إذا كانت الرواية في مكتبتك.</string>
     <string name="kuro_novel_badge">رواية</string>
+    <string name="kuro_novel_moment_open">افتح في الرواية</string>
     <string name="kuro_about_support_summary">المشروع المجاني الذي بُني عليه Kuro</string>
     <string name="kuro_pick_title">محتار ماذا تقرأ؟</string>
     <string name="kuro_pick_count">%1$d بانتظارك في مكتبتك</string>

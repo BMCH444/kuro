@@ -15,6 +15,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Read novels in Kuro. They have their own sources, genres and search, and one switch in Discover and the library moves between comics and novels
 - Add novel sources with one tap, from hundreds of sites in many languages. They keep themselves up to date
 - A reader made for novels: scroll from chapter to chapter without a stop or turn pages, eight page colours, seven fonts, and it opens again at the very line you left
+- Long-press a sentence in a novel to make a quote card out of it, then share it or keep it in Moments
 - Replace a badly translated name, or take out a word, in every novel
 - Download novels to read them offline
 - Find a chapter by its number from the page of a title

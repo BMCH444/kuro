@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.novel
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -15,13 +17,19 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import eu.kanade.domain.chapter.model.toSChapter
+import eu.kanade.domain.kuro.KuroMoment
+import eu.kanade.domain.kuro.KuroMomentTag
+import eu.kanade.domain.kuro.KuroMomentsStore
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.kuro.KuroMomentImageSaver
 import eu.kanade.tachiyomi.data.saver.Image
+import eu.kanade.tachiyomi.data.saver.ImageSaver
+import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.novel.NovelChapterLoader
 import eu.kanade.tachiyomi.novel.NovelChapterText
 import eu.kanade.tachiyomi.novel.NovelPosition
@@ -33,6 +41,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +73,8 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -76,6 +87,7 @@ class NovelReaderViewModel(
     private val sourceManager: SourceManager,
     private val downloadManager: DownloadManager,
     private val chapterLoader: NovelChapterLoader,
+    private val imageSaver: ImageSaver,
     val preferences: NovelReaderPreferences,
     private val readerPreferences: ReaderPreferences,
     private val downloadPreferences: DownloadPreferences,
@@ -88,6 +100,7 @@ class NovelReaderViewModel(
     private val upsertHistory: UpsertHistory,
     private val updateChapter: UpdateChapter,
     private val readingSessionStore: KuroReadingSessionStore,
+    private val momentsStore: KuroMomentsStore,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -422,6 +435,51 @@ class NovelReaderViewModel(
         preferences.replacements.set(preferences.replacements.get() - rule)
     }
 
+    /** Writes the card where other apps can open it, or among the phone's pictures. */
+    suspend fun saveQuoteImage(card: Bitmap, isShared: Boolean): Uri? = withContext(Dispatchers.IO) {
+        val title = _state.value.manga?.title ?: return@withContext null
+        try {
+            imageSaver.save(
+                Image.Cover(
+                    bitmap = card,
+                    name = DiskUtil.buildValidFilename("$title - ${Clock.System.now().toEpochMilliseconds()}"),
+                    location = if (isShared) Location.Cache else Location.Pictures.create(),
+                ),
+            )
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e)
+            null
+        }
+    }
+
+    suspend fun saveQuoteMoment(card: Bitmap, quote: Quote): Boolean {
+        val manga = _state.value.manga ?: return false
+        val now = Clock.System.now().toEpochMilliseconds()
+        val momentId = "q_${manga.id}_${quote.chapter.id}_$now"
+        val png = withContext(Dispatchers.Default) {
+            ByteArrayOutputStream().also { card.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        }
+        val fileName = KuroMomentImageSaver.savePageStream(context, momentId) { ByteArrayInputStream(png) }
+            ?: return false
+        val _ = momentsStore.add(
+            KuroMoment(
+                id = momentId,
+                mangaId = manga.id,
+                mangaTitle = manga.title,
+                chapterId = quote.chapter.id,
+                chapterName = quote.chapter.name,
+                pageIndex = quote.position.pack(),
+                pageNumber = 0,
+                imageFileName = fileName,
+                note = quote.text,
+                tag = KuroMomentTag.QUOTE,
+                createdAt = now,
+            ),
+        )
+        return true
+    }
+
     /** [content] stays [ChapterContent.Loading] until the text is there. */
     @Immutable
     data class LoadedChapter(val chapter: Chapter, val content: ChapterContent = ChapterContent.Loading)
@@ -461,6 +519,8 @@ class NovelReaderViewModel(
             }
         }
     }
+
+    data class Quote(val text: String, val chapter: Chapter, val position: NovelPosition)
 
     @Immutable
     data class State(

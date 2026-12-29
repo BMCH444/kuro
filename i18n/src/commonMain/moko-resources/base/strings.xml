@@ -1212,6 +1212,13 @@
     <string name="kuro_novel_word_replacement_hint">Leave empty to take it out</string>
     <string name="kuro_novel_percent">%1$d%%</string>
     <string name="kuro_novel_minutes_left">%1$d min left</string>
+    <string name="kuro_novel_quote_card">Quote card</string>
+    <string name="kuro_novel_card_kuro">Kuro</string>
+    <string name="kuro_novel_card_sumi">Sumi white</string>
+    <string name="kuro_novel_card_crimson">Crimson</string>
+    <string name="kuro_novel_save_to_moments">Save to Moments</string>
+    <string name="kuro_novel_save_image">Save as picture</string>
+    <string name="kuro_novel_card_failed">Could not make the card</string>
     <string name="kuro_novel_image_error">Picture not available</string>
     <string name="kuro_novel_chapter_failed">Could not open this chapter</string>
     <string name="kuro_novel_chapter_empty">The site sent no text for this chapter. Open it in WebView to check whether it is locked.</string>
@@ -1220,6 +1227,7 @@
     <string name="kuro_novel_last_chapter">That was the last chapter</string>
     <string name="kuro_novel_last_chapter_hint">Kuro tells you when the next one is out if the novel is in your library.</string>
     <string name="kuro_novel_badge">Novel</string>
+    <string name="kuro_novel_moment_open">Open in the novel</string>
     <string name="kuro_about_support_summary">The free project Kuro is built on</string>
     <string name="kuro_pick_title">Not sure what to read?</string>
     <string name="kuro_pick_count">%1$d waiting in your library</string>

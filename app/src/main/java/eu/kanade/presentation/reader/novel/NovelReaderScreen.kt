@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.ChapterContent
+import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.Quote
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.State
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,6 +102,7 @@ private fun NovelReader(
     var isMenuVisible by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var isAutoScrolling by remember { mutableStateOf(false) }
+    var quote by remember { mutableStateOf<Quote?>(null) }
     var replacedText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(isMenuVisible, panel) { onMenuVisibilityChanged(isMenuVisible || panel != null) }
@@ -235,6 +237,14 @@ private fun NovelReader(
             fun selectedText(): String? = selected?.let { pages.contentOf(it.chapterId)?.blocks?.let(it::textFrom) }
 
             NovelSelectionBar(
+                onQuote = {
+                    val text = selectedText()
+                    val chapter = state.loaded.find { it.chapter.id == selected?.chapterId }?.chapter
+                    val content = selected?.let { pages.contentOf(it.chapterId) }
+                    if (text != null && chapter != null && content != null) {
+                        quote = Quote(text, chapter, content.positionAt(selected.start.blockIndex, 0f))
+                    }
+                },
                 onCopy = {
                     selectedText()?.let(actions.onCopy)
                     selection.clear()
@@ -248,6 +258,17 @@ private fun NovelReader(
         }
     }
 
+    quote?.let {
+        NovelQuoteSheet(
+            quote = it,
+            manga = state.manga ?: return@let,
+            actions = actions,
+            onDismiss = {
+                quote = null
+                selection.clear()
+            },
+        )
+    }
     replacedText?.let { text ->
         NovelReplaceDialog(
             selectedText = text,
