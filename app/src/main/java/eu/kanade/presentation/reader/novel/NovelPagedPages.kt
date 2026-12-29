@@ -1,6 +1,8 @@
 package eu.kanade.presentation.reader.novel
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +48,7 @@ import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.LoadedChapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import kotlin.math.roundToInt
@@ -150,6 +153,8 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
             val chapterId = state.currentChapterId
             val target = currentScope.state.position
             snapshotFlow { split[chapterId] }.first { it?.setup == setup }
+            // A finger on the page would cancel the way to the place, and the place would not be kept from then on
+            pagerState.stopScroll(MutatePriority.PreventUserInput)
             pagerState.scrollToPage(pages.indexOfPosition(chapterId, target))
             settledPlace = place
         }
@@ -165,7 +170,8 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
             scope.turns.collect { direction ->
                 val target = pagerState.targetPage + direction
                 if (target in pages.indices) {
-                    pagerState.animateScrollToPage(target)
+                    // In a job of its own, as a finger on the page cancels the turn and must not end the collection
+                    launch { pagerState.animateScrollToPage(target) }.join()
                 } else if (target < 0) {
                     currentScope.onOpenPrevious()
                 }
@@ -176,7 +182,7 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
             while (scope.isAutoScrolling) {
                 delay((SLOWEST_PAGE_SECONDS / scope.autoScrollSpeed).seconds)
                 val target = pagerState.currentPage + 1
-                if (target < pages.size) pagerState.animateScrollToPage(target)
+                if (target < pages.size) launch { pagerState.animateScrollToPage(target) }.join()
             }
         }
 

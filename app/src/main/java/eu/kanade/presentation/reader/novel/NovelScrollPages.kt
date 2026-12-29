@@ -1,7 +1,9 @@
 package eu.kanade.presentation.reader.novel
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,12 +37,10 @@ import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.novel.reader.NovelBlock
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.ChapterContent
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.LoadedChapter
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import tachiyomi.presentation.core.i18n.stringResource
@@ -110,6 +110,8 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
             }
         }
         if (index >= 0) {
+            // A finger on the page would cancel the way to the place, and the place would not be kept from then on
+            listState.stopScroll(MutatePriority.PreventUserInput)
             listState.scrollToItem(index)
             val height = listState.layoutInfo.visibleItemsInfo.find { it.index == index }?.size ?: 0
             listState.scrollBy(height * target.fraction)
@@ -131,7 +133,8 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
     LaunchedEffect(listState, scope.turns) {
         scope.turns.collect { direction ->
             val viewport = listState.layoutInfo.viewportSize.height - topPadding
-            listState.animateScrollBy(direction * viewport * TURN_SHARE)
+            // In a job of its own, as a finger on the page cancels the turn and must not end the collection
+            launch { listState.animateScrollBy(direction * viewport * TURN_SHARE) }.join()
         }
     }
 
@@ -239,26 +242,19 @@ private fun AutoScroll(listState: LazyListState, isOn: Boolean, speed: Int) {
     LaunchedEffect(listState, isOn, speed) {
         if (!isOn) return@LaunchedEffect
         val pixelsPerSecond = with(density) { (speed * AUTO_SCROLL_STEP).dp.toPx() }
+        var lastFrame = withFrameNanos { it }
+        var remainder = 0f
         while (true) {
-            try {
-                listState.scroll {
-                    var lastFrame = withFrameNanos { it }
-                    var remainder = 0f
-                    while (true) {
-                        val frame = withFrameNanos { it }
-                        remainder += pixelsPerSecond * (frame - lastFrame) / NANOS_PER_SECOND
-                        lastFrame = frame
-                        // Whole pixels, as the list drops what is less than one
-                        val pixels = remainder.toInt()
-                        remainder -= pixels
-                        scrollBy(pixels.toFloat())
-                    }
-                }
-            } catch (_: CancellationException) {
-                // A finger on the page stops the scroll for as long as it moves the page
-                currentCoroutineContext().ensureActive()
-                snapshotFlow { listState.isScrollInProgress }.first { !it }
+            val frame = withFrameNanos { it }
+            // A finger that moves the page has it to itself until the page is still again
+            if (!listState.isScrollInProgress) {
+                remainder += pixelsPerSecond * (frame - lastFrame) / NANOS_PER_SECOND
+                // Whole pixels, as the list drops what is less than one
+                val pixels = remainder.toInt()
+                remainder -= pixels
+                listState.dispatchRawDelta(pixels.toFloat())
             }
+            lastFrame = frame
         }
     }
 }
