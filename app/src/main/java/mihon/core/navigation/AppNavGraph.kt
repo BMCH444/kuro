@@ -2,6 +2,7 @@ package mihon.core.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.ui.browse.extension.details.SourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.migration.manga.MigrateMangaScreen
 import eu.kanade.tachiyomi.ui.browse.migration.search.MigrateSearchScreen
 import eu.kanade.tachiyomi.ui.browse.migration.search.MigrateSourceSearchScreen
+import eu.kanade.tachiyomi.ui.browse.novel.NovelPluginsScreen
 import eu.kanade.tachiyomi.ui.browse.source.SourcesFilterScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
@@ -99,7 +101,11 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
 
     entry<GlobalSearchRoute> { route ->
-        GlobalSearchScreen(route.searchQuery, route.extensionFilter)
+        GlobalSearchScreen(
+            searchQuery = route.searchQuery,
+            extensionFilter = route.extensionFilter,
+            searchedType = route.isNovel?.let { if (it) KuroContentType.NOVELS else KuroContentType.COMICS },
+        )
     }
 
     entry<UpcomingRoute> {
@@ -134,6 +140,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<SourcesFilterRoute> {
         SourcesFilterScreen()
+    }
+    entry<NovelPluginsRoute> {
+        NovelPluginsScreen()
     }
     entry<ManageSourcesRoute> { route ->
         ManageSourcesScreen(showExtensions = route.showExtensions)

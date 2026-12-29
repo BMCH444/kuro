@@ -1,0 +1,15 @@
+{
+  "uniqueId": "font:amiri",
+  "artifactVersion": "",
+  "name": "Amiri font",
+  "description": "Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).",
+  "website": "https://github.com/aliftype/amiri",
+  "developers": [
+    {
+      "name": "The Amiri Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

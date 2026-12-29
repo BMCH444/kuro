@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.presentation.browse.GlobalSearchScreen
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.LocalNavigator
@@ -18,12 +19,17 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 fun GlobalSearchScreen(
     searchQuery: String,
     extensionFilter: String?,
+    searchedType: KuroContentType?,
 ) {
     val navigator = LocalNavigator.current
 
     val viewModel =
         assistedMetroViewModel<GlobalSearchViewModel, GlobalSearchViewModel.Factory> {
-            create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter)
+            create(
+                initialQuery = searchQuery,
+                initialExtensionFilter = extensionFilter,
+                searchedType = searchedType,
+            )
         }
     val state by viewModel.state.collectAsState()
     var showSingleLoadingScreen by remember {

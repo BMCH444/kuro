@@ -7,6 +7,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroBrowseStorefrontContent
@@ -19,6 +20,7 @@ import mihon.core.navigation.GenreExploreRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.ManageSourcesRoute
 import mihon.core.navigation.MangaRoute
+import mihon.core.navigation.NovelPluginsRoute
 import mihon.core.navigation.SourcePreferencesRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
@@ -33,12 +35,22 @@ fun KuroBrowseStorefrontScreen(
     val state by viewModel.state.collectAsState()
     val orientation = LocalConfiguration.current.orientation
 
+    fun openSources(showExtensions: Boolean) {
+        navigator.push(
+            when (state.contentType) {
+                KuroContentType.COMICS -> ManageSourcesRoute(showExtensions)
+                KuroContentType.NOVELS -> NovelPluginsRoute
+            },
+        )
+    }
+
     KuroBrowseStorefrontContent(
         state = state,
         columns = viewModel.getColumnsPreference(orientation),
         skeletonColumnCount = viewModel.getColumnCount(orientation),
         focusSearchTrigger = focusSearchTrigger,
         observeManga = { manga -> viewModel.observeManga(manga) },
+        onSelectContentType = viewModel::selectContentType,
         onOpenSwitcher = viewModel::openSwitcher,
         onSelectSwitcherTab = viewModel::setSwitcherTab,
         onCloseSwitcher = viewModel::closeSwitcher,
@@ -59,10 +71,10 @@ fun KuroBrowseStorefrontScreen(
         onSelectSearchScope = viewModel::setSearchScope,
         onToggleOnlyWithResults = viewModel::toggleOnlyWithResults,
         onOpenGenres = { navigator.push(GenreExploreRoute(initialGenre = it)) },
-        onOpenExtensions = { navigator.push(ManageSourcesRoute(showExtensions = true)) },
+        onOpenExtensions = { openSources(true) },
         onUpdateExtensions = viewModel::updateExtensions,
         onOpenMigrate = { navigator.push(BrowseMigrateRoute) },
-        onOpenAllSources = { navigator.push(ManageSourcesRoute()) },
+        onOpenAllSources = { openSources(false) },
         onOpenWebView = {
             val primary = state.primarySource
             val url = state.primaryHomeUrl

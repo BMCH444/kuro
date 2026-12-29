@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -20,6 +21,7 @@ import tachiyomi.domain.source.service.SourceManager
 class GlobalSearchViewModel(
     @Assisted initialQuery: String,
     @Assisted initialExtensionFilter: String?,
+    @Assisted searchedType: KuroContentType?,
     sourcePreferences: SourcePreferences,
     sourceManager: SourceManager,
     extensionManager: ExtensionManager,
@@ -44,14 +46,21 @@ class GlobalSearchViewModel(
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(initialQuery: String, initialExtensionFilter: String?): GlobalSearchViewModel
+        fun create(
+            initialQuery: String,
+            initialExtensionFilter: String?,
+            searchedType: KuroContentType?,
+        ): GlobalSearchViewModel
     }
+
+    override val contentType = searchedType ?: sourcePreferences.kuroContentType.get()
 
     init {
         extensionFilter = initialExtensionFilter
         if (initialQuery.isNotBlank() || !initialExtensionFilter.isNullOrBlank()) {
-            if (extensionFilter != null) {
-                // we're going to use custom extension filter instead
+            val hasPinnedSource = pinnedSources.any { contentType.includes(it.toLong()) }
+            // With an extension that filter decides, and without pinned sources there would be nothing to search
+            if (extensionFilter != null || !hasPinnedSource) {
                 setSourceFilter(SourceFilter.All)
             }
             search()

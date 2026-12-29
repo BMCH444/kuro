@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
@@ -75,6 +76,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
@@ -181,12 +183,14 @@ fun MangaScreen(
                     )
                 }
             },
-            onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+            onTagSearch = { performGenreSearch(context, navigator, resultEventBus, it, viewModel.source!!) },
             onTagGlobalGenreSearch = { tag -> navigator.push(GenreExploreRoute(initialGenre = tag)) },
             onFilterButtonClicked = viewModel::showSettingsDialog,
             onRefresh = viewModel::fetchAllFromSource,
             onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
-            onSearch = { query, global -> performSearch(navigator, resultEventBus, query, global) },
+            onSearch = { query, global ->
+                performSearch(context, navigator, resultEventBus, successState.manga.source, query, global)
+            },
             onCoverClicked = viewModel::showCoverDialog,
             onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
             onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
@@ -445,19 +449,22 @@ private fun shareManga(context: Context, manga_: Manga?, source_: Source?) {
  * @param query the search query to the parent controller
  */
 private fun performSearch(
+    context: Context,
     navigator: Navigator,
     resultEventBus: ResultEventBus,
+    sourceId: Long,
     query: String,
     global: Boolean,
 ) {
     if (global) {
-        navigator.push(GlobalSearchRoute(query))
+        navigator.push(GlobalSearchRoute(query, isNovel = isNovelSource(sourceId)))
         return
     }
 
     when (navigator.previous) {
         is HomeRoute -> {
             navigator.pop()
+            context.appGraph.sourcePreferences.kuroContentType.set(KuroContentType.of(sourceId))
             resultEventBus.sendResult<TabEvent>(TabEvent.Library(query = query))
         }
         is BrowseSourceRoute -> {
@@ -473,6 +480,7 @@ private fun performSearch(
  * @param genreName the search genre to the parent controller
  */
 private fun performGenreSearch(
+    context: Context,
     navigator: Navigator,
     resultEventBus: ResultEventBus,
     genreName: String,
@@ -482,7 +490,7 @@ private fun performGenreSearch(
         navigator.pop()
         resultEventBus.sendResult(BrowseSearchEvent(genreName, genre = true))
     } else {
-        performSearch(navigator, resultEventBus, genreName, global = false)
+        performSearch(context, navigator, resultEventBus, source.id, genreName, global = false)
     }
 }
 

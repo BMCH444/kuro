@@ -3,6 +3,7 @@ package eu.kanade.domain.source.service
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import mihon.domain.extension.model.ContentWarning
@@ -18,7 +19,7 @@ import tachiyomi.domain.manga.model.ContentRating
 @Inject
 @SingleIn(AppScope::class)
 class SourcePreferences(
-    preferenceStore: PreferenceStore,
+    private val preferenceStore: PreferenceStore,
 ) {
 
     val sourceDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
@@ -86,7 +87,10 @@ class SourcePreferences(
         false,
     )
 
-    val migrationSources: Preference<List<Long>> = preferenceStore.getLongArray("migration_sources", emptyList())
+    private val migrationSources: Preference<List<Long>> = preferenceStore.getLongArray(
+        "migration_sources",
+        emptyList(),
+    )
 
     val migrationFlags: Preference<Set<MigrationFlag>> = preferenceStore.getObjectFromInt(
         key = "migration_flags",
@@ -106,12 +110,23 @@ class SourcePreferences(
 
     val autoUpdateExtensions: Preference<Boolean> = preferenceStore.getBoolean("auto_update_extensions", true)
 
-    val kuroPrimaryBrowseSourceId: Preference<Long> = preferenceStore.getLong(
+    private val kuroPrimaryBrowseSourceId: Preference<Long> = preferenceStore.getLong(
         "pref_kuro_primary_browse_source_id",
         -1L,
     )
 
-    val kuroSourcePriorityOrder: Preference<List<Long>> = preferenceStore.getLongArray(
+    /** What the library and Discover show. */
+    val kuroContentType: Preference<KuroContentType> = preferenceStore.getEnum(
+        "pref_kuro_content_type",
+        KuroContentType.COMICS,
+    )
+
+    val novelRepositories: Preference<Set<String>> = preferenceStore.getStringSet("novel_repositories", emptySet())
+
+    /** The ids of the plugins the user installed, so that a restored backup brings them back. */
+    val novelPlugins: Preference<Set<String>> = preferenceStore.getStringSet("novel_plugins", emptySet())
+
+    private val kuroSourcePriorityOrder: Preference<List<Long>> = preferenceStore.getLongArray(
         "pref_kuro_source_priority_order",
         emptyList(),
     )
@@ -120,4 +135,19 @@ class SourcePreferences(
         "migration_hide_without_updates",
         false,
     )
+
+    fun primarySourceId(type: KuroContentType): Preference<Long> = when (type) {
+        KuroContentType.COMICS -> kuroPrimaryBrowseSourceId
+        KuroContentType.NOVELS -> preferenceStore.getLong("pref_kuro_primary_novel_source_id", -1L)
+    }
+
+    fun sourcePriorityOrder(type: KuroContentType): Preference<List<Long>> = when (type) {
+        KuroContentType.COMICS -> kuroSourcePriorityOrder
+        KuroContentType.NOVELS -> preferenceStore.getLongArray("pref_kuro_novel_source_priority_order", emptyList())
+    }
+
+    fun migrationSources(type: KuroContentType): Preference<List<Long>> = when (type) {
+        KuroContentType.COMICS -> migrationSources
+        KuroContentType.NOVELS -> preferenceStore.getLongArray("migration_novel_sources", emptyList())
+    }
 }

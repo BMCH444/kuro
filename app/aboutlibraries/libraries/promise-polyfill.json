@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:promise-polyfill",
+  "artifactVersion": "8.3.0",
+  "name": "promise-polyfill",
+  "description": "Copyright (c) 2014 Taylor Hakes",
+  "website": "https://github.com/taylorhakes/promise-polyfill",
+  "developers": [
+    {
+      "name": "Taylor Hakes"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "uniqueId": "font:noto-naskh-arabic",
+  "artifactVersion": "",
+  "name": "Noto Naskh Arabic font",
+  "description": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)",
+  "website": "https://github.com/notofonts/arabic",
+  "developers": [
+    {
+      "name": "The Noto Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

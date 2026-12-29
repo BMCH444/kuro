@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.domain.source.repository.SourceRepository
 import java.util.SortedMap
 
@@ -21,7 +22,7 @@ class GetLanguagesWithSources(
             preferences.disabledSources.changes(),
             repository.getSources(),
         ) { enabledLanguage, disabledSource, sources ->
-            val sortedSources = sources.sortedWith(
+            val sortedSources = sources.filterNot { isNovelSource(it.id) }.sortedWith(
                 compareBy<Source> { it.id.toString() in disabledSource }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
             )

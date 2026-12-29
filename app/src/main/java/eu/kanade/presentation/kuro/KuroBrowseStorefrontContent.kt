@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.presentation.browse.components.InLibraryBadge
 import eu.kanade.presentation.components.AdaptiveSheet
@@ -123,6 +124,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -135,6 +137,7 @@ fun KuroBrowseStorefrontContent(
     skeletonColumnCount: Int,
     focusSearchTrigger: Int,
     observeManga: @Composable (Manga) -> State<Manga>,
+    onSelectContentType: (KuroContentType) -> Unit,
     onOpenSwitcher: (KuroSwitcherTab) -> Unit,
     onSelectSwitcherTab: (KuroSwitcherTab) -> Unit,
     onCloseSwitcher: () -> Unit,
@@ -185,6 +188,7 @@ fun KuroBrowseStorefrontContent(
             KuroBrowseStorefrontHeader(
                 state = state,
                 focusRequester = searchFocusRequester,
+                onSelectContentType = onSelectContentType,
                 onOpenPriority = { onOpenSwitcher(KuroSwitcherTab.PRIORITY) },
                 onOpenMigrate = onOpenMigrate,
                 onOpenWebView = onOpenWebView,
@@ -260,6 +264,7 @@ fun KuroBrowseStorefrontContent(
 private fun KuroBrowseStorefrontHeader(
     state: KuroBrowseStorefrontState,
     focusRequester: FocusRequester,
+    onSelectContentType: (KuroContentType) -> Unit,
     onOpenPriority: () -> Unit,
     onOpenMigrate: () -> Unit,
     onOpenWebView: () -> Unit,
@@ -349,6 +354,11 @@ private fun KuroBrowseStorefrontHeader(
                 }
             }
         }
+
+        KuroContentTypeSwitch(
+            selected = state.contentType,
+            onSelect = onSelectContentType,
+        )
 
         val borderBrush = rememberKuroGlassBorderBrush(highlighted = state.isSearchActive)
         Surface(
@@ -764,6 +774,7 @@ private fun KuroStorefrontFeedView(
     onLongClickManga: (Manga) -> Unit,
 ) {
     if (!state.isInitializing && state.availableSources.isEmpty()) {
+        val isNovels = state.contentType == KuroContentType.NOVELS
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -786,19 +797,37 @@ private fun KuroStorefrontFeedView(
                         modifier = Modifier.size(38.dp),
                     )
                     Text(
-                        text = stringResource(MR.strings.kuro_browse_no_sources_title),
+                        text = stringResource(
+                            if (isNovels) {
+                                MR.strings.kuro_novel_no_sources_title
+                            } else {
+                                MR.strings.kuro_browse_no_sources_title
+                            },
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(MR.strings.kuro_browse_no_sources_sub),
+                        text = stringResource(
+                            if (isNovels) {
+                                MR.strings.kuro_novel_no_sources_sub
+                            } else {
+                                MR.strings.kuro_browse_no_sources_sub
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                     KuroGradientPillButton(
-                        text = stringResource(MR.strings.kuro_browse_install_extensions),
+                        text = stringResource(
+                            if (isNovels) {
+                                MR.strings.kuro_novel_add_sources
+                            } else {
+                                MR.strings.kuro_browse_install_extensions
+                            },
+                        ),
                         onClick = onOpenExtensions,
                     )
                 }
@@ -836,7 +865,7 @@ private fun KuroStorefrontFeedView(
             )
         }
 
-        if (state.extensionUpdatesCount > 0) {
+        if (state.extensionUpdatesCount > 0 && state.contentType == KuroContentType.COMICS) {
             item(key = "discover_updates", span = { GridItemSpan(maxLineSpan) }) {
                 KuroSourceUpdatesCard(
                     count = state.extensionUpdatesCount,
@@ -1440,7 +1469,9 @@ internal fun KuroCompactSourceIcon(
             error = defaultIcon,
             modifier = modifier
                 .size(size)
-                .clip(iconShape),
+                .clip(iconShape)
+                // Sites draw their icons for a white page, and many are black and see-through
+                .then(if (isNovelSource(sourceId)) Modifier.background(Color.White) else Modifier),
         )
     }
 }

@@ -1,0 +1,15 @@
+{
+  "uniqueId": "font:lora",
+  "artifactVersion": "",
+  "name": "Lora font",
+  "description": "Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name \"Lora\".",
+  "website": "https://github.com/cyrealtype/Lora-Cyrillic",
+  "developers": [
+    {
+      "name": "The Lora Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

@@ -29,6 +29,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.model.isNovelSource
 import java.util.TreeMap
 import kotlin.time.Duration.Companion.seconds
 
@@ -51,7 +52,7 @@ class SourcesViewModel(
             logcat(LogPriority.ERROR, it)
             _events.send(Event.FailedFetchingSources)
         }
-        .map(::toSourceUiModels)
+        .map { sources -> toSourceUiModels(sources.filterNot { isNovelSource(it.id) }) }
 
     val state: StateFlow<State> = combine(
         enabledSources,

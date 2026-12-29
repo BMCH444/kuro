@@ -27,9 +27,10 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 
 /**
- * The page lists and images of chapters read online.
+ * The page lists, images and novel text of chapters read online.
  *
- * Page lists expire soon, as sources sign or rotate their image URLs. Images last longer.
+ * Page lists expire soon, as sources sign or rotate their image URLs. Images last longer, and text, which is small
+ * and doesn't change, the longest.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -48,15 +49,19 @@ class ChapterCache(
 
     private val images = TtlDiskCache(File(root, "images"), File(indexes, "images.index"), 1.days, scope)
 
+    private val texts = TtlDiskCache(File(root, "texts"), File(indexes, "texts.index"), 30.days, scope)
+
     init {
         scope.launch {
             pageLists.warmUp()
             images.warmUp()
+            texts.warmUp()
         }
     }
 
     suspend fun readableSize(): String {
-        return Formatter.formatFileSize(context, pageLists.totalSize() + images.totalSize()).withLatinDigits()
+        val size = pageLists.totalSize() + images.totalSize() + texts.totalSize()
+        return Formatter.formatFileSize(context, size).withLatinDigits()
     }
 
     suspend fun getPageList(chapter: Chapter): List<Page>? {
@@ -79,6 +84,15 @@ class ChapterCache(
             if (e is CancellationException) throw e
             logcat(LogPriority.WARN, e) { "Failed to put page list to cache" }
         }
+    }
+
+    suspend fun getText(chapter: Chapter): String? {
+        val input = texts.open(chapter.key) ?: return null
+        return withContext(Dispatchers.IO) { input.bufferedReader().use { it.readText() } }
+    }
+
+    suspend fun putText(chapter: Chapter, text: String) {
+        val _ = texts.put(chapter.key) { it.write(text.toByteArray()) }
     }
 
     suspend fun isImageInCache(imageUrl: String): Boolean = imageUrl in images
@@ -124,7 +138,7 @@ class ChapterCache(
      * Removes everything, returning how many entries there were.
      */
     @IgnorableReturnValue
-    suspend fun clear(): Int = pageLists.clear() + images.clear()
+    suspend fun clear(): Int = pageLists.clear() + images.clear() + texts.clear()
 
     private val Chapter.key: String
         get() = "$mangaId$url"

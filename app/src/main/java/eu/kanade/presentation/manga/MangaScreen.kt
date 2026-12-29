@@ -70,6 +70,7 @@ import eu.kanade.presentation.manga.components.MissingChapterCountListItem
 import eu.kanade.presentation.manga.components.kuroChapterRanges
 import eu.kanade.presentation.manga.components.query
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.presentation.util.readProgressText
 import eu.kanade.tachiyomi.data.coil.ChapterThumbnailImage
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.manga.ChapterList
@@ -943,14 +944,7 @@ private fun LazyListScope.sharedChapterItems(
                         item.chapter.name
                     },
                     date = relativeDateText(item.chapter.dateUpload),
-                    readProgress = item.chapter.lastPageRead
-                        .takeIf { !item.chapter.read && it > 0L }
-                        ?.let {
-                            stringResource(
-                                MR.strings.chapter_progress,
-                                it + 1,
-                            )
-                        },
+                    readProgress = readProgressText(manga.source, item.chapter.read, item.chapter.lastPageRead),
                     scanlator = item.chapter.scanlator.takeIf { !it.isNullOrBlank() },
                     thumbnail = if (manga.showChapterThumbnail) {
                         item.chapter.thumbnail?.let { ChapterThumbnailImage(manga.source, it.url) }

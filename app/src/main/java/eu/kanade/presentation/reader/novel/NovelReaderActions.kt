@@ -1,0 +1,26 @@
+package eu.kanade.presentation.reader.novel
+
+import androidx.compose.runtime.Immutable
+import eu.kanade.tachiyomi.novel.NovelPosition
+import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
+import eu.kanade.tachiyomi.novel.reader.NovelReplacement
+
+@Immutable
+class NovelReaderActions(
+    val preferences: NovelReaderPreferences,
+    val onClose: () -> Unit,
+    val onOpenEntry: () -> Unit,
+    val onPositionChanged: (chapterId: Long, position: NovelPosition) -> Unit,
+    val onChapterFinished: (chapterId: Long) -> Unit,
+    val onNeedNext: () -> Unit,
+    val onSeek: (percent: Int) -> Unit,
+    val onOpenChapter: (chapterId: Long) -> Unit,
+    val onOpenAdjacentChapter: (offset: Int) -> Unit,
+    val onRetry: (chapterId: Long) -> Unit,
+    val onToggleBookmark: () -> Unit,
+    val onOpenWeb: (chapterId: Long) -> Unit,
+    val onCopy: (String) -> Unit,
+    val onSearchWeb: (String) -> Unit,
+    val onAddReplacement: (original: String, replacement: String) -> Unit,
+    val onRemoveReplacement: (NovelReplacement) -> Unit,
+)

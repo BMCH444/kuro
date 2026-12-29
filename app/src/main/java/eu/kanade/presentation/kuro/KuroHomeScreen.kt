@@ -502,6 +502,10 @@ private fun KuroHomeRecommendedCard(
                     shape = RoundedCornerShape(10.dp),
                     onClick = onClick,
                 )
+                KuroNovelBadge(
+                    sourceId = item.manga.source,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -638,6 +642,10 @@ private fun KuroContinueGridCard(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(12.dp),
                 onClick = onClickCover,
+            )
+            KuroNovelBadge(
+                sourceId = item.history.coverData.sourceId,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
             )
             FilledTonalIconButton(
                 onClick = onClickResume,
@@ -790,6 +798,10 @@ private fun KuroLibraryCard(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(12.dp),
                 onClick = onClick,
+            )
+            KuroNovelBadge(
+                sourceId = item.manga.source,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
             )
             if (item.unreadCount > 0) {
                 Surface(

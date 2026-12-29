@@ -31,6 +31,12 @@ if (Config.includeTelemetry) {
 
 val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
 
+aboutLibraries {
+    collect {
+        configPath = file("aboutlibraries")
+    }
+}
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
@@ -273,6 +279,7 @@ dependencies {
 
     // HTML parser
     implementation(libs.jsoup)
+    implementation(libs.quickJs)
 
     // Disk
     implementation(libs.unifile)

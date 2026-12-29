@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:core-js",
+  "artifactVersion": "3.45.1",
+  "name": "core-js",
+  "description": "Copyright (c) 2014-2025 Denis Pushkarev",
+  "website": "https://github.com/zloirock/core-js",
+  "developers": [
+    {
+      "name": "Denis Pushkarev"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

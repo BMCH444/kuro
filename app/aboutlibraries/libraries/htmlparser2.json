@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:htmlparser2",
+  "artifactVersion": "8.0.2",
+  "name": "htmlparser2",
+  "description": "Copyright 2010, 2011, Chris Winberry <chris@winberry.net>. All rights reserved.",
+  "website": "https://github.com/fb55/htmlparser2",
+  "developers": [
+    {
+      "name": "Chris Winberry <chris@winberry.net>. All rights reserved."
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

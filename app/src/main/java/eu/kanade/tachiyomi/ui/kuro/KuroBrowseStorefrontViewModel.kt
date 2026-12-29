@@ -14,6 +14,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroCanonicalGenre
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.kuro.KuroGenreShelf
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
@@ -28,6 +29,7 @@ import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginManager
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -38,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +49,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -151,6 +155,7 @@ private data class CachedStorefrontFeed(
 )
 
 private data class PrioritizedSourceMeta(
+    val contentType: KuroContentType,
     val sources: List<DomainSource>,
     val primaryId: Long?,
     val customOrder: List<Long>,
@@ -160,6 +165,7 @@ private data class PrioritizedSourceMeta(
 @Immutable
 data class KuroBrowseStorefrontState(
     val isInitializing: Boolean = true,
+    val contentType: KuroContentType = KuroContentType.COMICS,
     val availableSources: List<DomainSource> = emptyList(),
     val priorityOrderedSources: List<DomainSource> = emptyList(),
     val primarySource: DomainSource? = null,
@@ -267,6 +273,7 @@ class KuroBrowseStorefrontViewModel(
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
     private val extensionManager: ExtensionManager,
+    private val novelPluginManager: NovelPluginManager,
     genreShelf: KuroGenreShelf,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -290,42 +297,16 @@ class KuroBrowseStorefrontViewModel(
 
     init {
         observeSourcesAndPrefs()
+        sourcePreferences.kuroContentType.changes()
+            .onEach { if (it == KuroContentType.NOVELS) novelPluginManager.refreshIfStale() }
+            .launchIn(viewModelScope)
         genreShelf.subscribe()
             .onEach { shelf -> _state.update { it.copy(genres = shelf.genres) } }
             .launchIn(viewModelScope)
     }
 
     private fun observeSourcesAndPrefs() {
-        val priorityMetaFlow = combine(
-            getEnabledSources.subscribe().map { list -> list.distinctBy { it.id } },
-            sourcePreferences.kuroPrimaryBrowseSourceId.changes(),
-            sourcePreferences.kuroSourcePriorityOrder.changes(),
-            sourcePreferences.pinnedSources.changes(),
-            sourcePreferences.lastUsedSource.changes(),
-        ) { sources, savedPrimaryId, customOrder, pinnedIds, lastUsedId ->
-            val onlineOrEnabled = sources.filterNot { it.isLocal() }.ifEmpty { sources }
-            val availableIds = onlineOrEnabled.map { it.id }
-            val resolvedPrimaryId = KuroSourcePriorityEngine.resolvePrimarySourceId(
-                savedPrimaryId = savedPrimaryId,
-                lastUsedSourceId = lastUsedId,
-                pinnedIds = pinnedIds,
-                availableIds = availableIds,
-            )
-            val sorted = KuroSourcePriorityEngine.sortByPriority(
-                items = onlineOrEnabled,
-                idSelector = { it.id },
-                nameSelector = { it.name },
-                primarySourceId = resolvedPrimaryId,
-                customOrder = customOrder,
-                pinnedIds = pinnedIds,
-            )
-            PrioritizedSourceMeta(
-                sources = sorted,
-                primaryId = resolvedPrimaryId,
-                customOrder = customOrder,
-                pinnedIds = pinnedIds,
-            )
-        }
+        val priorityMetaFlow = sourcePreferences.kuroContentType.changes().flatMapLatest(::prioritizedSources)
 
         val uiMetaFlow = combine(
             sourcePreferences.extensionUpdatesCount.changes(),
@@ -351,6 +332,7 @@ class KuroBrowseStorefrontViewModel(
                     _state.update { current ->
                         current.copy(
                             isInitializing = false,
+                            contentType = meta.contentType,
                             availableSources = meta.sources,
                             priorityOrderedSources = orderedForPriorityTab,
                             primarySource = primary,
@@ -379,6 +361,47 @@ class KuroBrowseStorefrontViewModel(
                     }
                 }
         }
+    }
+
+    private fun prioritizedSources(contentType: KuroContentType): Flow<PrioritizedSourceMeta> {
+        return combine(
+            getEnabledSources.subscribe().map { list -> list.distinctBy { it.id } },
+            sourcePreferences.primarySourceId(contentType).changes(),
+            sourcePreferences.sourcePriorityOrder(contentType).changes(),
+            sourcePreferences.pinnedSources.changes(),
+            sourcePreferences.lastUsedSource.changes(),
+        ) { sources, savedPrimaryId, customOrder, pinnedIds, lastUsedId ->
+            val shown = sources.filter { contentType.includes(it.id) }
+            val onlineOrEnabled = shown.filterNot { it.isLocal() }.ifEmpty { shown }
+            val availableIds = onlineOrEnabled.map { it.id }
+            val resolvedPrimaryId = KuroSourcePriorityEngine.resolvePrimarySourceId(
+                savedPrimaryId = savedPrimaryId,
+                lastUsedSourceId = lastUsedId,
+                pinnedIds = pinnedIds,
+                availableIds = availableIds,
+            )
+            val sorted = KuroSourcePriorityEngine.sortByPriority(
+                items = onlineOrEnabled,
+                idSelector = { it.id },
+                nameSelector = { it.name },
+                primarySourceId = resolvedPrimaryId,
+                customOrder = customOrder,
+                pinnedIds = pinnedIds,
+            )
+            PrioritizedSourceMeta(
+                contentType = contentType,
+                sources = sorted,
+                primaryId = resolvedPrimaryId,
+                customOrder = customOrder,
+                pinnedIds = pinnedIds,
+            )
+        }
+    }
+
+    fun selectContentType(contentType: KuroContentType) {
+        if (contentType == _state.value.contentType) return
+        exitSearch()
+        sourcePreferences.kuroContentType.set(contentType)
     }
 
     fun getColumnsPreference(orientation: Int): GridCells {
@@ -794,8 +817,9 @@ class KuroBrowseStorefrontViewModel(
             sourceId = sourceId,
             currentOrder = _state.value.customPriorityOrder,
         )
-        sourcePreferences.kuroPrimaryBrowseSourceId.set(sourceId)
-        sourcePreferences.kuroSourcePriorityOrder.set(updatedOrder)
+        val contentType = _state.value.contentType
+        sourcePreferences.primarySourceId(contentType).set(sourceId)
+        sourcePreferences.sourcePriorityOrder(contentType).set(updatedOrder)
         viewModelScope.launch {
             if (!getIncognitoState.await(sourceId)) {
                 sourcePreferences.lastUsedSource.set(sourceId)
@@ -816,10 +840,10 @@ class KuroBrowseStorefrontViewModel(
             delta = delta,
             orderedIds = normalized,
         )
-        sourcePreferences.kuroSourcePriorityOrder.set(moved)
+        sourcePreferences.sourcePriorityOrder(current.contentType).set(moved)
         val newTopId = moved.firstOrNull()
         if (newTopId != null && newTopId != current.primarySource?.id) {
-            sourcePreferences.kuroPrimaryBrowseSourceId.set(newTopId)
+            sourcePreferences.primarySourceId(current.contentType).set(newTopId)
         }
         if (current.isSearchActive && current.searchEntries.isNotEmpty()) {
             resortActiveSearchEntries(
@@ -832,7 +856,7 @@ class KuroBrowseStorefrontViewModel(
     fun resetPriorityOrder() {
         val primaryId = _state.value.primarySource?.id
         val resetList = if (primaryId != null) listOf(primaryId) else emptyList()
-        sourcePreferences.kuroSourcePriorityOrder.set(resetList)
+        sourcePreferences.sourcePriorityOrder(_state.value.contentType).set(resetList)
         if (_state.value.isSearchActive && _state.value.searchEntries.isNotEmpty()) {
             resortActiveSearchEntries(
                 newPrimaryId = primaryId,
@@ -923,15 +947,16 @@ class KuroBrowseStorefrontViewModel(
             val enabledLanguages = sourcePreferences.enabledLanguages.get()
             val disabledSources = sourcePreferences.disabledSources.get()
             val pinnedIds = sourcePreferences.pinnedSources.get()
-            val customOrder = sourcePreferences.kuroSourcePriorityOrder.get()
-            val savedPrimaryId = sourcePreferences.kuroPrimaryBrowseSourceId.get()
+            val contentType = snapshot.contentType
+            val customOrder = sourcePreferences.sourcePriorityOrder(contentType).get()
+            val savedPrimaryId = sourcePreferences.primarySourceId(contentType).get()
             val lastUsedId = sourcePreferences.lastUsedSource.get()
 
             val onlineSources = sourceManager.getAll()
                 .filter { src ->
                     !src.isLocal() &&
                         src !is StubSource &&
-                        src.legacyLang in enabledLanguages &&
+                        contentType.wants(src.id, src.legacyLang, enabledLanguages) &&
                         "${src.id}" !in disabledSources
                 }
 

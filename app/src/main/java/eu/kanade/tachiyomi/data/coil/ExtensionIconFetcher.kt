@@ -11,8 +11,11 @@ import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
+import coil3.toUri
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginManager
+import tachiyomi.domain.source.model.isNovelSource
 
 /**
  * The icon of an installed extension, drawn at [density].
@@ -62,8 +65,13 @@ class ExtensionIconFetcher(
     class SourceFactory(
         private val context: Context,
         private val extensionManager: Lazy<ExtensionManager>,
+        private val novelPluginManager: Lazy<NovelPluginManager>,
     ) : Fetcher.Factory<InstalledSourceIcon> {
-        override fun create(data: InstalledSourceIcon, options: Options, imageLoader: ImageLoader): Fetcher {
+        override fun create(data: InstalledSourceIcon, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (isNovelSource(data.sourceId)) {
+                val url = novelPluginManager.value.iconUrl(data.sourceId) ?: return null
+                return imageLoader.components.newFetcher(url.toUri(), options, imageLoader)?.first
+            }
             return ExtensionIconFetcher(
                 context = context,
                 getPkgName = { extensionManager.value.getExtensionPackage(data.sourceId) },

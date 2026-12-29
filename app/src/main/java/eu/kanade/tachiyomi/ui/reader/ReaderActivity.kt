@@ -125,6 +125,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Success
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderActivity
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
@@ -148,6 +149,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -896,6 +898,13 @@ class ReaderActivity : BaseActivity() {
             .launchIn(lifecycleScope)
 
         viewModel.state
+            .map { it.isNovel }
+            .distinctUntilChanged()
+            .filter { it }
+            .onEach { openNovelReader() }
+            .launchIn(lifecycleScope)
+
+        viewModel.state
             .map { it.initError }
             .distinctUntilChanged()
             .filterNotNull()
@@ -1371,6 +1380,13 @@ class ReaderActivity : BaseActivity() {
                 assistUrl = url
             }
         }
+    }
+
+    private fun openNovelReader() {
+        val position = intent.getIntExtra("page_index", -1).takeIf { it >= 0 }
+        val chapterId = intent.getLongExtra("chapter", -1L)
+        startActivity(NovelReaderActivity.newIntent(this, viewModel.mangaId, chapterId, position))
+        finish()
     }
 
     /**
