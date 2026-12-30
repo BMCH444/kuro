@@ -4,30 +4,39 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.kuro.kuroStatsDashboardItems
+import eu.kanade.domain.kuro.KuroPeriodStatsCalculator
+import eu.kanade.domain.kuro.KuroStatsBar
+import eu.kanade.domain.kuro.KuroStatsExportFormat
+import eu.kanade.domain.kuro.KuroStatsPeriod
+import eu.kanade.presentation.kuro.KuroNumbersBarSheet
+import eu.kanade.presentation.kuro.kuroNumbersItems
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.util.toDurationString
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CollectionsBookmark
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.Schedule
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.SectionCard
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
+import kotlin.time.Clock
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
@@ -37,20 +46,29 @@ fun StatsScreenContent(
     paddingValues: PaddingValues,
     onEditGoals: () -> Unit = {},
     onClickManga: (Long) -> Unit = {},
+    onExport: (KuroStatsExportFormat) -> Unit = {},
 ) {
+    var period by rememberSaveable { mutableStateOf(KuroStatsPeriod.MONTH) }
+    val today = remember(state) { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
+    val periodStats = remember(state, period) {
+        state.kuroStats?.let { KuroPeriodStatsCalculator.calculate(it.records, state.mangas, period, today) }
+    }
+    var selectedBar by remember { mutableStateOf<KuroStatsBar?>(null) }
     LazyColumn(
         contentPadding = paddingValues,
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        if (state.kuroStatsEnabled && state.kuroStats != null) {
-            kuroStatsDashboardItems(
+        if (state.kuroStats != null && periodStats != null) {
+            kuroNumbersItems(
                 stats = state.kuroStats,
+                periodStats = periodStats,
+                period = period,
+                today = today,
+                onSelectPeriod = { period = it },
+                onSelectBar = { selectedBar = it },
                 onEditGoals = onEditGoals,
-                onClickManga = onClickManga,
+                onExport = onExport,
             )
-            item(key = "kuro_spacer") {
-                Spacer(modifier = Modifier.height(4.dp))
-            }
         } else {
             item {
                 OverviewSection(state.overview)
@@ -65,6 +83,16 @@ fun StatsScreenContent(
         item {
             TrackerStats(state.trackers)
         }
+    }
+
+    selectedBar?.let { bar ->
+        KuroNumbersBarSheet(
+            bar = bar,
+            records = state.kuroStats?.records.orEmpty(),
+            mangas = state.mangas,
+            onClickManga = onClickManga,
+            onDismissRequest = { selectedBar = null },
+        )
     }
 }
 

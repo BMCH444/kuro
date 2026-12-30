@@ -11,6 +11,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.util.fastCountNot
+import eu.kanade.domain.kuro.KuroReadMangas
 import eu.kanade.domain.kuro.KuroReadingGoals
 import eu.kanade.domain.kuro.KuroReadingSessionStore
 import eu.kanade.domain.kuro.KuroStatsCalculator
@@ -72,6 +73,7 @@ class StatsViewModel(
     private val kuroStatsPreferences: KuroStatsPreferences,
     private val kuroReadingSessionStore: KuroReadingSessionStore,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val readMangas: KuroReadMangas,
     private val json: Json,
 ) : ViewModel() {
 
@@ -194,13 +196,15 @@ class StatsViewModel(
             null
         }
 
+        val mangas = if (kuroStats != null) readMangas.await(kuroStats.records, distinctLibraryManga) else emptyMap()
+
         StatsScreenState.Success(
             overview = overviewStatData,
             titles = titlesStatData,
             chapters = chaptersStatData,
             trackers = trackersStatData,
-            kuroStatsEnabled = kuroStatsEnabled,
             kuroStats = kuroStats,
+            mangas = mangas,
         )
     }
         .flowOn(Dispatchers.IO)

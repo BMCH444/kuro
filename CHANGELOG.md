@@ -12,6 +12,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Your numbers on one page: reading time by week, month and year, days in a row, the hours you read most, and what you read
+- Your sky: every title you read in a month is a moon that fills up as you read it. Tap one to go on reading, look back at other months, or share the sky as a picture
 - Titles you already have are marked in Discover and in search
 - Titles without a cover get a coloured one with their name
 - One search for your library, manhwa and novels together
@@ -80,7 +82,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Genres are shown with their own icon and colour instead of covers from your library
 - Give Home, Library and Me new icons that share the moon of the app logo
 - Livelier details: a moon rises as the app opens, waxes while pages load and greets you on empty ones, and badges and the heart move too
-- The Me tab lists everything in two groups, My library and App, and help and support moved into About
+- The Me tab starts with your sky and your goal of the day, with downloads, moments, numbers and settings one tap away. Help and support moved into About
 - Home is shorter: reading history moved to the top bar, and what already has its own page is gone
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
 - Translate the extension store pages into Arabic, and point to adding sources where there are none yet
@@ -93,7 +95,6 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
 - Discover shows all your sources together, without repeats, or one of them. Three buttons hold the source, the order and the filters, and each source shows whether it works
-- Show your reading time, streak, badges and saved moments at the top of Me
 - Use four tabs: Home, Library, Discover and Me. New chapters now open from the library, which also shows everything in one place and how many chapters are left
 - Show what you are reading on Home as large covers you can swipe through
 - Redesign the manga page around its cover, with colors taken from it, quick jumps in long chapter lists and simpler chapter rows
@@ -120,6 +121,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- Achievements and badges
 - The pink folder badge on titles from the local source
 - The setting that switched back to the old look
 - Changing brightness and volume by swiping along the edges of the reader, and the reader presets

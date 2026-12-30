@@ -19,11 +19,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
@@ -48,6 +50,17 @@ fun Moon(
         val lightShare = if (waning) 2f - phase() else phase()
         path.lightUp(size, lightShare.coerceIn(0f, 1f))
         scale(scaleX = if (waning) -1f else 1f, scaleY = 1f) { drawPath(path, lit) }
+    }
+}
+
+/** Shades a round picture so that only the part a [Moon] in this [phase] would light up stays bright. */
+fun Modifier.moonShade(phase: Float): Modifier = drawWithCache {
+    val litPart = Path().apply { lightUp(size, phase.coerceIn(0f, 1f)) }
+    val disc = Path().apply { addOval(Rect(center = size.center, radius = size.minDimension / 2)) }
+    val shadedPart = Path.combine(PathOperation.Difference, disc, litPart)
+    onDrawWithContent {
+        drawContent()
+        drawPath(shadedPart, Color.Black.copy(alpha = 0.72f))
     }
 }
 

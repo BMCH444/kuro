@@ -3,6 +3,7 @@ package eu.kanade.presentation.more.stats
 import androidx.compose.runtime.Immutable
 import eu.kanade.domain.kuro.KuroReadingStats
 import eu.kanade.presentation.more.stats.data.StatsData
+import tachiyomi.domain.manga.model.Manga
 
 sealed interface StatsScreenState {
     @Immutable
@@ -14,7 +15,8 @@ sealed interface StatsScreenState {
         val titles: StatsData.Titles,
         val chapters: StatsData.Chapters,
         val trackers: StatsData.Trackers,
-        val kuroStatsEnabled: Boolean = true,
         val kuroStats: KuroReadingStats? = null,
+        /** The mangas that were read, by their ids. */
+        val mangas: Map<Long, Manga> = emptyMap(),
     ) : StatsScreenState
 }
