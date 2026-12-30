@@ -112,7 +112,7 @@ class KuroGenreExploreViewModel(
         if (!initialGenre.isNullOrBlank()) openGenre(initialGenre)
     }
 
-    fun openGenre(genre: String) {
+    private fun openGenre(genre: String) {
         val key = KuroCrossSourceGenreMatcher.resolveCanonicalId(genre) ?: genre.trim()
         search(KuroGenreQuery(included = setOf(key)))
     }

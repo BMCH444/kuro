@@ -16,13 +16,13 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.kuro.KuroCanonicalGenre
 import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.kuro.KuroGenreShelf
+import eu.kanade.domain.kuro.KuroSourceFeed
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.kuro.hiddenMangaIdsFlow
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.interactor.GetEnabledSources
 import eu.kanade.domain.source.interactor.GetIncognitoState
-import eu.kanade.domain.source.interactor.ToggleSource
 import eu.kanade.domain.source.interactor.ToggleSourcePin
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
@@ -34,12 +34,9 @@ import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.removeCovers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,29 +74,17 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.model.StubSource
-import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
-import eu.kanade.tachiyomi.source.Source as CatalogueSource
 import tachiyomi.domain.source.model.Source as DomainSource
 
 enum class KuroStorefrontFeedMode {
     POPULAR,
     LATEST,
     FILTERED,
-}
-
-enum class KuroBrowseSearchScope {
-    ALL_BY_PRIORITY,
-    PRIMARY_ONLY,
-}
-
-enum class KuroSwitcherTab {
-    CHOOSE_SITE,
-    PRIORITY,
 }
 
 sealed interface KuroFeedError {
@@ -110,55 +95,47 @@ sealed interface KuroFeedError {
 
     companion object {
         fun fromThrowable(error: Throwable): KuroFeedError {
-            return if (error is StorefrontTimeoutException) {
-                TimedOut
-            } else {
-                error.message?.takeIf { it.isNotBlank() }?.let(::Custom) ?: FailedToLoad
+            return when (error) {
+                is SourceNotInstalledException -> SourceNotInstalled
+                is StorefrontTimeoutException -> TimedOut
+                else -> error.message?.takeIf { it.isNotBlank() }?.let(::Custom) ?: FailedToLoad
             }
         }
     }
 }
 
+/** One feed as it is shown. */
+@Immutable
+data class KuroFeed(
+    val items: List<Manga> = emptyList(),
+    val isLoading: Boolean = false,
+    val hasNext: Boolean = false,
+    val error: KuroFeedError? = null,
+)
+
 /** Covers starting the app and a novel source's code on a slow phone, not only the site's answer. */
 private val FEED_TIMEOUT = 60.seconds
 
+/** Several sources share the page, so one that is slow should not hold it back for as long. */
+private val MIXED_FEED_TIMEOUT = 25.seconds
+
 private class StorefrontTimeoutException : IllegalStateException()
 
-sealed interface KuroPrioritySearchStatus {
-    data object Loading : KuroPrioritySearchStatus
-    data class Success(val mangas: List<Manga>) : KuroPrioritySearchStatus
-    data class Error(val error: KuroFeedError) : KuroPrioritySearchStatus
+private class SourceNotInstalledException : IllegalStateException()
 
-    fun isVisible(onlyWithResults: Boolean): Boolean {
-        return !onlyWithResults || (this is Success && mangas.isNotEmpty())
-    }
+private const val ALL_SOURCES = -1L
+
+/** Asking every source would be slow with many of them, so the page takes the first in the order of the user. */
+private const val MIXED_SOURCES = 8
+
+private class SourceSession(val key: Long, val filters: FilterList) {
+    val feeds = ConcurrentHashMap<KuroStorefrontFeedMode, KuroSourceFeed<Manga>>()
+    val shown = ConcurrentHashMap<KuroStorefrontFeedMode, KuroFeed>()
+    val jobs = ConcurrentHashMap<KuroStorefrontFeedMode, Job>()
 }
 
-@Immutable
-data class KuroPrioritySearchEntry(
-    val sourceId: Long,
-    val sourceName: String,
-    val sourceLang: String,
-    val isLocal: Boolean,
-    val isPrimary: Boolean,
-    val priorityRank: Int?,
-    val status: KuroPrioritySearchStatus,
-)
-
-private data class CachedStorefrontFeed(
-    val popularItems: List<Manga> = emptyList(),
-    val popularPage: Int = 1,
-    val popularHasNext: Boolean = false,
-    val latestItems: List<Manga> = emptyList(),
-    val latestPage: Int = 1,
-    val latestHasNext: Boolean = false,
-    val filteredItems: List<Manga> = emptyList(),
-    val filteredPage: Int = 1,
-    val filteredHasNext: Boolean = false,
-    val filters: FilterList = FilterList(),
-)
-
 private data class PrioritizedSourceMeta(
+    val browsesAll: Boolean,
     val contentType: KuroContentType,
     val sources: List<DomainSource>,
     val primaryId: Long?,
@@ -177,19 +154,11 @@ data class KuroBrowseStorefrontState(
     val isPrimaryConfigurable: Boolean = false,
     val supportsLatest: Boolean = false,
     val feedMode: KuroStorefrontFeedMode = KuroStorefrontFeedMode.POPULAR,
-    val popularItems: List<Manga> = emptyList(),
-    val popularLoading: Boolean = false,
-    val popularError: KuroFeedError? = null,
-    val popularHasNext: Boolean = false,
-    val latestItems: List<Manga> = emptyList(),
-    val latestLoading: Boolean = false,
-    val latestError: KuroFeedError? = null,
-    val latestHasNext: Boolean = false,
-    val filteredItems: List<Manga> = emptyList(),
-    val filteredLoading: Boolean = false,
-    val filteredError: KuroFeedError? = null,
-    val filteredHasNext: Boolean = false,
-    val isLoadingMore: Boolean = false,
+    /** Whether the sources are mixed together, or only [primarySource] is shown. */
+    val browsesAll: Boolean = false,
+    val feeds: Map<KuroStorefrontFeedMode, KuroFeed> = emptyMap(),
+    /** What each source last answered with, null for one that works. Those not asked yet are missing. */
+    val sourceErrors: Map<Long, KuroFeedError?> = emptyMap(),
     val filters: FilterList = FilterList(),
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.CompactGrid,
     val extensionUpdatesCount: Int = 0,
@@ -197,47 +166,9 @@ data class KuroBrowseStorefrontState(
     val genres: List<KuroCanonicalGenre> = emptyList(),
     val customPriorityOrder: List<Long> = emptyList(),
     val switcherOpen: Boolean = false,
-    val switcherTab: KuroSwitcherTab = KuroSwitcherTab.CHOOSE_SITE,
-    val isSearchActive: Boolean = false,
-    val searchQuery: String = "",
-    val searchScope: KuroBrowseSearchScope = KuroBrowseSearchScope.ALL_BY_PRIORITY,
-    val onlyShowWithResults: Boolean = false,
-    val isSearching: Boolean = false,
-    val searchProgress: Int = 0,
-    val searchTotal: Int = 0,
-    val searchEntries: List<KuroPrioritySearchEntry> = emptyList(),
     val dialog: KuroStorefrontDialog? = null,
 ) {
-    val visibleSearchEntries: List<KuroPrioritySearchEntry>
-        get() = searchEntries.filter { it.status.isVisible(onlyShowWithResults) }
-
-    val activeItems: List<Manga>
-        get() = when (feedMode) {
-            KuroStorefrontFeedMode.POPULAR -> popularItems
-            KuroStorefrontFeedMode.LATEST -> latestItems
-            KuroStorefrontFeedMode.FILTERED -> filteredItems
-        }
-
-    val isActiveFeedLoading: Boolean
-        get() = when (feedMode) {
-            KuroStorefrontFeedMode.POPULAR -> popularLoading
-            KuroStorefrontFeedMode.LATEST -> latestLoading
-            KuroStorefrontFeedMode.FILTERED -> filteredLoading
-        }
-
-    val activeFeedError: KuroFeedError?
-        get() = when (feedMode) {
-            KuroStorefrontFeedMode.POPULAR -> popularError
-            KuroStorefrontFeedMode.LATEST -> latestError
-            KuroStorefrontFeedMode.FILTERED -> filteredError
-        }
-
-    val activeHasNext: Boolean
-        get() = when (feedMode) {
-            KuroStorefrontFeedMode.POPULAR -> popularHasNext
-            KuroStorefrontFeedMode.LATEST -> latestHasNext
-            KuroStorefrontFeedMode.FILTERED -> filteredHasNext
-        }
+    val feed: KuroFeed = feeds[feedMode] ?: KuroFeed(isLoading = true)
 }
 
 sealed interface KuroStorefrontDialog {
@@ -272,7 +203,6 @@ class KuroBrowseStorefrontViewModel(
     private val libraryPreferences: LibraryPreferences,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val toggleSourcePin: ToggleSourcePin,
-    private val toggleSource: ToggleSource,
     private val getIncognitoState: GetIncognitoState,
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
@@ -288,16 +218,8 @@ class KuroBrowseStorefrontViewModel(
     private val _state = MutableStateFlow(KuroBrowseStorefrontState())
     val state: StateFlow<KuroBrowseStorefrontState> = _state.asStateFlow()
 
-    private val feedCache = ConcurrentHashMap<Long, CachedStorefrontFeed>()
-    private val searchDispatcher = Dispatchers.IO.limitedParallelism(5)
-
-    private var activePrimaryLoadJob: Job? = null
-    private var loadMoreJob: Job? = null
-    private var filterJob: Job? = null
-    private var searchJob: Job? = null
-    private var loadedPrimarySourceId: Long? = null
-    private var lastExecutedQuery: String? = null
-    private var lastExecutedScope: KuroBrowseSearchScope? = null
+    private val sessions = ConcurrentHashMap<Long, SourceSession>()
+    private var session: SourceSession? = null
 
     init {
         observeSourcesAndPrefs()
@@ -340,7 +262,11 @@ class KuroBrowseStorefrontViewModel(
                             availableSources = meta.sources,
                             priorityOrderedSources = orderedForPriorityTab,
                             primarySource = primary,
-                            supportsLatest = primary?.supportsLatest ?: false,
+                            browsesAll = meta.browsesAll,
+                            supportsLatest = when {
+                                meta.browsesAll -> meta.sources.any { it.supportsLatest }
+                                else -> primary?.supportsLatest == true
+                            },
                             displayMode = displayMode,
                             extensionUpdatesCount = updatesCount,
                             customPriorityOrder = normalizedOrder,
@@ -348,20 +274,11 @@ class KuroBrowseStorefrontViewModel(
                     }
 
                     if (primary == null) {
-                        loadedPrimarySourceId = null
-                        _state.update {
-                            it.copy(
-                                popularItems = emptyList(),
-                                latestItems = emptyList(),
-                                filteredItems = emptyList(),
-                                popularLoading = false,
-                                latestLoading = false,
-                                filteredLoading = false,
-                            )
-                        }
-                    } else if (primary.id != loadedPrimarySourceId) {
-                        loadedPrimarySourceId = primary.id
-                        loadPrimarySource(primary.id, forceRefresh = false)
+                        session = null
+                        _state.update { it.copy(feeds = emptyMap()) }
+                    } else {
+                        val key = if (meta.browsesAll) ALL_SOURCES else primary.id
+                        if (key != session?.key) openSession(key)
                     }
                 }
         }
@@ -373,8 +290,12 @@ class KuroBrowseStorefrontViewModel(
             sourcePreferences.primarySourceId(contentType).changes(),
             sourcePreferences.sourcePriorityOrder(contentType).changes(),
             sourcePreferences.pinnedSources.changes(),
-            sourcePreferences.lastUsedSource.changes(),
-        ) { sources, savedPrimaryId, customOrder, pinnedIds, lastUsedId ->
+            combine(
+                sourcePreferences.lastUsedSource.changes(),
+                sourcePreferences.browsesAllSources(contentType).changes(),
+                ::Pair,
+            ),
+        ) { sources, savedPrimaryId, customOrder, pinnedIds, (lastUsedId, browsesAll) ->
             val shown = sources.filter { contentType.includes(it.id) }
             val onlineOrEnabled = shown.filterNot { it.isLocal() }.ifEmpty { shown }
             val availableIds = onlineOrEnabled.map { it.id }
@@ -393,6 +314,7 @@ class KuroBrowseStorefrontViewModel(
                 pinnedIds = pinnedIds,
             )
             PrioritizedSourceMeta(
+                browsesAll = browsesAll && sorted.size > 1,
                 contentType = contentType,
                 sources = sorted,
                 primaryId = resolvedPrimaryId,
@@ -404,7 +326,6 @@ class KuroBrowseStorefrontViewModel(
 
     fun selectContentType(contentType: KuroContentType) {
         if (contentType == _state.value.contentType) return
-        exitSearch()
         sourcePreferences.kuroContentType.set(contentType)
     }
 
@@ -441,226 +362,88 @@ class KuroBrowseStorefrontViewModel(
         }
     }
 
-    fun refreshPrimarySource() {
-        val primaryId = _state.value.primarySource?.id ?: return
-        loadPrimarySource(primaryId, forceRefresh = true)
+    /** Shows the feeds of a source, or of all of them for [ALL_SOURCES], as they were left. */
+    private suspend fun openSession(key: Long) {
+        val source = if (key == ALL_SOURCES) null else sourceManager.getOrStub(key)
+        val opened = sessions.getOrPut(key) {
+            val filters = source?.let { runCatching { it.getFilterList() }.getOrNull() }
+            SourceSession(key, filters ?: FilterList())
+        }
+        session = opened
+        _state.update { current ->
+            current.copy(
+                feedMode = KuroStorefrontFeedMode.POPULAR,
+                feeds = opened.shown.toMap(),
+                filters = opened.filters,
+                primaryHomeUrl = (source as? HttpSource)?.getHomeUrl(),
+                isPrimaryConfigurable = source is ConfigurableSource,
+            )
+        }
+        if (opened.shown[KuroStorefrontFeedMode.POPULAR] == null) loadFeed(KuroStorefrontFeedMode.POPULAR)
     }
 
-    private fun loadPrimarySource(sourceId: Long, forceRefresh: Boolean) {
-        activePrimaryLoadJob?.cancel()
-        loadMoreJob?.cancel()
-        filterJob?.cancel()
-
-        activePrimaryLoadJob = viewModelScope.launch(Dispatchers.IO) {
-            val catalogue = sourceManager.getOrStub(sourceId)
-            val httpSource = catalogue as? HttpSource
-            val defaultFilters = runCatching { catalogue.getFilterList() }.getOrDefault(FilterList())
-            val cached = if (!forceRefresh) feedCache[sourceId] else null
-
-            _state.update { current ->
-                current.copy(
-                    feedMode = KuroStorefrontFeedMode.POPULAR,
-                    primaryHomeUrl = httpSource?.getHomeUrl(),
-                    isPrimaryConfigurable = catalogue is ConfigurableSource,
-                    supportsLatest = catalogue.supportsLatest,
-                    filters = cached?.filters ?: defaultFilters,
-                    popularItems = cached?.popularItems ?: emptyList(),
-                    popularError = null,
-                    popularHasNext = cached?.popularHasNext ?: false,
-                    latestItems = cached?.latestItems ?: emptyList(),
-                    latestError = null,
-                    latestHasNext = cached?.latestHasNext ?: false,
-                    filteredItems = cached?.filteredItems ?: emptyList(),
-                    filteredError = null,
-                    filteredHasNext = cached?.filteredHasNext ?: false,
-                    isLoadingMore = false,
-                )
+    private fun loadFeed(mode: KuroStorefrontFeedMode) {
+        val current = session ?: return
+        val filters = _state.value.filters
+        val feed = current.feeds.getOrPut(mode) {
+            val sourceIds = if (current.key == ALL_SOURCES) {
+                _state.value.priorityOrderedSources
+                    .filter { mode != KuroStorefrontFeedMode.LATEST || it.supportsLatest }
+                    .take(MIXED_SOURCES)
+                    .map { it.id }
+            } else {
+                listOf(current.key)
             }
-
-            if (catalogue is StubSource) {
-                _state.update {
-                    it.copy(
-                        popularLoading = false,
-                        latestLoading = false,
-                        popularError = KuroFeedError.SourceNotInstalled,
+            KuroSourceFeed(
+                sourceIds = sourceIds,
+                titleOf = { it.title },
+                loadPage = { sourceId, page -> loadPage(sourceId, mode, filters, page, sourceIds.size) },
+            )
+        }
+        current.jobs[mode]?.cancel()
+        current.jobs[mode] = viewModelScope.launch(Dispatchers.IO) {
+            showFeed(current, mode) { it.copy(isLoading = true, error = null) }
+            feed.loadMore().collect { snapshot ->
+                val errors = snapshot.errors.mapValues { (_, error) -> error?.let(KuroFeedError::fromThrowable) }
+                _state.update { it.copy(sourceErrors = it.sourceErrors + errors) }
+                showFeed(current, mode) {
+                    KuroFeed(
+                        items = snapshot.items,
+                        isLoading = true,
+                        hasNext = snapshot.hasNext,
+                        error = errors.values.firstOrNull { error -> error != null },
                     )
                 }
-                return@launch
             }
-
-            val needPopular = forceRefresh || cached == null || cached.popularItems.isEmpty()
-            if (!needPopular) return@launch
-
-            _state.update { it.copy(popularLoading = true, popularError = null) }
-            fetchPopularPage(catalogue, page = 1, append = false)
+            showFeed(current, mode) { it.copy(isLoading = false) }
         }
     }
 
-    private suspend fun fetchPopularPage(
-        catalogue: CatalogueSource,
-        page: Int,
-        append: Boolean,
-    ) {
-        try {
-            val result = withTimeoutOrNull(FEED_TIMEOUT) {
-                withContext(Dispatchers.IO) { catalogue.getPopularManga(page) }
-            } ?: throw StorefrontTimeoutException()
-
-            val converted = convertMangas(catalogue.id, result.mangas)
-            val hideInLib = sourcePreferences.hideInLibraryItems.get()
-            val visible = if (hideInLib) converted.filterNot { it.favorite } else converted
-
-            feedCache.compute(catalogue.id) { _, old ->
-                val base = old ?: CachedStorefrontFeed(filters = _state.value.filters)
-                val merged = if (append) {
-                    (base.popularItems + visible).distinctBy { it.url }
-                } else {
-                    visible
-                }
-                base.copy(
-                    popularItems = merged,
-                    popularPage = page,
-                    popularHasNext = result.hasNextPage,
-                )
-            }
-
-            val updatedCache = feedCache[catalogue.id]
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        popularItems = updatedCache?.popularItems ?: visible,
-                        popularHasNext = result.hasNextPage,
-                        popularLoading = false,
-                        popularError = null,
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        popularLoading = false,
-                        popularError = KuroFeedError.fromThrowable(e),
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        }
+    private fun showFeed(shownSession: SourceSession, mode: KuroStorefrontFeedMode, change: (KuroFeed) -> KuroFeed) {
+        val changed = change(shownSession.shown[mode] ?: KuroFeed())
+        shownSession.shown[mode] = changed
+        if (session === shownSession) _state.update { it.copy(feeds = it.feeds + (mode to changed)) }
     }
 
-    private suspend fun fetchLatestPage(
-        catalogue: CatalogueSource,
-        page: Int,
-        append: Boolean,
-    ) {
-        try {
-            val result = withTimeoutOrNull(FEED_TIMEOUT) {
-                withContext(Dispatchers.IO) { catalogue.getLatestUpdates(page) }
-            } ?: throw StorefrontTimeoutException()
-
-            val converted = convertMangas(catalogue.id, result.mangas)
-            val hideInLib = sourcePreferences.hideInLibraryItems.get()
-            val visible = if (hideInLib) converted.filterNot { it.favorite } else converted
-
-            feedCache.compute(catalogue.id) { _, old ->
-                val base = old ?: CachedStorefrontFeed(filters = _state.value.filters)
-                val merged = if (append) {
-                    (base.latestItems + visible).distinctBy { it.url }
-                } else {
-                    visible
-                }
-                base.copy(
-                    latestItems = merged,
-                    latestPage = page,
-                    latestHasNext = result.hasNextPage,
-                )
-            }
-
-            val updatedCache = feedCache[catalogue.id]
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        latestItems = updatedCache?.latestItems ?: visible,
-                        latestHasNext = result.hasNextPage,
-                        latestLoading = false,
-                        latestError = null,
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        latestLoading = false,
-                        latestError = KuroFeedError.fromThrowable(e),
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        }
-    }
-
-    private suspend fun fetchFilteredPage(
-        catalogue: CatalogueSource,
+    private suspend fun loadPage(
+        sourceId: Long,
+        mode: KuroStorefrontFeedMode,
         filters: FilterList,
         page: Int,
-        append: Boolean,
-    ) {
-        try {
-            val result = withTimeoutOrNull(FEED_TIMEOUT) {
-                withContext(Dispatchers.IO) { catalogue.getSearchManga(page, "", filters) }
-            } ?: throw StorefrontTimeoutException()
-
-            val converted = convertMangas(catalogue.id, result.mangas)
-            val hideInLib = sourcePreferences.hideInLibraryItems.get()
-            val visible = if (hideInLib) converted.filterNot { it.favorite } else converted
-
-            feedCache.compute(catalogue.id) { _, old ->
-                val base = old ?: CachedStorefrontFeed(filters = filters)
-                val merged = if (append) {
-                    (base.filteredItems + visible).distinctBy { it.url }
-                } else {
-                    visible
-                }
-                base.copy(
-                    filteredItems = merged,
-                    filteredPage = page,
-                    filteredHasNext = result.hasNextPage,
-                    filters = filters,
-                )
+        sourceCount: Int,
+    ): KuroSourceFeed.Page<Manga> {
+        val source = sourceManager.getOrStub(sourceId)
+        if (source is StubSource) throw SourceNotInstalledException()
+        val result = withTimeoutOrNull(if (sourceCount > 1) MIXED_FEED_TIMEOUT else FEED_TIMEOUT) {
+            when (mode) {
+                KuroStorefrontFeedMode.POPULAR -> source.getPopularManga(page)
+                KuroStorefrontFeedMode.LATEST -> source.getLatestUpdates(page)
+                KuroStorefrontFeedMode.FILTERED -> source.getSearchManga(page, "", filters)
             }
-
-            val updatedCache = feedCache[catalogue.id]
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        filteredItems = updatedCache?.filteredItems ?: visible,
-                        filteredHasNext = result.hasNextPage,
-                        filteredLoading = false,
-                        filteredError = null,
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (_state.value.primarySource?.id == catalogue.id) {
-                _state.update {
-                    it.copy(
-                        filteredLoading = false,
-                        filteredError = KuroFeedError.fromThrowable(e),
-                        isLoadingMore = false,
-                    )
-                }
-            }
-        }
+        } ?: throw StorefrontTimeoutException()
+        val mangas = convertMangas(sourceId, result.mangas)
+        val shownMangas = if (sourcePreferences.hideInLibraryItems.get()) mangas.filterNot { it.favorite } else mangas
+        return KuroSourceFeed.Page(shownMangas, result.hasNextPage)
     }
 
     private suspend fun convertMangas(
@@ -679,81 +462,20 @@ class KuroBrowseStorefrontViewModel(
     }
 
     fun selectFeedMode(mode: KuroStorefrontFeedMode) {
-        val current = _state.value
-        val primaryId = current.primarySource?.id ?: return
         _state.update { it.copy(feedMode = mode) }
-
-        if (mode == KuroStorefrontFeedMode.LATEST &&
-            current.supportsLatest &&
-            current.latestItems.isEmpty() &&
-            !current.latestLoading
-        ) {
-            viewModelScope.launch(Dispatchers.IO) {
-                val catalogue = sourceManager.getOrStub(primaryId)
-                _state.update { it.copy(latestLoading = true, latestError = null) }
-                fetchLatestPage(catalogue, page = 1, append = false)
-            }
-        } else if (mode == KuroStorefrontFeedMode.POPULAR &&
-            current.popularItems.isEmpty() &&
-            !current.popularLoading
-        ) {
-            viewModelScope.launch(Dispatchers.IO) {
-                val catalogue = sourceManager.getOrStub(primaryId)
-                _state.update { it.copy(popularLoading = true, popularError = null) }
-                fetchPopularPage(catalogue, page = 1, append = false)
-            }
-        }
+        if (session?.shown?.get(mode) == null) loadFeed(mode)
     }
 
     fun retryActiveFeed() {
-        val current = _state.value
-        val primaryId = current.primarySource?.id ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val catalogue = sourceManager.getOrStub(primaryId)
-            when (current.feedMode) {
-                KuroStorefrontFeedMode.POPULAR -> {
-                    _state.update { it.copy(popularLoading = true, popularError = null) }
-                    fetchPopularPage(catalogue, page = 1, append = false)
-                }
-                KuroStorefrontFeedMode.LATEST -> {
-                    _state.update { it.copy(latestLoading = true, latestError = null) }
-                    fetchLatestPage(catalogue, page = 1, append = false)
-                }
-                KuroStorefrontFeedMode.FILTERED -> {
-                    _state.update { it.copy(filteredLoading = true, filteredError = null) }
-                    fetchFilteredPage(catalogue, current.filters, page = 1, append = false)
-                }
-            }
-        }
+        val mode = _state.value.feedMode
+        session?.feeds?.remove(mode)
+        loadFeed(mode)
     }
 
     fun loadMore() {
         val current = _state.value
-        val primaryId = current.primarySource?.id ?: return
-        if (current.isLoadingMore || current.isActiveFeedLoading || !current.activeHasNext) return
-        val cached = feedCache[primaryId] ?: return
-
-        loadMoreJob?.cancel()
-        loadMoreJob = viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(isLoadingMore = true) }
-            val catalogue = sourceManager.getOrStub(primaryId)
-            when (current.feedMode) {
-                KuroStorefrontFeedMode.POPULAR -> {
-                    fetchPopularPage(catalogue, page = cached.popularPage + 1, append = true)
-                }
-                KuroStorefrontFeedMode.LATEST -> {
-                    fetchLatestPage(catalogue, page = cached.latestPage + 1, append = true)
-                }
-                KuroStorefrontFeedMode.FILTERED -> {
-                    fetchFilteredPage(
-                        catalogue = catalogue,
-                        filters = current.filters,
-                        page = cached.filteredPage + 1,
-                        append = true,
-                    )
-                }
-            }
-        }
+        if (current.feed.isLoading || !current.feed.hasNext) return
+        loadFeed(current.feedMode)
     }
 
     fun openFilterSheet() {
@@ -765,35 +487,20 @@ class KuroBrowseStorefrontViewModel(
     }
 
     fun resetFilters() {
-        val primaryId = _state.value.primarySource?.id ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            val defaults = runCatching { sourceManager.getOrStub(primaryId).getFilterList() }
-                .getOrDefault(FilterList())
-            feedCache.computeIfPresent(primaryId) { _, old ->
-                old.copy(filters = defaults)
-            }
+        val source = _state.value.primarySource ?: return
+        viewModelScope.launch {
+            val defaults = runCatching { sourceManager.getOrStub(source.id).getFilterList() }.getOrDefault(FilterList())
             _state.update { it.copy(filters = defaults) }
         }
     }
 
     fun applyFilters() {
-        val current = _state.value
-        val primaryId = current.primarySource?.id ?: return
-        val filtersToApply = current.filters
-
-        filterJob?.cancel()
-        filterJob = viewModelScope.launch(Dispatchers.IO) {
-            _state.update {
-                it.copy(
-                    feedMode = KuroStorefrontFeedMode.FILTERED,
-                    filteredLoading = true,
-                    filteredError = null,
-                    filteredItems = emptyList(),
-                )
-            }
-            val catalogue = sourceManager.getOrStub(primaryId)
-            fetchFilteredPage(catalogue, filtersToApply, page = 1, append = false)
+        _state.update { it.copy(feedMode = KuroStorefrontFeedMode.FILTERED) }
+        session?.run {
+            feeds.remove(KuroStorefrontFeedMode.FILTERED)
+            shown.remove(KuroStorefrontFeedMode.FILTERED)
         }
+        loadFeed(KuroStorefrontFeedMode.FILTERED)
     }
 
     fun toggleDisplayMode() {
@@ -804,16 +511,17 @@ class KuroBrowseStorefrontViewModel(
         sourcePreferences.sourceDisplayMode.set(next)
     }
 
-    fun openSwitcher(tab: KuroSwitcherTab = KuroSwitcherTab.CHOOSE_SITE) {
-        _state.update { it.copy(switcherOpen = true, switcherTab = tab) }
-    }
-
-    fun setSwitcherTab(tab: KuroSwitcherTab) {
-        _state.update { it.copy(switcherTab = tab) }
+    fun openSwitcher() {
+        _state.update { it.copy(switcherOpen = true) }
     }
 
     fun closeSwitcher() {
         _state.update { it.copy(switcherOpen = false) }
+    }
+
+    fun selectAllSources() {
+        sourcePreferences.browsesAllSources(_state.value.contentType).set(true)
+        closeSwitcher()
     }
 
     fun selectPrimarySource(sourceId: Long) {
@@ -822,6 +530,7 @@ class KuroBrowseStorefrontViewModel(
             currentOrder = _state.value.customPriorityOrder,
         )
         val contentType = _state.value.contentType
+        sourcePreferences.browsesAllSources(contentType).set(false)
         sourcePreferences.primarySourceId(contentType).set(sourceId)
         sourcePreferences.sourcePriorityOrder(contentType).set(updatedOrder)
         viewModelScope.launch {
@@ -849,24 +558,12 @@ class KuroBrowseStorefrontViewModel(
         if (newTopId != null && newTopId != current.primarySource?.id) {
             sourcePreferences.primarySourceId(current.contentType).set(newTopId)
         }
-        if (current.isSearchActive && current.searchEntries.isNotEmpty()) {
-            resortActiveSearchEntries(
-                newPrimaryId = newTopId,
-                newOrder = moved,
-            )
-        }
     }
 
     fun resetPriorityOrder() {
         val primaryId = _state.value.primarySource?.id
         val resetList = if (primaryId != null) listOf(primaryId) else emptyList()
         sourcePreferences.sourcePriorityOrder(_state.value.contentType).set(resetList)
-        if (_state.value.isSearchActive && _state.value.searchEntries.isNotEmpty()) {
-            resortActiveSearchEntries(
-                newPrimaryId = primaryId,
-                newOrder = resetList,
-            )
-        }
     }
 
     fun toggleSourcePin(source: DomainSource) {
@@ -878,297 +575,6 @@ class KuroBrowseStorefrontViewModel(
             _state.update { it.copy(isUpdatingExtensions = true) }
             extensionManager.updateAllExtensions()
             _state.update { it.copy(isUpdatingExtensions = false) }
-        }
-    }
-
-    fun disableSource(source: DomainSource) {
-        toggleSource.await(source)
-    }
-
-    fun updateSearchQuery(query: String) {
-        val wasBlank = _state.value.searchQuery.isEmpty()
-        _state.update {
-            it.copy(
-                searchQuery = query,
-                isSearchActive = query.isNotEmpty() || it.isSearchActive,
-            )
-        }
-        if (wasBlank && query.isEmpty()) {
-            exitSearch()
-        }
-    }
-
-    fun activateSearch() {
-        _state.update { it.copy(isSearchActive = true) }
-    }
-
-    fun exitSearch() {
-        searchJob?.cancel()
-        lastExecutedQuery = null
-        lastExecutedScope = null
-        _state.update {
-            it.copy(
-                isSearchActive = false,
-                searchQuery = "",
-                isSearching = false,
-                searchProgress = 0,
-                searchTotal = 0,
-                searchEntries = emptyList(),
-            )
-        }
-    }
-
-    fun setSearchScope(scope: KuroBrowseSearchScope) {
-        if (_state.value.searchScope == scope) return
-        _state.update { it.copy(searchScope = scope) }
-        if (_state.value.searchQuery.isNotBlank()) {
-            executeSearch(forceRefresh = false)
-        }
-    }
-
-    fun toggleOnlyWithResults() {
-        _state.update { it.copy(onlyShowWithResults = !it.onlyShowWithResults) }
-    }
-
-    fun executeSearch(forceRefresh: Boolean = false) {
-        val snapshot = _state.value
-        val query = snapshot.searchQuery.trim()
-        if (query.isEmpty()) return
-
-        if (!forceRefresh &&
-            lastExecutedQuery == query &&
-            lastExecutedScope == snapshot.searchScope &&
-            snapshot.searchEntries.isNotEmpty()
-        ) {
-            return
-        }
-
-        lastExecutedQuery = query
-        lastExecutedScope = snapshot.searchScope
-        searchJob?.cancel()
-
-        searchJob = viewModelScope.launch(Dispatchers.IO) {
-            val enabledLanguages = sourcePreferences.enabledLanguages.get()
-            val disabledSources = sourcePreferences.disabledSources.get()
-            val pinnedIds = sourcePreferences.pinnedSources.get()
-            val contentType = snapshot.contentType
-            val customOrder = sourcePreferences.sourcePriorityOrder(contentType).get()
-            val savedPrimaryId = sourcePreferences.primarySourceId(contentType).get()
-            val lastUsedId = sourcePreferences.lastUsedSource.get()
-
-            val onlineSources = sourceManager.getAll()
-                .filter { src ->
-                    !src.isLocal() &&
-                        src !is StubSource &&
-                        contentType.wants(src.id, src.legacyLang, enabledLanguages) &&
-                        "${src.id}" !in disabledSources
-                }
-
-            val resolvedPrimaryId = KuroSourcePriorityEngine.resolvePrimarySourceId(
-                savedPrimaryId = savedPrimaryId,
-                lastUsedSourceId = lastUsedId,
-                pinnedIds = pinnedIds,
-                availableIds = onlineSources.map { it.id },
-            )
-
-            val orderedSources = KuroSourcePriorityEngine.sortByPriority(
-                items = onlineSources,
-                idSelector = { it.id },
-                nameSelector = { "${it.name} (${it.legacyLang})" },
-                primarySourceId = resolvedPrimaryId,
-                customOrder = customOrder,
-                pinnedIds = pinnedIds,
-            ).let { list ->
-                if (snapshot.searchScope == KuroBrowseSearchScope.PRIMARY_ONLY && resolvedPrimaryId != null) {
-                    list.filter { it.id == resolvedPrimaryId }
-                } else {
-                    list
-                }
-            }
-
-            if (orderedSources.isEmpty()) {
-                _state.update {
-                    it.copy(
-                        isSearchActive = true,
-                        isSearching = false,
-                        searchProgress = 0,
-                        searchTotal = 0,
-                        searchEntries = emptyList(),
-                    )
-                }
-                return@launch
-            }
-
-            val existingMap = if (!forceRefresh && lastExecutedQuery == query) {
-                snapshot.searchEntries.associateBy { it.sourceId }
-            } else {
-                emptyMap()
-            }
-
-            val initialEntries = orderedSources.map { src ->
-                val rank = KuroSourcePriorityEngine.effectivePriorityRank(
-                    sourceId = src.id,
-                    primarySourceId = resolvedPrimaryId,
-                    customOrder = customOrder,
-                )
-                val reused = existingMap[src.id]
-                KuroPrioritySearchEntry(
-                    sourceId = src.id,
-                    sourceName = src.name,
-                    sourceLang = src.legacyLang,
-                    isLocal = src.isLocal(),
-                    isPrimary = src.id == resolvedPrimaryId,
-                    priorityRank = rank,
-                    status = if (reused != null && reused.status !is KuroPrioritySearchStatus.Loading) {
-                        reused.status
-                    } else {
-                        KuroPrioritySearchStatus.Loading
-                    },
-                )
-            }.let { entries ->
-                sortSearchEntries(entries, resolvedPrimaryId, customOrder, pinnedIds)
-            }
-
-            _state.update {
-                it.copy(
-                    isSearchActive = true,
-                    isSearching = initialEntries.any { entry -> entry.status is KuroPrioritySearchStatus.Loading },
-                    searchProgress = initialEntries.count { entry ->
-                        entry.status !is KuroPrioritySearchStatus.Loading
-                    },
-                    searchTotal = initialEntries.size,
-                    searchEntries = initialEntries,
-                )
-            }
-
-            val sourcesToQuery = orderedSources.filter { src ->
-                val existing = existingMap[src.id]
-                forceRefresh || existing == null || existing.status is KuroPrioritySearchStatus.Loading
-            }
-
-            sourcesToQuery.map { source ->
-                async {
-                    val status = querySingleSource(source, query)
-                    if (isActive) {
-                        updateSearchEntry(
-                            sourceId = source.id,
-                            status = status,
-                            primarySourceId = resolvedPrimaryId,
-                            customOrder = customOrder,
-                            pinnedIds = pinnedIds,
-                        )
-                    }
-                }
-            }.awaitAll()
-
-            if (isActive) {
-                _state.update { it.copy(isSearching = false) }
-            }
-        }
-    }
-
-    private suspend fun querySingleSource(
-        source: CatalogueSource,
-        query: String,
-    ): KuroPrioritySearchStatus {
-        return try {
-            val page = withTimeoutOrNull(20_000L) {
-                withContext(searchDispatcher) {
-                    source.getSearchManga(1, query, source.getFilterList())
-                }
-            } ?: return KuroPrioritySearchStatus.Error(KuroFeedError.TimedOut)
-
-            val converted = convertMangas(source.id, page.mangas)
-            KuroPrioritySearchStatus.Success(converted)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            KuroPrioritySearchStatus.Error(KuroFeedError.fromThrowable(e))
-        }
-    }
-
-    private fun updateSearchEntry(
-        sourceId: Long,
-        status: KuroPrioritySearchStatus,
-        primarySourceId: Long?,
-        customOrder: List<Long>,
-        pinnedIds: Set<String>,
-    ) {
-        _state.update { current ->
-            val updated = current.searchEntries.map { entry ->
-                if (entry.sourceId == sourceId) entry.copy(status = status) else entry
-            }
-            val sorted = sortSearchEntries(updated, primarySourceId, customOrder, pinnedIds)
-            val finishedCount = sorted.count { it.status !is KuroPrioritySearchStatus.Loading }
-            current.copy(
-                searchEntries = sorted,
-                searchProgress = finishedCount,
-                isSearching = finishedCount < sorted.size,
-            )
-        }
-    }
-
-    private fun resortActiveSearchEntries(
-        newPrimaryId: Long?,
-        newOrder: List<Long>,
-    ) {
-        val pinnedIds = sourcePreferences.pinnedSources.get()
-        _state.update { current ->
-            val refreshed = current.searchEntries.map { entry ->
-                entry.copy(
-                    isPrimary = entry.sourceId == newPrimaryId,
-                    priorityRank = KuroSourcePriorityEngine.effectivePriorityRank(
-                        sourceId = entry.sourceId,
-                        primarySourceId = newPrimaryId,
-                        customOrder = newOrder,
-                    ),
-                )
-            }
-            current.copy(
-                searchEntries = sortSearchEntries(refreshed, newPrimaryId, newOrder, pinnedIds),
-            )
-        }
-    }
-
-    private fun sortSearchEntries(
-        entries: List<KuroPrioritySearchEntry>,
-        primarySourceId: Long?,
-        customOrder: List<Long>,
-        pinnedIds: Set<String>,
-    ): List<KuroPrioritySearchEntry> {
-        return entries.sortedWith(
-            compareBy<KuroPrioritySearchEntry>(
-                { entry -> entry.searchDisplayBucket() },
-                { entry ->
-                    KuroSourcePriorityEngine.rankKey(
-                        entry.sourceId,
-                        primarySourceId,
-                        customOrder,
-                        pinnedIds,
-                    ).first
-                },
-                { entry ->
-                    KuroSourcePriorityEngine.rankKey(
-                        entry.sourceId,
-                        primarySourceId,
-                        customOrder,
-                        pinnedIds,
-                    ).second
-                },
-                { entry -> entry.sourceName.lowercase() },
-            ),
-        )
-    }
-
-    private fun KuroPrioritySearchEntry.searchDisplayBucket(): Int {
-        return when (val st = status) {
-            is KuroPrioritySearchStatus.Success -> if (st.mangas.isNotEmpty()) {
-                if (isPrimary) 0 else 1
-            } else {
-                3
-            }
-            KuroPrioritySearchStatus.Loading -> if (isPrimary) 0 else 2
-            is KuroPrioritySearchStatus.Error -> 3
         }
     }
 

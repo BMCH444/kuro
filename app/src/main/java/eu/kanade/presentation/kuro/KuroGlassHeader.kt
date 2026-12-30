@@ -24,7 +24,7 @@ fun KuroGlassHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (isOverContent) Modifier.glass(backdrop, HeaderShape) else Modifier)
+            .then(if (isOverContent) Modifier.glass(backdrop, KuroGlassHeaderShape) else Modifier)
             .statusBarsPadding()
             .heightIn(min = 60.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -34,4 +34,4 @@ fun KuroGlassHeader(
     )
 }
 
-private val HeaderShape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
+val KuroGlassHeaderShape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)

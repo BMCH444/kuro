@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,9 +45,11 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.kuro.kuroSpringPress
 import eu.kanade.presentation.manga.components.MangaCover
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.BadgeGroup
+import tachiyomi.presentation.core.components.Moon
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.domain.manga.model.MangaCover as MangaCoverModel
 
@@ -68,6 +72,14 @@ private val ContinueReadingButtonListSpacing = 8.dp
 
 private const val GRID_SELECTED_COVER_ALPHA = 0.76f
 
+/** How much of a title is read, as a moon and in words. */
+@Immutable
+data class ReadingState(
+    val readShare: Float,
+    val text: String,
+    val isEmphasized: Boolean = false,
+)
+
 /**
  * Layout of grid list item with title overlaying the cover.
  * Accepts null [title] for a cover-only view.
@@ -78,7 +90,7 @@ fun MangaCompactGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isSelected: Boolean = false,
+    isSelected: Boolean? = null,
     title: String? = null,
     onClickContinueReading: (() -> Unit)? = null,
     coverAlpha: Float = 1f,
@@ -86,7 +98,7 @@ fun MangaCompactGridItem(
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
     GridItemSelectable(
-        isSelected = isSelected,
+        isSelected = isSelected == true,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
@@ -96,11 +108,12 @@ fun MangaCompactGridItem(
                 MangaCover.Book(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
+                        .alpha(if (isSelected == true) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
                     shape = RoundedCornerShape(14.dp),
                 )
             },
+            isSelected = isSelected,
             badgesStart = coverBadgeStart,
             badgesEnd = coverBadgeEnd,
             content = {
@@ -191,17 +204,16 @@ fun MangaComfortableGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    readFraction: Float? = null,
-    isSelected: Boolean = false,
+    isSelected: Boolean? = null,
     titleMaxLines: Int = 2,
-    subtitle: String? = null,
+    readingState: ReadingState? = null,
     coverAlpha: Float = 1f,
     coverBadgeStart: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
     GridItemSelectable(
-        isSelected = isSelected,
+        isSelected = isSelected == true,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
@@ -212,11 +224,12 @@ fun MangaComfortableGridItem(
                     MangaCover.Book(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
+                            .alpha(if (isSelected == true) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
                         shape = RoundedCornerShape(14.dp),
                     )
                 },
+                isSelected = isSelected,
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
                 content = {
@@ -232,12 +245,6 @@ fun MangaComfortableGridItem(
                     }
                 },
             )
-            if (readFraction != null) {
-                ReadProgressLine(
-                    fraction = readFraction,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp),
-                )
-            }
             GridItemTitle(
                 modifier = Modifier.padding(4.dp),
                 title = title,
@@ -245,13 +252,9 @@ fun MangaComfortableGridItem(
                 minLines = titleMaxLines,
                 maxLines = titleMaxLines,
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            if (readingState != null) {
+                ReadingStateLine(
+                    state = readingState,
                     modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
                 )
             }
@@ -260,23 +263,25 @@ fun MangaComfortableGridItem(
 }
 
 @Composable
-private fun ReadProgressLine(
-    fraction: Float,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(3.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+private fun ReadingStateLine(state: ReadingState, modifier: Modifier = Modifier) {
+    val color = if (state.isEmphasized) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(fraction)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+        Moon(phase = { state.readShare }, lit = color, modifier = Modifier.size(13.dp))
+        Text(
+            text = state.text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (state.isEmphasized) FontWeight.Bold else FontWeight.Medium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -287,6 +292,7 @@ private fun ReadProgressLine(
 @Composable
 private fun MangaGridCover(
     modifier: Modifier = Modifier,
+    isSelected: Boolean? = null,
     cover: @Composable BoxScope.() -> Unit = {},
     badgesStart: (@Composable RowScope.() -> Unit)? = null,
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
@@ -299,6 +305,12 @@ private fun MangaGridCover(
     ) {
         cover()
         content?.invoke(this)
+        if (isSelected != null) {
+            SelectionMark(
+                isSelected = isSelected,
+                modifier = Modifier.padding(6.dp).align(Alignment.TopEnd),
+            )
+        }
         if (badgesStart != null) {
             BadgeGroup(
                 modifier = Modifier
@@ -308,12 +320,32 @@ private fun MangaGridCover(
             )
         }
 
-        if (badgesEnd != null) {
+        if (badgesEnd != null && isSelected == null) {
             BadgeGroup(
                 modifier = Modifier
                     .padding(4.dp)
                     .align(Alignment.TopEnd),
                 content = badgesEnd,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionMark(isSelected: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(24.dp)
+            .background(if (isSelected) Color.White else Color.Black.copy(alpha = 0.4f), CircleShape)
+            .border(2.dp, Color.White, CircleShape),
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Check,
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -392,6 +424,7 @@ fun MangaListItem(
     badge: @Composable (RowScope.() -> Unit),
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    readingState: ReadingState? = null,
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
@@ -436,16 +469,19 @@ fun MangaListItem(
                 data = coverData,
                 shape = RoundedCornerShape(10.dp),
             )
-            Text(
-                text = title,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .weight(1f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp).weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    maxLines = if (readingState != null) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (readingState != null) ReadingStateLine(readingState)
+            }
             BadgeGroup(content = badge)
             if (onClickContinueReading != null) {
                 ContinueReadingButton(

@@ -19,7 +19,6 @@ import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.presentation.library.LibrarySettingsPage
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
@@ -82,7 +81,6 @@ import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 @Inject
 @ViewModelKey
@@ -406,19 +404,22 @@ class LibraryViewModel(
         }
 
         return mapValues { (key, value) ->
-            if (key.sort.type == LibrarySort.Type.Random) {
-                return@mapValues value.shuffled(Random(libraryPreferences.randomSortSeed.get()))
-            }
-
             val manga = value.mapNotNull { favoritesById[it] }
+            if (key.sort.type == LibrarySort.Type.Random) {
+                return@mapValues manga.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+                    .withNewChaptersFirst()
+                    .map { it.id }
+            }
 
             val comparator = key.sort.comparator()
                 .let { if (key.sort.isAscending) it else it.reversed() }
                 .thenComparator(sortAlphabetically)
 
-            manga.sortedWith(comparator).map { it.id }
+            manga.sortedWith(comparator).withNewChaptersFirst().map { it.id }
         }
     }
+
+    private fun List<LibraryItem>.withNewChaptersFirst() = sortedByDescending { it.hasNewChapters }
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
@@ -666,8 +667,8 @@ class LibraryViewModel(
         return state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
     }
 
-    fun showSettingsDialog(page: LibrarySettingsPage = LibrarySettingsPage.Filter) {
-        dialog.update { Dialog.SettingsSheet(page) }
+    fun showSettingsDialog() {
+        dialog.update { Dialog.SettingsSheet }
     }
 
     private data class LastSelection(val categoryId: Long, val mangaId: Long)
@@ -797,7 +798,7 @@ class LibraryViewModel(
     }
 
     sealed interface Dialog {
-        data class SettingsSheet(val page: LibrarySettingsPage) : Dialog
+        data object SettingsSheet : Dialog
         data class ChangeCategory(
             val manga: List<Manga>,
             val initialSelection: List<CheckboxState<Category>>,
@@ -836,12 +837,6 @@ class LibraryViewModel(
         val loggedInTrackerIds: Set<Long> = emptySet(),
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
-
-        val newestUpdate by lazy {
-            favorites
-                .filter { it.newChaptersAt != null }
-                .maxByOrNull { it.newChaptersAt ?: Instant.DISTANT_PAST }
-        }
     }
 
     @Immutable

@@ -136,6 +136,12 @@ class SourcePreferences(
         false,
     )
 
+    /** Whether Discover mixes the sources of this side together rather than showing one. */
+    fun browsesAllSources(type: KuroContentType): Preference<Boolean> = when (type) {
+        KuroContentType.COMICS -> preferenceStore.getBoolean("pref_kuro_browse_all_comics", true)
+        KuroContentType.NOVELS -> preferenceStore.getBoolean("pref_kuro_browse_all_novels", true)
+    }
+
     fun primarySourceId(type: KuroContentType): Preference<Long> = when (type) {
         KuroContentType.COMICS -> kuroPrimaryBrowseSourceId
         KuroContentType.NOVELS -> preferenceStore.getLong("pref_kuro_primary_novel_source_id", -1L)

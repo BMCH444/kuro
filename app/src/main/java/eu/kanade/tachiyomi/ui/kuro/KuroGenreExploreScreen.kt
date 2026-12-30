@@ -32,7 +32,6 @@ fun KuroGenreExploreScreen(
     KuroGenreExploreContent(
         state = state,
         onNavigateUp = { if (closesResultsFirst) viewModel.closeResults() else navigator.pop() },
-        onOpenGenre = viewModel::openGenre,
         onOpenSavedSearch = viewModel::openSavedSearch,
         onDeleteSavedSearch = viewModel::deleteSavedSearch,
         onSaveSearch = { name ->

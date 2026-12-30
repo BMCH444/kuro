@@ -71,11 +71,14 @@ abstract class SearchViewModel(
     protected val pinnedSources get() = preferences.pinnedSources.get()
 
     private var lastQuery: String? = null
-    private var lastSourceFilter: SourceFilter? = null
+    private var lastSourceChoice: Any? = null
 
     protected var extensionFilter: String? = null
 
     protected open val contentType: KuroContentType = KuroContentType.COMICS
+
+    /** What decides which sources are asked, so that the same search only runs again when it changes. */
+    protected open val sourceChoice: Any get() = state.value.sourceFilter
 
     open val sortComparator = { map: Map<Source, SearchItemResult> ->
         val primaryId = preferences.primarySourceId(contentType).get().takeIf { it >= 0L }
@@ -112,7 +115,9 @@ abstract class SearchViewModel(
         }
     }
 
-    open suspend fun getEnabledSources(): List<Source> {
+    open suspend fun getEnabledSources(): List<Source> = getEnabledSources(contentType)
+
+    protected suspend fun getEnabledSources(contentType: KuroContentType): List<Source> {
         val sources = sourceManager.getAll()
             .filter {
                 contentType.wants(it.id, it.legacyLang, enabledLanguages) ||
@@ -158,15 +163,15 @@ abstract class SearchViewModel(
 
     fun search() {
         val query = state.value.searchQuery
-        val sourceFilter = state.value.sourceFilter
+        val chosenSources = sourceChoice
 
         if (query.isNullOrBlank()) return
 
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter) return
+        if (sameQuery && this.lastSourceChoice == chosenSources) return
 
         this.lastQuery = query
-        this.lastSourceFilter = sourceFilter
+        this.lastSourceChoice = chosenSources
 
         searchJob?.cancel()
 

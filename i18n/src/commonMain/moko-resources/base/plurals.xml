@@ -147,4 +147,8 @@
         <item quantity="one">%d minute left</item>
         <item quantity="other">%d minutes left</item>
     </plurals>
+    <plurals name="kuro_library_show_titles">
+        <item quantity="one">Show %d title</item>
+        <item quantity="other">Show %d titles</item>
+    </plurals>
 </resources>

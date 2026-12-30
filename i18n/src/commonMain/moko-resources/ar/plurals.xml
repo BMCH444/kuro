@@ -200,4 +200,12 @@
         <item quantity="many">بقيت %d دقيقة</item>
         <item quantity="other">بقيت %d دقيقة</item>
     </plurals>
+    <plurals name="kuro_library_show_titles">
+        <item quantity="zero">لا توجد أعمال</item>
+        <item quantity="one">إظهار عمل واحد</item>
+        <item quantity="two">إظهار عملين</item>
+        <item quantity="few">إظهار %d أعمال</item>
+        <item quantity="many">إظهار %d عملًا</item>
+        <item quantity="other">إظهار %d عمل</item>
+    </plurals>
 </resources>

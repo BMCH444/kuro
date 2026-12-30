@@ -36,6 +36,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.manga.components.rememberTitleCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.LocalKuroMotionEnabled
@@ -77,6 +78,7 @@ fun KuroHeroCover(
         AsyncImage(
             model = request,
             contentDescription = stringResource(MR.strings.manga_cover),
+            error = cover.title?.let { rememberTitleCover(it, showsTitle = false) },
             contentScale = ContentScale.Crop,
             alignment = CoverAlignment,
             onSuccess = {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.presentation.browse.GlobalSearchScreen
@@ -55,19 +56,21 @@ fun GlobalSearchScreen(
             }
         }
     } else {
+        val libraryMatches by viewModel.libraryMatches.collectAsStateWithLifecycle()
+        val results by viewModel.results.collectAsStateWithLifecycle()
+        val shownType by viewModel.searchedType.collectAsStateWithLifecycle()
         GlobalSearchScreen(
             state = state,
+            searchedType = shownType,
+            libraryMatches = libraryMatches,
+            results = results,
             navigateUp = navigator::pop,
             onChangeSearchQuery = viewModel::updateSearchQuery,
             onSearch = { viewModel.search() },
-            getManga = { viewModel.getManga(it) },
+            onSelectType = viewModel::setSearchedType,
             onChangeSearchFilter = viewModel::setSourceFilter,
-            onToggleResults = viewModel::toggleFilterResults,
-            onClickSource = {
-                navigator.push(BrowseSourceRoute(it.id, state.searchQuery))
-            },
+            onClickSource = { navigator.push(BrowseSourceRoute(it.id, state.searchQuery)) },
             onClickItem = { navigator.push(MangaRoute(it.id, true)) },
-            onLongClickItem = { navigator.push(MangaRoute(it.id, true)) },
         )
     }
 }

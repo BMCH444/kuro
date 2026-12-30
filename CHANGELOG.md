@@ -12,6 +12,9 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Titles you already have are marked in Discover and in search
+- Titles without a cover get a coloured one with their name
+- One search for your library, manhwa and novels together
 - Search inside a chapter of a novel, see how long it still takes at your own pace, and go back to where you were after jumping
 - The last chapter tells you when the next one is likely to come out, and can notify you when it does
 - Find a chapter by its number without leaving the reader, and see a preview of the page while you drag the slider
@@ -84,12 +87,12 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Reading mode and rotation in the reader show what is in use and change with one tap
 - The translate button in the reader now shows or hides the floating bubble, which starts hidden. It is under More, together with automatic scrolling, saving and sharing a page
 - The reader light button opens one sheet with brightness, warmth and page colours, and can keep the warm colours for the night
-- Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read
+- Redesign the library: one switch between manhwa and novels, titles with new chapters first, a moon under each cover for how far you have read, and one sheet for sorting, filters and cover size
 - New floating bottom bar, where a moon glides to the tab you open
 - Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
 - Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
-- Pick a source from a row of icons in Discover, and manage your sources and extensions on one page
+- Discover shows all your sources together, without repeats, or one of them. Three buttons hold the source, the order and the filters, and each source shows whether it works
 - Show your reading time, streak, badges and saved moments at the top of Me
 - Use four tabs: Home, Library, Discover and Me. New chapters now open from the library, which also shows everything in one place and how many chapters are left
 - Show what you are reading on Home as large covers you can swipe through

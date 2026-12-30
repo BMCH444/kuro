@@ -33,12 +33,17 @@ enum class MangaCover(val ratio: Float) {
         shape: Shape = MaterialTheme.shapes.extraSmall,
         onClick: (() -> Unit)? = null,
     ) {
+        val title = (data as? MangaCoverData)?.title
         val shown = remember(data) { mutableStateOf<Painter?>(null) }
         AsyncImage(
             model = data,
             onSuccess = { shown.value = it.painter },
             placeholder = ColorPainter(CoverPlaceholderColor),
-            error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
+            error = if (title != null) {
+                rememberTitleCover(title)
+            } else {
+                rememberResourceBitmapPainter(id = R.drawable.cover_error)
+            },
             contentDescription = contentDescription,
             modifier = modifier
                 .aspectRatio(ratio)

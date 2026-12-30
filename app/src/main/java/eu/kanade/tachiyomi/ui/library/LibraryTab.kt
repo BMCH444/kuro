@@ -9,25 +9,28 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
-import eu.kanade.presentation.kuro.KuroContentTypeSwitch
+import eu.kanade.presentation.kuro.KuroGlassHeaderShape
+import eu.kanade.presentation.kuro.glass
+import eu.kanade.presentation.kuro.glassSource
+import eu.kanade.presentation.kuro.rememberGlassBackdrop
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
-import eu.kanade.presentation.library.LibrarySettingsDialog
-import eu.kanade.presentation.library.LibrarySettingsPage
+import eu.kanade.presentation.library.LibrarySettingsSheet
+import eu.kanade.presentation.library.components.LibraryCategoryTabs
 import eu.kanade.presentation.library.components.LibraryContent
-import eu.kanade.presentation.library.components.LibraryQuickFilters
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
@@ -50,7 +53,6 @@ import mihon.icons.materialsymbols.rounded.Explore
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
-import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -60,7 +62,6 @@ import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.source.local.isLocal
-import kotlin.time.Duration.Companion.days
 
 @Composable
 fun LibraryTab() {
@@ -79,7 +80,6 @@ fun LibraryTab() {
     val securityPreferences = remember { context.appGraph.securityPreferences }
     val stealthEnabled by securityPreferences.kuroStealthShelfEnabled.collectAsState()
     val secretShelfManager = remember { context.appGraph.kuroSecretShelfManager }
-    val newChaptersCount by remember { context.appGraph.libraryPreferences }.newUpdatesCount.collectAsState()
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
         val updatesWholeLibrary = category == null || category.isWholeLibrary
@@ -106,47 +106,52 @@ fun LibraryTab() {
         }
     }
 
+    val backdrop = rememberGlassBackdrop()
+    var isScrolled by remember { mutableStateOf(false) }
+    val onClickRandom: () -> Unit = {
+        viewModel.closeDialog()
+        val randomItem = viewModel.getRandomLibraryItemForCurrentCategory()
+        if (randomItem != null) {
+            navigator.push(MangaRoute(randomItem.libraryManga.manga.id))
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.stringResource(MR.strings.information_no_entries_found))
+            }
+        }
+    }
+
     Scaffold(
-        topBar = { scrollBehavior ->
+        topBar = {
             val title = state.getToolbarTitle(
                 defaultTitle = stringResource(MR.strings.label_library),
                 defaultCategoryTitle = stringResource(MR.strings.label_default),
                 wholeLibraryTitle = stringResource(MR.strings.kuro_home_all_categories),
                 page = state.coercedActiveCategoryIndex,
             )
-            Column {
+            Column(
+                modifier = if (isScrolled) Modifier.glass(backdrop, KuroGlassHeaderShape) else Modifier,
+            ) {
                 LibraryToolbar(
                     hasActiveFilters = state.hasActiveFilters,
                     selectedCount = state.selection.size,
                     title = title,
+                    contentType = state.libraryData.contentType,
+                    onSelectContentType = viewModel::selectContentType,
                     onClickUnselectAll = viewModel::clearSelection,
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
-                    onClickFilter = { viewModel.showSettingsDialog() },
-                    onClickRefresh = { scope.launch { val _ = onClickRefresh(state.activeCategory) } },
-                    onClickGlobalUpdate = { scope.launch { val _ = onClickRefresh(null) } },
-                    onClickOpenRandomManga = {
-                        scope.launch {
-                            val randomItem = viewModel.getRandomLibraryItemForCurrentCategory()
-                            if (randomItem != null) {
-                                navigator.push(MangaRoute(randomItem.libraryManga.manga.id))
-                            } else {
-                                snackbarHostState.showSnackbar(
-                                    context.stringResource(MR.strings.information_no_entries_found),
-                                )
-                            }
-                        }
-                    },
+                    onClickFilter = viewModel::showSettingsDialog,
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = viewModel::search,
-                    // For scroll overlay when no tab
-                    scrollBehavior = scrollBehavior.takeIf { !state.showCategoryTabs },
                 )
-                state.libraryData.contentType?.let { contentType ->
-                    KuroContentTypeSwitch(
-                        selected = contentType,
-                        onSelect = viewModel::selectContentType,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                if (state.displayedCategories.size > 1 &&
+                    (state.showCategoryTabs || !state.searchQuery.isNullOrEmpty())
+                ) {
+                    LibraryCategoryTabs(
+                        categories = state.displayedCategories,
+                        selectedIndex = state.coercedActiveCategoryIndex,
+                        getItemCountForCategory = state::getItemCountForCategory,
+                        onSelect = viewModel::updateActiveCategoryIndex,
                     )
                 }
             }
@@ -216,7 +221,6 @@ fun LibraryTab() {
                     contentPadding = contentPadding,
                     currentPage = state.coercedActiveCategoryIndex,
                     hasActiveFilters = state.hasActiveFilters,
-                    showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                     onChangeCurrentPage = viewModel::updateActiveCategoryIndex,
                     onClickManga = { navigator.push(MangaRoute(it)) },
                     onContinueReadingClicked = onReadManga.takeIf { state.showMangaContinueButton },
@@ -229,22 +233,12 @@ fun LibraryTab() {
                     onGlobalSearchClicked = {
                         navigator.push(GlobalSearchRoute(viewModel.state.value.searchQuery ?: ""))
                     },
-                    getItemCountForCategory = { state.getItemCountForCategory(it) },
                     getDisplayMode = { viewModel.getDisplayMode() },
                     getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                     getItemsForCategory = { state.getItemsForCategory(it) },
-                    newChaptersCount = newChaptersCount,
                     onClickNewChapters = { navigator.push(UpdatesRoute) },
-                    newestUpdate = state.libraryData.newestUpdate?.takeIf { it.hasChaptersNewerThan(1.days) },
-                    onReadManga = onReadManga,
-                    quickFilters = {
-                        LibraryQuickFilters(
-                            preferences = settingsViewModel.libraryPreferences,
-                            sort = state.activeCategory.sort,
-                            onClickSort = { viewModel.showSettingsDialog(LibrarySettingsPage.Sort) },
-                            onToggleFilter = settingsViewModel::toggleFilter,
-                        )
-                    },
+                    onScrolledChange = { isScrolled = it },
+                    modifier = Modifier.glassSource(backdrop),
                 )
             }
         }
@@ -252,12 +246,17 @@ fun LibraryTab() {
 
     val onDismissRequest = viewModel::closeDialog
     when (val dialog = state.dialog) {
-        is LibraryViewModel.Dialog.SettingsSheet -> run {
-            LibrarySettingsDialog(
+        LibraryViewModel.Dialog.SettingsSheet -> {
+            LibrarySettingsSheet(
                 onDismissRequest = onDismissRequest,
                 viewModel = settingsViewModel,
                 category = state.activeCategory,
-                initialPage = dialog.page,
+                shownCount = state.getItemsForCategoryId(state.activeCategory?.id).size,
+                onClickRandom = onClickRandom,
+                onClickUpdateAll = {
+                    viewModel.closeDialog()
+                    scope.launch { val _ = onClickRefresh(null) }
+                },
             )
         }
         is LibraryViewModel.Dialog.ChangeCategory -> {

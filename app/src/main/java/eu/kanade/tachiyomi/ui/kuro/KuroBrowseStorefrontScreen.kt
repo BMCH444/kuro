@@ -14,9 +14,9 @@ import eu.kanade.presentation.kuro.KuroBrowseStorefrontContent
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import mihon.core.navigation.BrowseMigrateRoute
-import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GenreExploreRoute
+import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.ManageSourcesRoute
 import mihon.core.navigation.MangaRoute
@@ -26,9 +26,7 @@ import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
 
 @Composable
-fun KuroBrowseStorefrontScreen(
-    focusSearchTrigger: Int,
-) {
+fun KuroBrowseStorefrontScreen() {
     val navigator = LocalNavigator.current
     val haptic = LocalHapticFeedback.current
     val viewModel = metroViewModel<KuroBrowseStorefrontViewModel>()
@@ -48,28 +46,30 @@ fun KuroBrowseStorefrontScreen(
         state = state,
         columns = viewModel.getColumnsPreference(orientation),
         skeletonColumnCount = viewModel.getColumnCount(orientation),
-        focusSearchTrigger = focusSearchTrigger,
         observeManga = { manga -> viewModel.observeManga(manga) },
         onSelectContentType = viewModel::selectContentType,
         onOpenSwitcher = viewModel::openSwitcher,
-        onSelectSwitcherTab = viewModel::setSwitcherTab,
         onCloseSwitcher = viewModel::closeSwitcher,
+        onSelectAllSources = viewModel::selectAllSources,
         onSelectPrimarySource = viewModel::selectPrimarySource,
         onMovePriority = viewModel::moveSourcePriority,
         onResetPriority = viewModel::resetPriorityOrder,
         onTogglePin = viewModel::toggleSourcePin,
         onSelectFeedMode = viewModel::selectFeedMode,
-        onRefreshPrimary = viewModel::refreshPrimarySource,
         onRetryFeed = viewModel::retryActiveFeed,
         onLoadMore = viewModel::loadMore,
-        onOpenFilterSheet = viewModel::openFilterSheet,
+        // Only filters that every source understands work on all of them at once
+        onOpenFilterSheet = {
+            if (state.browsesAll) {
+                navigator.push(
+                    GenreExploreRoute(initialGenre = null),
+                )
+            } else {
+                viewModel.openFilterSheet()
+            }
+        },
         onToggleDisplayMode = viewModel::toggleDisplayMode,
-        onSearchQueryChange = viewModel::updateSearchQuery,
-        onActivateSearch = viewModel::activateSearch,
-        onExecuteSearch = { viewModel.executeSearch() },
-        onExitSearch = viewModel::exitSearch,
-        onSelectSearchScope = viewModel::setSearchScope,
-        onToggleOnlyWithResults = viewModel::toggleOnlyWithResults,
+        onOpenSearch = { navigator.push(GlobalSearchRoute(searchQuery = "")) },
         onOpenGenres = { navigator.push(GenreExploreRoute(initialGenre = it)) },
         onOpenExtensions = { openSources(true) },
         onUpdateExtensions = viewModel::updateExtensions,
@@ -98,9 +98,6 @@ fun KuroBrowseStorefrontScreen(
             viewModel.onMangaLongClick(manga) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
-        },
-        onOpenSource = { sourceId, query ->
-            navigator.push(BrowseSourceRoute(sourceId, query))
         },
     )
 
