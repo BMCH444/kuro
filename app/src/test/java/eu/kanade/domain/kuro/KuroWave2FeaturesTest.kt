@@ -224,8 +224,6 @@ class KuroWave2FeaturesTest {
             homeLayout = KuroVaultHomeLayout(
                 sectionOrder = listOf("HERO_WIDGET", "CONTINUE_READING"),
                 hiddenSections = listOf("FAVORITES"),
-                displayMode = "LIST",
-                coverSize = "LARGE",
             ),
             savedGenreSearches = listOf(
                 KuroSavedGenreSearch(

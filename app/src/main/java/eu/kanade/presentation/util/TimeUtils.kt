@@ -4,13 +4,21 @@ import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.i18n.withLatinDigits
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 fun Duration.toDurationString(context: Context, fallback: String): String {
     return toComponents { days, hours, minutes, seconds, _ ->
@@ -39,5 +47,23 @@ fun relativeTimeSpanString(epochMillis: Long): String {
         else -> DateUtils.getRelativeTimeSpanString(epochMillis, now, DateUtils.MINUTE_IN_MILLIS)
             .toString()
             .withLatinDigits()
+    }
+}
+
+/** The day something is expected: "today", "tomorrow", a weekday within a week, or the date after that. */
+@Composable
+@ReadOnlyComposable
+fun expectedDayText(epochMillis: Long): String {
+    val timeZone = TimeZone.currentSystemDefault()
+    val date = Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone).date
+    val daysLeft = Clock.System.todayIn(timeZone).daysUntil(date)
+    return when {
+        daysLeft <= 0 -> stringResource(MR.strings.kuro_expected_today)
+        daysLeft == 1 -> stringResource(MR.strings.kuro_expected_tomorrow)
+        else -> {
+            val pattern = if (daysLeft < 7) "EEEE" else "d MMMM"
+            val text = date.toJavaLocalDate().format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+            stringResource(MR.strings.kuro_expected_on, text).withLatinDigits()
+        }
     }
 }

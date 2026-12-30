@@ -31,14 +31,20 @@ if (Config.includeTelemetry) {
 
 val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
 
+aboutLibraries {
+    collect {
+        configPath = file("aboutlibraries")
+    }
+}
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
         applicationId = "app.kuro.reader"
 
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 130
+        versionName = "1.3.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -273,6 +279,7 @@ dependencies {
 
     // HTML parser
     implementation(libs.jsoup)
+    implementation(libs.quickJs)
 
     // Disk
     implementation(libs.unifile)

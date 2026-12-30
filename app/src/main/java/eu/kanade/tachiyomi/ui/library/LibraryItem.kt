@@ -3,9 +3,8 @@ package eu.kanade.tachiyomi.ui.library
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.MangaStatus
 import kotlin.time.Clock
-import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 data class LibraryItem(
     val libraryManga: LibraryManga,
@@ -18,15 +17,15 @@ data class LibraryItem(
 ) {
     val id: Long = libraryManga.id
 
-    /** When chapters last arrived after the manga was already in the library, null if there are none to read. */
-    val newChaptersAt: Instant? = libraryManga.chapterFetchedAt?.takeIf { fetchedAt ->
+    /** Whether chapters arrived lately, after it was added and since it was last read. */
+    val hasNewChapters: Boolean = libraryManga.unreadCount > 0 && libraryManga.chapterFetchedAt?.let { fetchedAt ->
         val favoriteAt = libraryManga.manga.favoriteAt
-        libraryManga.unreadCount > 0 && favoriteAt != null && fetchedAt > favoriteAt + FIRST_FETCH_WINDOW
-    }
-
-    fun hasChaptersNewerThan(age: Duration): Boolean {
-        return newChaptersAt != null && Clock.System.now() - newChaptersAt < age
-    }
+        val lastRead = libraryManga.lastRead
+        favoriteAt != null &&
+            fetchedAt > favoriteAt + FIRST_FETCH_WINDOW &&
+            (lastRead == null || fetchedAt > lastRead) &&
+            Clock.System.now() - fetchedAt < NEWS_WINDOW
+    } == true
 
     data class Badges(
         val downloadCount: Int,
@@ -38,3 +37,4 @@ data class LibraryItem(
 
 // Adding a manga fetches all of its chapters, which are not news
 private val FIRST_FETCH_WINDOW = 1.hours
+private val NEWS_WINDOW = 14.days

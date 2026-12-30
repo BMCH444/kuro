@@ -6,14 +6,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -42,7 +45,8 @@ fun LibraryPager(
     onClickManga: (Category, LibraryManga) -> Unit,
     onLongClickManga: (Category, LibraryManga) -> Unit,
     onClickContinueReading: ((LibraryManga) -> Unit)?,
-    header: @Composable () -> Unit,
+    onClickNewChapters: () -> Unit,
+    onScrolledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalPager(
@@ -56,6 +60,13 @@ fun LibraryPager(
         }
         val category = getCategoryForPage(page)
         val items = getItemsForCategory(category)
+        val gridState = rememberLazyGridState()
+        if (page == state.currentPage) {
+            LaunchedEffect(gridState, items.isEmpty()) {
+                if (items.isEmpty()) return@LaunchedEffect onScrolledChange(false)
+                snapshotFlow { gridState.canScrollBackward }.collect(onScrolledChange)
+            }
+        }
 
         if (items.isEmpty()) {
             LibraryPagerEmptyScreen(
@@ -63,7 +74,6 @@ fun LibraryPager(
                 hasActiveFilters = hasActiveFilters,
                 contentPadding = contentPadding,
                 onGlobalSearchClicked = onGlobalSearchClicked,
-                header = header,
             )
             return@HorizontalPager
         }
@@ -78,53 +88,20 @@ fun LibraryPager(
             remember { mutableIntStateOf(0) }
         }
 
-        val onClickManga: (LibraryManga) -> Unit = { onClickManga(category, it) }
-        val onLongClickManga: (LibraryManga) -> Unit = { onLongClickManga(category, it) }
-
-        when (displayMode) {
-            LibraryDisplayMode.List -> {
-                LibraryList(
-                    items = items,
-                    contentPadding = contentPadding,
-                    selection = selection,
-                    onClick = onClickManga,
-                    onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
-                    searchQuery = searchQuery,
-                    onGlobalSearchClicked = onGlobalSearchClicked,
-                    header = header,
-                )
-            }
-            LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
-                LibraryCompactGrid(
-                    items = items,
-                    showTitle = displayMode is LibraryDisplayMode.CompactGrid,
-                    columns = columns,
-                    contentPadding = contentPadding,
-                    selection = selection,
-                    onClick = onClickManga,
-                    onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
-                    searchQuery = searchQuery,
-                    onGlobalSearchClicked = onGlobalSearchClicked,
-                    header = header,
-                )
-            }
-            LibraryDisplayMode.ComfortableGrid -> {
-                LibraryComfortableGrid(
-                    items = items,
-                    columns = columns,
-                    contentPadding = contentPadding,
-                    selection = selection,
-                    onClick = onClickManga,
-                    onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
-                    searchQuery = searchQuery,
-                    onGlobalSearchClicked = onGlobalSearchClicked,
-                    header = header,
-                )
-            }
-        }
+        LibraryGrid(
+            state = gridState,
+            items = items,
+            displayMode = displayMode,
+            columns = columns,
+            contentPadding = contentPadding,
+            selection = selection,
+            onClick = { onClickManga(category, it) },
+            onLongClick = { onLongClickManga(category, it) },
+            onClickContinueReading = onClickContinueReading,
+            onClickNewChapters = onClickNewChapters,
+            searchQuery = searchQuery,
+            onGlobalSearchClicked = onGlobalSearchClicked,
+        )
     }
 }
 
@@ -134,7 +111,6 @@ private fun LibraryPagerEmptyScreen(
     hasActiveFilters: Boolean,
     contentPadding: PaddingValues,
     onGlobalSearchClicked: () -> Unit,
-    header: @Composable () -> Unit,
 ) {
     val msg = when {
         !searchQuery.isNullOrEmpty() -> MR.strings.no_results_found
@@ -148,7 +124,6 @@ private fun LibraryPagerEmptyScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        header()
         if (!searchQuery.isNullOrEmpty()) {
             GlobalSearchItem(
                 modifier = Modifier

@@ -3,9 +3,6 @@ package eu.kanade.presentation.manga.components
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -15,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
@@ -56,6 +50,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -73,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -84,7 +80,6 @@ import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.kuro.KuroGlassCard
 import eu.kanade.presentation.kuro.kuroBounceOnTrigger
 import eu.kanade.presentation.kuro.kuroSpringPress
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.app.di.appGraph
@@ -241,7 +236,7 @@ fun ExpandableMangaDescription(
                 .clickableNoIndication { onExpanded(!expanded) },
         )
         val tags = tagsProvider()
-        if (!tags.isNullOrEmpty()) {
+        if (expanded && !tags.isNullOrEmpty()) {
             Box(
                 modifier = Modifier
                     .padding(vertical = 4.dp)
@@ -278,37 +273,19 @@ fun ExpandableMangaDescription(
                         },
                     )
                 }
-                if (expanded) {
-                    FlowRow(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                    ) {
-                        tags.forEach {
-                            TagsChip(
-                                modifier = DefaultTagChipModifier,
-                                text = it,
-                                onClick = {
-                                    tagSelected = it
-                                    showMenu = true
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                    ) {
-                        items(items = tags) {
-                            TagsChip(
-                                modifier = DefaultTagChipModifier,
-                                text = it,
-                                onClick = {
-                                    tagSelected = it
-                                    showMenu = true
-                                },
-                            )
-                        }
+                FlowRow(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                ) {
+                    tags.forEach {
+                        TagsChip(
+                            modifier = DefaultTagChipModifier,
+                            text = it,
+                            onClick = {
+                                tagSelected = it
+                                showMenu = true
+                            },
+                        )
                     }
                 }
             }
@@ -614,14 +591,13 @@ private fun MangaSummary(
         label = "summary",
     )
     var infoHeight by remember { mutableIntStateOf(0) }
+    val shrunkLines = if (notes.isBlank()) 2 else 4
     Layout(
         modifier = modifier.clipToBounds(),
         contents = listOf(
             {
                 Text(
-                    // Shows at least 3 lines if no notes
-                    // when there are notes show 6
-                    text = if (notes.isBlank()) "\n\n" else "\n\n\n\n\n",
+                    text = "\n".repeat(shrunkLines - 1),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -650,19 +626,29 @@ private fun MangaSummary(
                 }
             },
             {
-                val colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background)
-                Box(
-                    modifier = Modifier.background(Brush.verticalGradient(colors = colors)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val image = AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip)
-                    Icon(
-                        painter = rememberAnimatedVectorPainter(image, !expanded),
-                        contentDescription = stringResource(
-                            if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
+                val background = MaterialTheme.colorScheme.background
+                Box(contentAlignment = Alignment.BottomEnd) {
+                    Text(
+                        text = stringResource(
+                            if (expanded) MR.strings.kuro_description_less else MR.strings.kuro_description_more,
                         ),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.background(Brush.radialGradient(colors = colors.asReversed())),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier
+                            .drawBehind {
+                                val fade = FADE_WIDTH.toPx()
+                                val isRtl = layoutDirection == LayoutDirection.Rtl
+                                val colors = listOf(Color.Transparent, background)
+                                drawRect(
+                                    Brush.horizontalGradient(
+                                        colors = if (isRtl) colors.asReversed() else colors,
+                                        startX = if (isRtl) size.width - fade else 0f,
+                                        endX = if (isRtl) size.width else fade,
+                                    ),
+                                )
+                            }
+                            .padding(start = FADE_WIDTH + 4.dp),
                     )
                 }
             },
@@ -672,7 +658,7 @@ private fun MangaSummary(
             .measure(constraints)
             .height
         val heightDelta = infoHeight - shrunkHeight
-        val scrimHeight = 24.dp.roundToPx()
+        val scrimHeight = shrunkHeight / shrunkLines
 
         val actualPlaceable = actual.single()
             .measure(constraints)
@@ -689,6 +675,7 @@ private fun MangaSummary(
     }
 }
 
+private val FADE_WIDTH = 28.dp
 private val DefaultTagChipModifier = Modifier.padding(vertical = 4.dp)
 
 @Composable

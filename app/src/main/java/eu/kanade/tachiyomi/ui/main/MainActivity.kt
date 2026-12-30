@@ -92,6 +92,7 @@ import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.util.system.AppIcon
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isBenchmarkBuildType
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
@@ -163,6 +164,8 @@ import kotlin.time.times
 class MainActivity : BaseActivity() {
 
     private val graph: AppGraph by lazy { metroGraph() }
+
+    @Inject private lateinit var appIcon: AppIcon
 
     @Inject private lateinit var libraryPreferences: LibraryPreferences
 
@@ -396,6 +399,13 @@ class MainActivity : BaseActivity() {
 
         if (isLaunch && libraryPreferences.autoClearChapterCache.get()) {
             lifecycleScope.launch { chapterCache.clear() }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSplashScreen().setSplashScreenTheme(appIcon.currentLogo().splashTheme)
         }
     }
 

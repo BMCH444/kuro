@@ -42,6 +42,8 @@ data class TrackInfoDialogRoute(
 data class GlobalSearchRoute(
     val searchQuery: String = "",
     val extensionFilter: String? = null,
+    /** Whether to search novels or comics. Null for the side being browsed. */
+    val isNovel: Boolean? = null,
 ) : NavKey
 
 @Serializable
@@ -88,6 +90,9 @@ data object SourcesFilterRoute : NavKey
 
 @Serializable
 data class ManageSourcesRoute(val showExtensions: Boolean = false) : NavKey
+
+@Serializable
+data object NovelPluginsRoute : NavKey
 
 @Serializable
 data object BrowseMigrateRoute : NavKey

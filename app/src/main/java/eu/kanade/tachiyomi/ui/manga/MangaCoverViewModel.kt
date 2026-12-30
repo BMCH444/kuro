@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.manga
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.ViewModel
@@ -25,6 +26,7 @@ import eu.kanade.tachiyomi.util.editCover
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,7 @@ import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.source.local.image.LocalCoverManager
+import java.io.ByteArrayOutputStream
 import kotlin.time.Duration.Companion.seconds
 
 @AssistedInject
@@ -130,22 +133,17 @@ class MangaCoverViewModel(
         }
     }
 
-    /**
-     * Update cover with local file.
-     *
-     * @param context Context.
-     * @param data uri of the cover resource.
-     */
-    fun editCover(context: Context, data: Uri) {
+    fun editCover(context: Context, cover: Bitmap) {
         val manga = state.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            context.contentResolver.openInputStream(data)?.use {
-                try {
-                    manga.editCover(coverManager, it, updateManga, coverCache)
-                    notifyCoverUpdated(context)
-                } catch (e: Exception) {
-                    notifyFailedCoverUpdate(context, e)
-                }
+            try {
+                val file = ByteArrayOutputStream()
+                    .also { cover.compress(Bitmap.CompressFormat.JPEG, COVER_QUALITY, it) }
+                    .toByteArray()
+                manga.editCover(coverManager, file.inputStream(), updateManga, coverCache)
+                withContext(Dispatchers.Main) { context.toast(MR.strings.cover_updated) }
+            } catch (e: Exception) {
+                notifyFailedCoverUpdate(context, e)
             }
         }
     }
@@ -155,38 +153,17 @@ class MangaCoverViewModel(
             try {
                 coverCache.deleteCustomCover(mangaId)
                 updateManga.awaitUpdateCoverLastModified(mangaId)
-                notifyCoverUpdated(context)
+                withContext(Dispatchers.Main) { context.toast(MR.strings.cover_updated) }
             } catch (e: Exception) {
                 notifyFailedCoverUpdate(context, e)
             }
         }
     }
 
-    fun addToLibraryWarning(context: Context) {
-        viewModelScope.launch {
-            snackbarHostState.showSnackbar(
-                context.stringResource(MR.strings.notification_first_add_to_library),
-                withDismissAction = true,
-            )
-        }
-    }
-
-    private fun notifyCoverUpdated(context: Context) {
-        viewModelScope.launch {
-            snackbarHostState.showSnackbar(
-                context.stringResource(MR.strings.cover_updated),
-                withDismissAction = true,
-            )
-        }
-    }
-
-    private fun notifyFailedCoverUpdate(context: Context, e: Throwable) {
-        viewModelScope.launch {
-            snackbarHostState.showSnackbar(
-                context.stringResource(MR.strings.notification_cover_update_failed),
-                withDismissAction = true,
-            )
-            logcat(LogPriority.ERROR, e)
-        }
+    private suspend fun notifyFailedCoverUpdate(context: Context, e: Throwable) {
+        logcat(LogPriority.ERROR, e)
+        withContext(Dispatchers.Main) { context.toast(MR.strings.notification_cover_update_failed) }
     }
 }
+
+private const val COVER_QUALITY = 92

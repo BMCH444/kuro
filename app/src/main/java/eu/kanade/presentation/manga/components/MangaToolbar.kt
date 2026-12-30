@@ -20,6 +20,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
+import mihon.icons.materialsymbols.rounded.Image
 import mihon.icons.materialsymbols.rounded.SelectAll
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -30,12 +31,15 @@ fun MangaToolbar(
     title: String,
     hasFilters: Boolean,
     navigateUp: () -> Unit,
+    onClickChangeCover: () -> Unit,
     onClickFilter: (() -> Unit)? = null,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)? = null,
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
+    isNovel: Boolean,
+    onClickFindOtherVersion: () -> Unit,
     onClickEditNotes: () -> Unit,
     onClickSmartDownload: (() -> Unit)? = null,
     isInUpNext: Boolean = false,
@@ -101,6 +105,13 @@ fun MangaToolbar(
                         )
                         return@buildList
                     }
+                    add(
+                        AppBar.Action(
+                            title = stringResource(MR.strings.kuro_cover_change),
+                            icon = MaterialSymbols.Rounded.Image,
+                            onClick = onClickChangeCover,
+                        ),
+                    )
                     if (onClickDownload != null) {
                         add(
                             AppBar.Action(
@@ -140,6 +151,14 @@ fun MangaToolbar(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),
                             onClick = onClickRefresh,
+                        ),
+                    )
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(
+                                if (isNovel) MR.strings.kuro_novel_find_comic else MR.strings.kuro_novel_find_novel,
+                            ),
+                            onClick = onClickFindOtherVersion,
                         ),
                     )
                     if (onClickInterval != null) {

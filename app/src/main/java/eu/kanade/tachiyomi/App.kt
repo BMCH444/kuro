@@ -45,7 +45,9 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginManager
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.util.system.AppIcon
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
@@ -88,6 +90,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     @Inject private lateinit var preferenceStore: PreferenceStore
 
+    @Inject private lateinit var appIcon: AppIcon
+
     @Inject private lateinit var basePreferences: BasePreferences
 
     @Inject private lateinit var privacyPreferences: PrivacyPreferences
@@ -104,6 +108,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @Inject private lateinit var sourceManager: Lazy<SourceManager>
 
     @Inject private lateinit var extensionManager: Lazy<ExtensionManager>
+
+    @Inject private lateinit var novelPluginManager: Lazy<NovelPluginManager>
 
     @Inject private lateinit var widgetManager: WidgetManager
 
@@ -236,7 +242,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
                 add(MangaCoverFetcher.ChapterThumbnailFactory(callFactoryLazy, sourceManager))
                 add(ExtensionIconFetcher.ExtensionFactory(context))
-                add(ExtensionIconFetcher.SourceFactory(context, extensionManager))
+                add(ExtensionIconFetcher.SourceFactory(context, extensionManager, novelPluginManager))
                 // Keyer
                 add(MangaCoverKeyer(coverCache))
                 add(MangaKeyer(coverCache))
@@ -270,6 +276,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+        appIcon.update()
     }
 
     override fun getPackageName(): String {

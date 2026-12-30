@@ -10,6 +10,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
@@ -125,7 +126,8 @@ class MigrationListViewModel(
         val prioritizeByChapters = preferences.migrationPrioritizeByChapters.get()
         val deepSearchMode = preferences.migrationDeepSearchMode.get()
 
-        val sources = preferences.migrationSources.get()
+        val contentType = KuroContentType.of(mangas.firstOrNull()?.manga?.source ?: return)
+        val sources = preferences.migrationSources(contentType).get()
             .mapNotNull { sourceManager.get(it) }
 
         for (manga in mangas) {

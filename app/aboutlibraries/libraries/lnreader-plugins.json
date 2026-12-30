@@ -1,0 +1,15 @@
+{
+  "uniqueId": "lnreader:lnreader-plugins",
+  "artifactVersion": "",
+  "name": "LNReader and lnreader-plugins",
+  "description": "The plugin format of the novel sources and part of the code that runs them. Copyright (c) 2021 Rajarshee Chatterjee",
+  "website": "https://github.com/LNReader/lnreader-plugins",
+  "developers": [
+    {
+      "name": "Rajarshee Chatterjee"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

@@ -8,10 +8,9 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.domain.kuro.KuroCoverSize
-import eu.kanade.domain.kuro.KuroHomeDisplayMode
 import eu.kanade.domain.kuro.KuroHomePreferences
 import eu.kanade.domain.kuro.KuroHomeSection
+import eu.kanade.domain.kuro.KuroRadarPrediction
 import eu.kanade.domain.kuro.KuroReadingGoals
 import eu.kanade.domain.kuro.KuroReadingSession
 import eu.kanade.domain.kuro.KuroReadingSessionStore
@@ -20,11 +19,12 @@ import eu.kanade.domain.kuro.KuroRecommendationFeedbackStore
 import eu.kanade.domain.kuro.KuroRecommendationPreferences
 import eu.kanade.domain.kuro.KuroRecommendationUserData
 import eu.kanade.domain.kuro.KuroRecommendedManga
+import eu.kanade.domain.kuro.KuroReleaseBucket
+import eu.kanade.domain.kuro.KuroReleaseRadarEngine
 import eu.kanade.domain.kuro.KuroStatsCalculator
 import eu.kanade.domain.kuro.KuroStatsPreferences
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,10 +38,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.GetNextChapters
@@ -50,7 +50,8 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
-import tachiyomi.domain.source.service.SourceManager
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 @Inject
 @ViewModelKey
@@ -59,7 +60,7 @@ class KuroHomeViewModel(
     getLibraryManga: GetLibraryManga,
     getHistory: GetHistory,
     private val getNextChapters: GetNextChapters,
-    private val sourceManager: SourceManager,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     private val kuroHomePreferences: KuroHomePreferences,
     private val getAllManga: GetAllManga,
     private val kuroReadingSessionStore: KuroReadingSessionStore,
@@ -69,10 +70,6 @@ class KuroHomeViewModel(
     kuroStatsPreferences: KuroStatsPreferences,
 ) : ViewModel() {
 
-    private val _events = Channel<Event>(Channel.UNLIMITED)
-    val events: Flow<Event> = _events.receiveAsFlow()
-
-    private val searchQuery = MutableStateFlow<String?>(null)
     private val localMangaPool = MutableStateFlow<List<Manga>>(emptyList())
 
     private val _layoutState = MutableStateFlow(readLayoutState())
@@ -85,16 +82,8 @@ class KuroHomeViewModel(
             combine(
                 kuroHomePreferences.sectionOrder.changes(),
                 kuroHomePreferences.hiddenSections.changes(),
-                kuroHomePreferences.displayMode.changes(),
-                kuroHomePreferences.coverSize.changes(),
-            ) { order, hidden, mode, size ->
-                KuroHomeLayoutState(
-                    sectionOrder = order,
-                    hiddenSections = hidden,
-                    displayMode = mode,
-                    coverSize = size,
-                )
-            }
+                ::KuroHomeLayoutState,
+            )
                 .catch { }
                 .collect { _layoutState.value = it }
         }
@@ -121,17 +110,9 @@ class KuroHomeViewModel(
         }
         val library = if (hiddenIds.isEmpty()) rawLibrary else rawLibrary.filterNot { it.id in hiddenIds }
         val history = if (hiddenIds.isEmpty()) rawHistory else rawHistory.filterNot { it.mangaId in hiddenIds }
-        val sourceIds = library.map { it.manga.source }.distinct()
-        val resolvedSources = sourceIds.associateWith { id ->
-            runCatching { sourceManager.getOrStub(id) }.getOrNull()
-        }
-        val sourceNames = resolvedSources
-            .mapNotNull { (id, src) -> src?.let { id to it.name } }
-            .toMap()
         LibrarySnapshot(
             library = library,
             history = history,
-            sourceNames = sourceNames,
             hiddenMangaIds = hiddenIds,
         )
     }
@@ -156,35 +137,45 @@ class KuroHomeViewModel(
         )
     }
 
-    // Kept so the resume button does not lose its chapter each time the page is shown again
-    private var lastNextChapterNumbers = emptyMap<Long, Double?>()
+    // Kept so the page is there at once each time it is shown again
+    private var lastReadingPosition: ReadingPosition? = null
 
-    private val nextChapterNumbersFlow = dataFlow
-        .map { snapshot -> snapshot.recentHistory.take(HERO_ITEMS).map { it.mangaId to it.chapterId } }
+    private val readingPositionFlow: Flow<ReadingPosition?> = dataFlow
+        .map { snapshot -> snapshot.recentHistory.map { HistoryEntry(it, snapshot.libraryById[it.mangaId]) } }
         .distinctUntilChanged()
-        .mapLatest { entries ->
-            entries.associate { (mangaId, chapterId) ->
-                val nextChapter = getNextChapters.await(mangaId, chapterId, onlyUnread = false).firstOrNull()
-                mangaId to nextChapter?.chapterNumber
+        .mapLatest<List<HistoryEntry>, ReadingPosition?> { entries ->
+            val nextChapters = entries.associate { (history) ->
+                history.mangaId to getNextChapters
+                    .await(history.mangaId, history.chapterId, onlyUnread = false)
+                    .firstOrNull()
             }
+            ReadingPosition(
+                nextChapters = nextChapters,
+                expectedChapter = if (nextChapters.values.all { it == null }) findExpectedChapter(entries) else null,
+            )
         }
-        .onEach { lastNextChapterNumbers = it }
-        .onStart { emit(lastNextChapterNumbers) }
+        .onEach { lastReadingPosition = it }
+        .onStart { emit(lastReadingPosition) }
 
-    private val homeOptionsFlow = combine(
-        kuroStatsPreferences.dailyChapterGoal.changes(),
-        nextChapterNumbersFlow,
-        ::HomeOptions,
-    )
+    private suspend fun findExpectedChapter(entries: List<HistoryEntry>): KuroRadarPrediction? {
+        val libraryItems = entries.mapNotNull { it.libraryManga }
+        return KuroReleaseRadarEngine
+            .buildSchedule(
+                library = libraryItems,
+                chaptersByManga = libraryItems.associate { it.id to getChaptersByMangaId.await(it.id) },
+            )
+            .filter { it.daysUntilNext >= 0 && it.bucket != KuroReleaseBucket.IRREGULAR }
+            .minByOrNull { it.predictedNextEpochMillis }
+    }
 
     val state: StateFlow<KuroHomeState> = combine(
         dataFlow,
         _layoutState,
-        searchQuery,
         recSignalsFlow,
-        homeOptionsFlow,
-    ) { snapshot, layout, query, rec, options ->
-        buildState(snapshot, layout, query, rec, options)
+        kuroStatsPreferences.dailyChapterGoal.changes(),
+        readingPositionFlow,
+    ) { snapshot, layout, rec, dailyChapterGoal, position ->
+        if (position == null) KuroHomeState() else buildState(snapshot, layout, rec, dailyChapterGoal, position)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KuroHomeState())
@@ -193,79 +184,53 @@ class KuroHomeViewModel(
         return KuroHomeLayoutState(
             sectionOrder = kuroHomePreferences.sectionOrder.get(),
             hiddenSections = kuroHomePreferences.hiddenSections.get(),
-            displayMode = kuroHomePreferences.displayMode.get(),
-            coverSize = kuroHomePreferences.coverSize.get(),
         )
     }
 
     private fun buildState(
         snapshot: LibrarySnapshot,
         layout: KuroHomeLayoutState,
-        query: String?,
         rec: RecSnapshot,
-        options: HomeOptions,
+        dailyChapterGoal: Int,
+        position: ReadingPosition,
     ): KuroHomeState {
         val library = snapshot.library
-        val libraryById = library.associateBy { it.id }
 
-        val continueItems = snapshot.recentHistory
-            .map { h ->
-                val libManga = libraryById[h.mangaId]
-                val srcName = libManga?.let { snapshot.sourceNames[it.manga.source] } ?: ""
-                KuroContinueItem(
-                    history = h,
-                    libraryManga = libManga,
-                    sourceName = srcName,
-                    nextChapterNumber = options.nextChapterNumbers[h.mangaId],
-                )
-            }
-
-        val heroItems = if (KuroHomeSection.HERO_WIDGET in layout.hiddenSections) {
-            emptyList()
-        } else {
-            continueItems.take(HERO_ITEMS)
+        val unfinishedItems = snapshot.recentHistory.mapNotNull { history ->
+            val nextChapter = position.nextChapters[history.mangaId] ?: return@mapNotNull null
+            KuroContinueItem(
+                history = history,
+                libraryManga = snapshot.libraryById[history.mangaId],
+                nextChapter = nextChapter,
+            )
         }
+        val newestChapterItem = unfinishedItems
+            .filter { it.isNewChapter && Clock.System.now() - it.nextChapter.dateFetch < NEW_CHAPTER_LEADS_FOR }
+            .maxByOrNull { it.nextChapter.dateFetch }
+        val heroItem = (newestChapterItem ?: unfinishedItems.firstOrNull())
+            .takeUnless { KuroHomeSection.HERO_WIDGET in layout.hiddenSections }
 
         val recentlyAdded = library
             .sortedByDescending { it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
             .take(15)
-
-        val q = query?.trim().orEmpty()
-        val isSearchActive = q.isNotEmpty()
-        val searchResults = if (isSearchActive) {
-            library
-                .filter { item ->
-                    val manga = item.manga
-                    manga.title.contains(q, ignoreCase = true) ||
-                        manga.author.orEmpty().contains(q, ignoreCase = true) ||
-                        manga.artist.orEmpty().contains(q, ignoreCase = true) ||
-                        manga.genre.orEmpty().any { it.contains(q, ignoreCase = true) } ||
-                        snapshot.sourceNames[manga.source].orEmpty().contains(q, ignoreCase = true)
-                }
-                .sortedBy { it.manga.title.lowercase() }
-        } else {
-            emptyList()
-        }
 
         val visibleSessions = if (snapshot.hiddenMangaIds.isEmpty()) {
             rec.sessions
         } else {
             rec.sessions.filterNot { it.mangaId in snapshot.hiddenMangaIds }
         }
-        val showsDailyGoal = !isSearchActive && KuroHomeSection.DAILY_GOAL !in layout.hiddenSections
-        val dailyGoal = if (showsDailyGoal) {
+        val dailyGoal = if (KuroHomeSection.DAILY_GOAL !in layout.hiddenSections) {
             val stats = KuroStatsCalculator.calculate(
                 libraryManga = library,
                 history = snapshot.history,
                 sessions = visibleSessions,
                 totalReadDurationFromDb = 0L,
                 sourceNames = emptyMap(),
-                goals = KuroReadingGoals(dailyChapters = options.dailyChapterGoal),
+                goals = KuroReadingGoals(dailyChapters = dailyChapterGoal),
             )
             KuroDailyGoal(
                 chaptersRead = stats.todayChapters,
-                target = options.dailyChapterGoal.coerceAtLeast(1),
-                streakDays = stats.currentStreakDays,
+                target = dailyChapterGoal.coerceAtLeast(1),
             )
         } else {
             null
@@ -291,43 +256,29 @@ class KuroHomeViewModel(
                 history = snapshot.history,
                 feedback = rec.feedback,
                 excludeAlreadyRead = rec.excludeAlreadyRead,
-                limit = 12,
+                limit = RECOMMENDED_ITEMS,
             )
         } else {
             emptyList()
         }
 
+        val hasReadNothing = snapshot.recentHistory.isEmpty()
         return KuroHomeState(
             isLoading = false,
-            displayMode = layout.displayMode,
-            coverSize = layout.coverSize,
-            sectionOrder = layout.sectionOrder,
-            hiddenSections = layout.hiddenSections,
-            searchQuery = query,
-            heroItems = heroItems,
+            sections = layout.sectionOrder.filterNot { section ->
+                section in layout.hiddenSections &&
+                    // With nothing read yet there would be little else to show
+                    !(section == KuroHomeSection.RECENTLY_ADDED && hasReadNothing)
+            },
+            heroItem = heroItem,
+            isAllRead = unfinishedItems.isEmpty() && !hasReadNothing,
+            expectedChapter = position.expectedChapter,
             dailyGoal = dailyGoal,
-            continueReading = continueItems.drop(heroItems.size),
+            continueReading = unfinishedItems.filterNot { it == heroItem }.take(CONTINUE_ITEMS),
             recentlyAdded = recentlyAdded,
-            recommendationsEnabled = rec.enabled,
             recommended = recommended,
-            searchResults = searchResults,
-            totalInLibrary = library.size,
-            sourceNames = snapshot.sourceNames,
+            isLibraryEmpty = library.isEmpty(),
         )
-    }
-
-    fun updateSearchQuery(query: String?) {
-        searchQuery.value = query
-    }
-
-    fun setDisplayMode(mode: KuroHomeDisplayMode) {
-        kuroHomePreferences.displayMode.set(mode)
-        _layoutState.update { it.copy(displayMode = mode) }
-    }
-
-    fun setCoverSize(size: KuroCoverSize) {
-        kuroHomePreferences.coverSize.set(size)
-        _layoutState.update { it.copy(coverSize = size) }
     }
 
     fun toggleSectionVisibility(section: KuroHomeSection) {
@@ -337,26 +288,14 @@ class KuroHomeViewModel(
         _layoutState.update { it.copy(hiddenSections = updated) }
     }
 
-    fun moveSectionUp(section: KuroHomeSection) {
-        val current = _layoutState.value.sectionOrder.toMutableList()
-        val index = current.indexOf(section)
-        if (index > 0) {
-            current.removeAt(index)
-            current.add(index - 1, section)
-            kuroHomePreferences.sectionOrder.set(current)
-            _layoutState.update { it.copy(sectionOrder = current) }
-        }
-    }
-
-    fun moveSectionDown(section: KuroHomeSection) {
-        val current = _layoutState.value.sectionOrder.toMutableList()
-        val index = current.indexOf(section)
-        if (index in 0 until current.lastIndex) {
-            current.removeAt(index)
-            current.add(index + 1, section)
-            kuroHomePreferences.sectionOrder.set(current)
-            _layoutState.update { it.copy(sectionOrder = current) }
-        }
+    fun moveSection(section: KuroHomeSection, offset: Int) {
+        val order = _layoutState.value.sectionOrder.toMutableList()
+        val target = order.indexOf(section) + offset
+        if (target !in order.indices) return
+        order.remove(section)
+        order.add(target, section)
+        kuroHomePreferences.sectionOrder.set(order)
+        _layoutState.update { it.copy(sectionOrder = order) }
     }
 
     fun resetLayout() {
@@ -364,42 +303,23 @@ class KuroHomeViewModel(
         _layoutState.value = KuroHomeLayoutState()
     }
 
-    fun toggleRecommendationLike(mangaId: Long) {
-        kuroRecommendationFeedbackStore.toggleLike(mangaId)
-    }
-
-    fun toggleRecommendationDislike(mangaId: Long) {
-        kuroRecommendationFeedbackStore.toggleDislike(mangaId)
-    }
-
-    fun refreshRecommendationsPool() {
-        refreshLocalPool()
-    }
-
-    fun openNextChapter(mangaId: Long, chapterId: Long? = null) {
-        viewModelScope.launch {
-            val chapters = if (chapterId != null) {
-                getNextChapters.await(mangaId, chapterId, onlyUnread = false)
-            } else {
-                getNextChapters.await(mangaId, onlyUnread = true)
-                    .ifEmpty { getNextChapters.await(mangaId, onlyUnread = false) }
-            }
-            _events.send(Event.OpenChapter(chapters.firstOrNull()))
-        }
-    }
-
     private data class LibrarySnapshot(
         val library: List<LibraryManga>,
         val history: List<HistoryWithRelations>,
-        val sourceNames: Map<Long, String>,
         val hiddenMangaIds: Set<Long> = emptySet(),
     ) {
         val recentHistory = history.distinctBy { it.mangaId }.take(15)
+        val libraryById = library.associateBy { it.id }
     }
 
-    private data class HomeOptions(
-        val dailyChapterGoal: Int,
-        val nextChapterNumbers: Map<Long, Double?>,
+    private data class HistoryEntry(
+        val history: HistoryWithRelations,
+        val libraryManga: LibraryManga?,
+    )
+
+    private data class ReadingPosition(
+        val nextChapters: Map<Long, Chapter?>,
+        val expectedChapter: KuroRadarPrediction?,
     )
 
     private data class RecSnapshot(
@@ -409,58 +329,51 @@ class KuroHomeViewModel(
         val enabled: Boolean,
         val excludeAlreadyRead: Boolean,
     )
-
-    sealed interface Event {
-        data class OpenChapter(val chapter: Chapter?) : Event
-    }
 }
 
 @Immutable
 data class KuroHomeLayoutState(
     val sectionOrder: List<KuroHomeSection> = KuroHomeSection.entries,
-    val hiddenSections: Set<KuroHomeSection> = emptySet(),
-    val displayMode: KuroHomeDisplayMode = KuroHomeDisplayMode.GRID,
-    val coverSize: KuroCoverSize = KuroCoverSize.MEDIUM,
+    val hiddenSections: Set<KuroHomeSection> = KuroHomePreferences.HIDDEN_BY_DEFAULT,
 )
 
 @Immutable
 data class KuroContinueItem(
     val history: HistoryWithRelations,
     val libraryManga: LibraryManga?,
-    val sourceName: String,
-    val nextChapterNumber: Double?,
-)
+    val nextChapter: Chapter,
+) {
+    /** Whether the user had read everything there was before this chapter came out. */
+    val isNewChapter: Boolean
+        get() = history.readAt != null && nextChapter.dateFetch > history.readAt!!
+
+    val unreadCount: Int
+        get() = libraryManga?.unreadCount?.toInt() ?: 0
+
+    val readShare: Float?
+        get() = libraryManga?.takeIf { it.totalChapters > 0 }?.let { it.readCount.toFloat() / it.totalChapters }
+}
 
 @Immutable
 data class KuroDailyGoal(
     val chaptersRead: Int,
     val target: Int,
-    val streakDays: Int,
 )
 
 @Immutable
 data class KuroHomeState(
     val isLoading: Boolean = true,
-    val displayMode: KuroHomeDisplayMode = KuroHomeDisplayMode.GRID,
-    val coverSize: KuroCoverSize = KuroCoverSize.MEDIUM,
-    val sectionOrder: List<KuroHomeSection> = KuroHomeSection.entries,
-    val hiddenSections: Set<KuroHomeSection> = emptySet(),
-    val searchQuery: String? = null,
-    val heroItems: List<KuroContinueItem> = emptyList(),
+    val sections: List<KuroHomeSection> = emptyList(),
+    val heroItem: KuroContinueItem? = null,
+    val isAllRead: Boolean = false,
+    val expectedChapter: KuroRadarPrediction? = null,
     val dailyGoal: KuroDailyGoal? = null,
     val continueReading: List<KuroContinueItem> = emptyList(),
     val recentlyAdded: List<LibraryManga> = emptyList(),
-    val recommendationsEnabled: Boolean = false,
     val recommended: List<KuroRecommendedManga> = emptyList(),
-    val searchResults: List<LibraryManga> = emptyList(),
-    val totalInLibrary: Int = 0,
-    val sourceNames: Map<Long, String> = emptyMap(),
-) {
-    val isSearchActive: Boolean
-        get() = !searchQuery.isNullOrBlank()
+    val isLibraryEmpty: Boolean = false,
+)
 
-    val visibleSections: List<KuroHomeSection>
-        get() = sectionOrder.filterNot { it in hiddenSections }
-}
-
-private const val HERO_ITEMS = 4
+private const val CONTINUE_ITEMS = 6
+private const val RECOMMENDED_ITEMS = 3
+private val NEW_CHAPTER_LEADS_FOR = 2.days

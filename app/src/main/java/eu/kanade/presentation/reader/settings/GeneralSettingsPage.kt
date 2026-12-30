@@ -89,11 +89,6 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
         )
     }
 
-    SwitchItem(
-        label = stringResource(MR.strings.kuro_reader_neon_progress),
-        pref = viewModel.preferences.kuroNeonProgressBar,
-    )
-
     HeadingItem(MR.strings.kuro_reader_group_movement)
 
     SwitchItem(

@@ -75,7 +75,7 @@
     <plurals name="manga_num_chapters">
         <item quantity="zero">لا فصول</item>
         <item quantity="one">فصل واحد</item>
-        <item quantity="two">فصلين</item>
+        <item quantity="two">فصلان</item>
         <item quantity="few">%1$s فصول</item>
         <item quantity="many">%1$s فصل</item>
         <item quantity="other">%1$s فصل</item>
@@ -191,5 +191,77 @@
         <item quantity="few">بقيت %1$d فصول</item>
         <item quantity="many">بقي %1$d فصلًا</item>
         <item quantity="other">بقي %1$d فصل</item>
+    </plurals>
+    <plurals name="kuro_novel_minutes_left">
+        <item quantity="zero">أقل من دقيقة</item>
+        <item quantity="one">بقيت دقيقة</item>
+        <item quantity="two">بقيت دقيقتان</item>
+        <item quantity="few">بقيت %d دقائق</item>
+        <item quantity="many">بقيت %d دقيقة</item>
+        <item quantity="other">بقيت %d دقيقة</item>
+    </plurals>
+    <plurals name="kuro_library_show_titles">
+        <item quantity="zero">لا توجد أعمال</item>
+        <item quantity="one">إظهار عمل واحد</item>
+        <item quantity="two">إظهار عملين</item>
+        <item quantity="few">إظهار %d أعمال</item>
+        <item quantity="many">إظهار %d عملًا</item>
+        <item quantity="other">إظهار %d عمل</item>
+    </plurals>
+    <plurals name="kuro_sky_read_this_month">
+        <item quantity="zero">قرأت هذا الشهر جزءًا من فصل</item>
+        <item quantity="one">قرأت فصلًا واحدًا هذا الشهر</item>
+        <item quantity="two">قرأت فصلين هذا الشهر</item>
+        <item quantity="few">قرأت %1$d فصول هذا الشهر</item>
+        <item quantity="many">قرأت %1$d فصلًا هذا الشهر</item>
+        <item quantity="other">قرأت %1$d فصل هذا الشهر</item>
+    </plurals>
+    <plurals name="kuro_sky_read_in_month">
+        <item quantity="zero">قرأت في %2$s جزءًا من فصل</item>
+        <item quantity="one">قرأت فصلًا واحدًا في %2$s</item>
+        <item quantity="two">قرأت فصلين في %2$s</item>
+        <item quantity="few">قرأت %1$d فصول في %2$s</item>
+        <item quantity="many">قرأت %1$d فصلًا في %2$s</item>
+        <item quantity="other">قرأت %1$d فصل في %2$s</item>
+    </plurals>
+    <plurals name="kuro_sky_progress">
+        <item quantity="zero">قرأت %1$d من %2$d</item>
+        <item quantity="one">قرأت %1$d من %2$d، وبقي فصل واحد ليكتمل قمره</item>
+        <item quantity="two">قرأت %1$d من %2$d، وبقي فصلان ليكتمل قمره</item>
+        <item quantity="few">قرأت %1$d من %2$d، وبقيت %3$d فصول ليكتمل قمره</item>
+        <item quantity="many">قرأت %1$d من %2$d، وبقي %3$d فصلًا ليكتمل قمره</item>
+        <item quantity="other">قرأت %1$d من %2$d، وبقي %3$d فصل ليكتمل قمره</item>
+    </plurals>
+    <plurals name="kuro_me_goal_chapters">
+        <item quantity="zero">%1$d فصل</item>
+        <item quantity="one">%1$d من فصل واحد</item>
+        <item quantity="two">%1$d من فصلين</item>
+        <item quantity="few">%1$d من %2$d فصول</item>
+        <item quantity="many">%1$d من %2$d فصلًا</item>
+        <item quantity="other">%1$d من %2$d فصل</item>
+    </plurals>
+    <plurals name="kuro_numbers_streak">
+        <item quantity="zero">لا أيام متتالية</item>
+        <item quantity="one">يوم واحد من القراءة</item>
+        <item quantity="two">يومان متتاليان</item>
+        <item quantity="few">%1$d أيام متتالية</item>
+        <item quantity="many">%1$d يومًا متتاليًا</item>
+        <item quantity="other">%1$d يوم متتالٍ</item>
+    </plurals>
+    <plurals name="kuro_settings_goal">
+        <item quantity="zero">بلا هدف يومي</item>
+        <item quantity="one">هدفك فصل واحد يوميًا</item>
+        <item quantity="two">هدفك فصلان يوميًا</item>
+        <item quantity="few">هدفك %1$d فصول يوميًا</item>
+        <item quantity="many">هدفك %1$d فصلًا يوميًا</item>
+        <item quantity="other">هدفك %1$d فصل يوميًا</item>
+    </plurals>
+    <plurals name="kuro_settings_sources_installed">
+        <item quantity="zero">لا مصادر مثبتة</item>
+        <item quantity="one">مصدر واحد مثبت</item>
+        <item quantity="two">مصدران مثبتان</item>
+        <item quantity="few">%1$d مصادر مثبتة</item>
+        <item quantity="many">%1$d مصدرًا مثبتًا</item>
+        <item quantity="other">%1$d مصدر مثبت</item>
     </plurals>
 </resources>

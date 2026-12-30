@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.kuro.KURO_GENRES
@@ -104,7 +106,6 @@ import tachiyomi.presentation.core.screens.EmptyScreenAction
 fun KuroGenreExploreContent(
     state: KuroGenreExploreState,
     onNavigateUp: () -> Unit,
-    onOpenGenre: (String) -> Unit,
     onOpenSavedSearch: (KuroSavedGenreSearch) -> Unit,
     onDeleteSavedSearch: (String) -> Unit,
     onSaveSearch: (String) -> Unit,
@@ -153,7 +154,7 @@ fun KuroGenreExploreContent(
                 GenreShelf(
                     state = shownState,
                     contentPadding = contentPadding,
-                    onOpenGenre = onOpenGenre,
+                    onSearch = onSearch,
                     onOpenSavedSearch = onOpenSavedSearch,
                     onDeleteSavedSearch = onDeleteSavedSearch,
                 )
@@ -206,7 +207,7 @@ fun KuroGenreExploreContent(
         )
     }
     resultToOpen?.let { result ->
-        SourceChoiceSheet(
+        KuroSourceChoiceSheet(
             result = result,
             sourceName = { id -> state.sources.find { it.source.id == id }?.source?.name.orEmpty() },
             onClickManga = {
@@ -241,71 +242,102 @@ private fun queryLabel(query: KuroGenreQuery): String {
 private fun GenreShelf(
     state: KuroGenreExploreState,
     contentPadding: PaddingValues,
-    onOpenGenre: (String) -> Unit,
+    onSearch: (KuroGenreQuery) -> Unit,
     onOpenSavedSearch: (KuroSavedGenreSearch) -> Unit,
     onDeleteSavedSearch: (String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
+    var included by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var excluded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val chosen = KuroGenreQuery(included = included, excluded = excluded)
+    val toggle: (String) -> Unit = { genre ->
+        val changed = chosen.cycle(genre)
+        included = changed.included
+        excluded = changed.excluded
+    }
     val normalizedFilter = remember(filter) { KuroCrossSourceGenreMatcher.normalizeToken(filter) }
     val matches = state.genres.filter { it.matches(normalizedFilter) }
     val sourceGenreMatches = state.sourceGenres.filter { it.matches(normalizedFilter) }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            top = contentPadding.calculateTopPadding() + 8.dp,
-            end = 16.dp,
-            bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-            GenreFindField(value = filter, onValueChange = { filter = it })
-        }
-        if (state.savedSearches.isNotEmpty() && filter.isEmpty()) {
-            item(key = "saved", span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(state.savedSearches, key = { it.id }) { saved ->
-                        InputChip(
-                            selected = false,
-                            onClick = { onOpenSavedSearch(saved) },
-                            label = { Text(text = saved.name, maxLines = 1) },
-                            trailingIcon = {
-                                Icon(
-                                    imageVector = MaterialSymbols.Rounded.Close,
-                                    contentDescription = stringResource(MR.strings.action_delete),
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable(role = Role.Button) { onDeleteSavedSearch(saved.id) },
-                                )
-                            },
-                        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = contentPadding.calculateTopPadding() + 8.dp,
+                end = 16.dp,
+                bottom = contentPadding.calculateBottomPadding() + if (chosen.hasCriteria) 96.dp else 24.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GenreFindField(value = filter, onValueChange = { filter = it })
+                    Text(
+                        text = stringResource(MR.strings.kuro_genre_tap_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (state.savedSearches.isNotEmpty() && filter.isEmpty()) {
+                item(key = "saved", span = { GridItemSpan(maxLineSpan) }) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.savedSearches, key = { it.id }) { saved ->
+                            InputChip(
+                                selected = false,
+                                onClick = { onOpenSavedSearch(saved) },
+                                label = { Text(text = saved.name, maxLines = 1) },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = MaterialSymbols.Rounded.Close,
+                                        contentDescription = stringResource(MR.strings.action_delete),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clickable(role = Role.Button) { onDeleteSavedSearch(saved.id) },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            items(matches, key = { it.id }) { genre ->
+                KuroGenreTile(
+                    genre = genre,
+                    chipState = chosen.stateOf(genre.id),
+                    onClick = { toggle(genre.id) },
+                    modifier = Modifier
+                        .animateItem()
+                        .fillMaxWidth(),
+                )
+            }
+            if (sourceGenreMatches.isNotEmpty()) {
+                item(key = "source_genres", span = { GridItemSpan(maxLineSpan) }) {
+                    SourceGenres(genres = sourceGenreMatches, query = chosen, onToggle = toggle)
+                }
+            }
+            if (normalizedFilter.isNotEmpty() && matches.isEmpty() && sourceGenreMatches.isEmpty()) {
+                item(key = "custom", span = { GridItemSpan(maxLineSpan) }) {
+                    Button(onClick = { onSearch(chosen.copy(included = included + filter.trim())) }) {
+                        Text(text = stringResource(MR.strings.kuro_genre_search_custom, filter.trim()))
                     }
                 }
             }
         }
-        items(matches, key = { it.id }) { genre ->
-            KuroGenreTile(
-                genre = genre,
-                onClick = { onOpenGenre(genre.id) },
+        if (chosen.hasCriteria) {
+            Button(
+                onClick = { onSearch(chosen) },
                 modifier = Modifier
-                    .animateItem()
-                    .fillMaxWidth(),
-            )
-        }
-        if (sourceGenreMatches.isNotEmpty()) {
-            item(key = "source_genres", span = { GridItemSpan(maxLineSpan) }) {
-                SourceGenres(genres = sourceGenreMatches, onOpenGenre = onOpenGenre)
-            }
-        }
-        if (normalizedFilter.isNotEmpty() && matches.isEmpty() && sourceGenreMatches.isEmpty()) {
-            item(key = "custom", span = { GridItemSpan(maxLineSpan) }) {
-                Button(onClick = { onOpenGenre(filter) }) {
-                    Text(text = stringResource(MR.strings.kuro_genre_search_custom, filter.trim()))
-                }
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp)
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                Text(text = stringResource(MR.strings.kuro_genre_show_results))
             }
         }
     }
@@ -347,7 +379,8 @@ private fun GenreFindField(value: String, onValueChange: (String) -> Unit) {
 @Composable
 private fun SourceGenres(
     genres: List<KuroSourceGenre>,
-    onOpenGenre: (String) -> Unit,
+    query: KuroGenreQuery,
+    onToggle: (String) -> Unit,
 ) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -363,8 +396,8 @@ private fun SourceGenres(
             genres.take(if (showAll) genres.size else FEW_SOURCE_GENRES).forEach { genre ->
                 GenreChip(
                     label = genre.label,
-                    chipState = KuroGenreChipState.OFF,
-                    onClick = { onOpenGenre(genre.label) },
+                    chipState = query.stateOf(genre.label),
+                    onClick = { onToggle(genre.label) },
                 )
             }
             if (!showAll && genres.size > FEW_SOURCE_GENRES) {
@@ -390,6 +423,7 @@ fun KuroGenreTile(
     genre: KuroCanonicalGenre,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    chipState: KuroGenreChipState = KuroGenreChipState.OFF,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val look = kuroGenreLook(genre.id)
@@ -398,7 +432,14 @@ fun KuroGenreTile(
             .height(GenreTileHeight)
             .kuroSpringPress(interactionSource)
             .clip(GenreTileShape)
-            .background(look.brush)
+            .background(look.brush, alpha = if (chipState == KuroGenreChipState.EXCLUDE) 0.35f else 1f)
+            .then(
+                if (chipState == KuroGenreChipState.INCLUDE) {
+                    Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, GenreTileShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -416,7 +457,8 @@ fun KuroGenreTile(
             text = stringResource(genre.labelRes),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = Color.White,
+            color = if (chipState == KuroGenreChipState.EXCLUDE) MaterialTheme.colorScheme.onSurface else Color.White,
+            textDecoration = if (chipState == KuroGenreChipState.EXCLUDE) TextDecoration.LineThrough else null,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 14.dp, end = 44.dp),
@@ -493,7 +535,7 @@ private fun GenreResults(
                 if (isNearEnd && state.canLoadMore && !state.isLoading && !asksBeforeMore) {
                     LaunchedEffect(results.size) { onLoadMore() }
                 }
-                ResultItem(
+                KuroResultItem(
                     result = result,
                     sourceName = state.sources.find { it.source.id == result.mangas.first().source }?.source?.name,
                     onClick = { onClickResult(result) },
@@ -749,8 +791,9 @@ private fun SearchedSourceItem(
     }
 }
 
+/** A title that was found, with the source it is on or how many have it. */
 @Composable
-private fun ResultItem(
+internal fun KuroResultItem(
     result: KuroGenreResult,
     sourceName: String?,
     onClick: () -> Unit,
@@ -773,7 +816,8 @@ private fun ResultItem(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp),
+                    .padding(6.dp)
+                    .clip(BadgeShape),
             ) {
                 InLibraryBadge(enabled = result.mangas.any { it.favorite })
             }
@@ -809,7 +853,7 @@ private fun ResultItem(
 }
 
 @Composable
-private fun SourceChoiceSheet(
+internal fun KuroSourceChoiceSheet(
     result: KuroGenreResult,
     sourceName: (Long) -> String,
     onClickManga: (Manga) -> Unit,
@@ -847,7 +891,9 @@ private fun SourceChoiceSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    InLibraryBadge(enabled = manga.favorite)
+                    Box(modifier = Modifier.clip(BadgeShape)) {
+                        InLibraryBadge(enabled = manga.favorite)
+                    }
                 }
             }
         }
@@ -891,11 +937,7 @@ private fun GenreFilterSheet(
                 shownGenres.forEach { genre ->
                     GenreChip(
                         label = genreLabel(genre),
-                        chipState = when (genre) {
-                            in query.included -> KuroGenreChipState.INCLUDE
-                            in query.excluded -> KuroGenreChipState.EXCLUDE
-                            else -> KuroGenreChipState.OFF
-                        },
+                        chipState = query.stateOf(genre),
                         onClick = { query = query.cycle(genre) },
                     )
                 }
@@ -1004,6 +1046,12 @@ private fun MinChaptersField(value: Int, onValueChange: (Int) -> Unit) {
     }
 }
 
+private fun KuroGenreQuery.stateOf(genre: String): KuroGenreChipState = when (genre) {
+    in included -> KuroGenreChipState.INCLUDE
+    in excluded -> KuroGenreChipState.EXCLUDE
+    else -> KuroGenreChipState.OFF
+}
+
 private fun KuroGenreQuery.cycle(genre: String): KuroGenreQuery = when (genre) {
     in included -> copy(included = included - genre, excluded = excluded + genre)
     in excluded -> copy(excluded = excluded - genre)
@@ -1080,6 +1128,7 @@ private fun SaveSearchDialog(
 private val GenreTileHeight = 60.dp
 private val GenreTileShape = RoundedCornerShape(18.dp)
 private val CoverShape = RoundedCornerShape(14.dp)
+private val BadgeShape = RoundedCornerShape(6.dp)
 
 private val MIN_CHAPTERS = listOf(20, 50, 100, 150, 200)
 private const val MAX_DIGITS = 4

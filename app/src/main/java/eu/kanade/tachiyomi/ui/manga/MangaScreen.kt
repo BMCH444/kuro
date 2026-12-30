@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.manga
 
 import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -20,16 +22,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroCoverTheme
 import eu.kanade.presentation.kuro.KuroMangaSmartDownloadSheet
+import eu.kanade.presentation.kuro.KuroPictureCropDialog
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
-import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
+import eu.kanade.presentation.manga.components.KuroCoverSheet
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
@@ -66,6 +71,7 @@ import mihon.core.navigation.MangaNotesRoute
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
 import mihon.core.navigation.Navigator
+import mihon.core.navigation.NovelPluginsRoute
 import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
@@ -75,6 +81,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
@@ -181,13 +188,16 @@ fun MangaScreen(
                     )
                 }
             },
-            onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+            onTagSearch = { performGenreSearch(context, navigator, resultEventBus, it, viewModel.source!!) },
             onTagGlobalGenreSearch = { tag -> navigator.push(GenreExploreRoute(initialGenre = tag)) },
             onFilterButtonClicked = viewModel::showSettingsDialog,
             onRefresh = viewModel::fetchAllFromSource,
             onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
-            onSearch = { query, global -> performSearch(navigator, resultEventBus, query, global) },
+            onSearch = { query, global ->
+                performSearch(context, navigator, resultEventBus, successState.manga.source, query, global)
+            },
             onCoverClicked = viewModel::showCoverDialog,
+            onChangeCoverClicked = viewModel::showChangeCoverDialog,
             onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
             onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = viewModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
@@ -197,6 +207,17 @@ fun MangaScreen(
             onMigrateClicked = {
                 navigator.push(MigrationConfigRoute(successState.manga.id))
             }.takeIf { successState.manga.favorite },
+            onFindOtherVersionClicked = {
+                val isNovel = isNovelSource(successState.manga.source)
+                val hasNoNovelSource = context.appGraph.sourcePreferences.novelPlugins.get().isEmpty()
+                navigator.push(
+                    if (!isNovel && hasNoNovelSource) {
+                        NovelPluginsRoute
+                    } else {
+                        GlobalSearchRoute(searchQuery = successState.manga.title, isNovel = !isNovel)
+                    },
+                )
+            },
             onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
             onSmartDownloadClicked = viewModel::showSmartDownloadDialog.takeIf {
                 !successState.source.isLocalOrStub() && successState.manga.favorite && smartDownloadsEnabled
@@ -334,10 +355,6 @@ fun MangaScreen(
                 }
             val manga by vm.state.collectAsStateWithLifecycle()
             if (manga != null) {
-                val getContent = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
-                    if (it == null) return@rememberLauncherForActivityResult
-                    vm.editCover(context, it)
-                }
                 val requestStoragePermission =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) {
@@ -349,7 +366,6 @@ fun MangaScreen(
                 MangaCoverDialog(
                     manga = manga!!,
                     snackbarHostState = vm.snackbarHostState,
-                    isCustomCover = remember(manga) { vm.hasCustomCover() },
                     onShareClick = { vm.shareCover(context) },
                     onSaveClick = {
                         if (context.hasLegacyStoragePermission()) {
@@ -358,17 +374,49 @@ fun MangaScreen(
                             requestStoragePermission.launch(LEGACY_STORAGE_PERMISSION)
                         }
                     },
-                    onEditClick = {
-                        when (it) {
-                            EditCoverAction.EDIT -> getContent.launchOrToast(context, "image/*")
-                            EditCoverAction.DELETE -> vm.deleteCustomCover(context)
-                            EditCoverAction.ADD_TO_LIBRARY -> vm.addToLibraryWarning(context)
-                        }
-                    },
+                    onEditClick = viewModel::showChangeCoverDialog,
                     onDismissRequest = onDismissRequest,
                 )
             } else {
                 LoadingScreen(Modifier.systemBarsPadding())
+            }
+        }
+        MangaViewModel.Dialog.ChangeCover -> {
+            val vm =
+                assistedMetroViewModel<MangaCoverViewModel, MangaCoverViewModel.Factory> {
+                    create(mangaId = mangaId)
+                }
+            val manga by vm.state.collectAsStateWithLifecycle()
+            var picture by rememberSaveable { mutableStateOf<Uri?>(null) }
+            val choosePicture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picture = it }
+            val chosenPicture = picture
+            if (chosenPicture != null) {
+                KuroPictureCropDialog(
+                    picture = chosenPicture,
+                    aspectRatio = MangaCover.Book.ratio,
+                    onCropped = {
+                        vm.editCover(context, it)
+                        onDismissRequest()
+                    },
+                    onDismissRequest = { picture = null },
+                )
+            } else {
+                manga?.let {
+                    KuroCoverSheet(
+                        manga = it,
+                        isCustomCover = remember(it) { vm.hasCustomCover() },
+                        onChoosePicture = { choosePicture.launchOrToast(context, "image/*") },
+                        onRestoreOriginal = {
+                            vm.deleteCustomCover(context)
+                            onDismissRequest()
+                        },
+                        onAddToLibrary = {
+                            onDismissRequest()
+                            viewModel.toggleFavorite()
+                        },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
         }
         is MangaViewModel.Dialog.SetFetchInterval -> {
@@ -445,19 +493,22 @@ private fun shareManga(context: Context, manga_: Manga?, source_: Source?) {
  * @param query the search query to the parent controller
  */
 private fun performSearch(
+    context: Context,
     navigator: Navigator,
     resultEventBus: ResultEventBus,
+    sourceId: Long,
     query: String,
     global: Boolean,
 ) {
     if (global) {
-        navigator.push(GlobalSearchRoute(query))
+        navigator.push(GlobalSearchRoute(query, isNovel = isNovelSource(sourceId)))
         return
     }
 
     when (navigator.previous) {
         is HomeRoute -> {
             navigator.pop()
+            context.appGraph.sourcePreferences.kuroContentType.set(KuroContentType.of(sourceId))
             resultEventBus.sendResult<TabEvent>(TabEvent.Library(query = query))
         }
         is BrowseSourceRoute -> {
@@ -473,6 +524,7 @@ private fun performSearch(
  * @param genreName the search genre to the parent controller
  */
 private fun performGenreSearch(
+    context: Context,
     navigator: Navigator,
     resultEventBus: ResultEventBus,
     genreName: String,
@@ -482,7 +534,7 @@ private fun performGenreSearch(
         navigator.pop()
         resultEventBus.sendResult(BrowseSearchEvent(genreName, genre = true))
     } else {
-        performSearch(navigator, resultEventBus, genreName, global = false)
+        performSearch(context, navigator, resultEventBus, source.id, genreName, global = false)
     }
 }
 

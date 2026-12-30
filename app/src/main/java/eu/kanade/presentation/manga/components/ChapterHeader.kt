@@ -29,6 +29,7 @@ fun ChapterHeader(
     enabled: Boolean,
     chapterCount: Int?,
     missingChapterCount: Int,
+    isLoading: Boolean,
     hasFilters: Boolean,
     onClick: () -> Unit,
     onFindClick: () -> Unit,
@@ -41,22 +42,30 @@ fun ChapterHeader(
                 enabled = enabled,
                 onClick = onClick,
             )
-            .heightIn(min = 52.dp)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (chapterCount == null) {
+                text = if (chapterCount == null || (isLoading && chapterCount == 0)) {
                     stringResource(MR.strings.chapters)
                 } else {
                     pluralStringResource(MR.plurals.manga_num_chapters, count = chapterCount, chapterCount)
                 },
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            MissingChaptersWarning(missingChapterCount)
+            if (isLoading) {
+                Text(
+                    text = stringResource(MR.strings.kuro_chapters_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                MissingChaptersWarning(missingChapterCount)
+            }
         }
         IconButton(onClick = onFindClick, enabled = enabled) {
             Icon(

@@ -7,62 +7,74 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroBrowseStorefrontContent
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import mihon.core.navigation.BrowseMigrateRoute
-import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GenreExploreRoute
+import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.ManageSourcesRoute
 import mihon.core.navigation.MangaRoute
+import mihon.core.navigation.NovelPluginsRoute
 import mihon.core.navigation.SourcePreferencesRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
 
 @Composable
-fun KuroBrowseStorefrontScreen(
-    focusSearchTrigger: Int,
-) {
+fun KuroBrowseStorefrontScreen() {
     val navigator = LocalNavigator.current
     val haptic = LocalHapticFeedback.current
     val viewModel = metroViewModel<KuroBrowseStorefrontViewModel>()
     val state by viewModel.state.collectAsState()
     val orientation = LocalConfiguration.current.orientation
 
+    fun openSources(showExtensions: Boolean) {
+        navigator.push(
+            when (state.contentType) {
+                KuroContentType.COMICS -> ManageSourcesRoute(showExtensions)
+                KuroContentType.NOVELS -> NovelPluginsRoute
+            },
+        )
+    }
+
     KuroBrowseStorefrontContent(
         state = state,
         columns = viewModel.getColumnsPreference(orientation),
         skeletonColumnCount = viewModel.getColumnCount(orientation),
-        focusSearchTrigger = focusSearchTrigger,
         observeManga = { manga -> viewModel.observeManga(manga) },
+        onSelectContentType = viewModel::selectContentType,
         onOpenSwitcher = viewModel::openSwitcher,
-        onSelectSwitcherTab = viewModel::setSwitcherTab,
         onCloseSwitcher = viewModel::closeSwitcher,
+        onSelectAllSources = viewModel::selectAllSources,
         onSelectPrimarySource = viewModel::selectPrimarySource,
         onMovePriority = viewModel::moveSourcePriority,
         onResetPriority = viewModel::resetPriorityOrder,
         onTogglePin = viewModel::toggleSourcePin,
         onSelectFeedMode = viewModel::selectFeedMode,
-        onRefreshPrimary = viewModel::refreshPrimarySource,
         onRetryFeed = viewModel::retryActiveFeed,
         onLoadMore = viewModel::loadMore,
-        onOpenFilterSheet = viewModel::openFilterSheet,
+        // Only filters that every source understands work on all of them at once
+        onOpenFilterSheet = {
+            if (state.browsesAll) {
+                navigator.push(
+                    GenreExploreRoute(initialGenre = null),
+                )
+            } else {
+                viewModel.openFilterSheet()
+            }
+        },
         onToggleDisplayMode = viewModel::toggleDisplayMode,
-        onSearchQueryChange = viewModel::updateSearchQuery,
-        onActivateSearch = viewModel::activateSearch,
-        onExecuteSearch = { viewModel.executeSearch() },
-        onExitSearch = viewModel::exitSearch,
-        onSelectSearchScope = viewModel::setSearchScope,
-        onToggleOnlyWithResults = viewModel::toggleOnlyWithResults,
+        onOpenSearch = { navigator.push(GlobalSearchRoute(searchQuery = "")) },
         onOpenGenres = { navigator.push(GenreExploreRoute(initialGenre = it)) },
-        onOpenExtensions = { navigator.push(ManageSourcesRoute(showExtensions = true)) },
+        onOpenExtensions = { openSources(true) },
         onUpdateExtensions = viewModel::updateExtensions,
         onOpenMigrate = { navigator.push(BrowseMigrateRoute) },
-        onOpenAllSources = { navigator.push(ManageSourcesRoute()) },
+        onOpenAllSources = { openSources(false) },
         onOpenWebView = {
             val primary = state.primarySource
             val url = state.primaryHomeUrl
@@ -86,9 +98,6 @@ fun KuroBrowseStorefrontScreen(
             viewModel.onMangaLongClick(manga) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
-        },
-        onOpenSource = { sourceId, query ->
-            navigator.push(BrowseSourceRoute(sourceId, query))
         },
     )
 

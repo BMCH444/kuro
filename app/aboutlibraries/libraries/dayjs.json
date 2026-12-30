@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:dayjs",
+  "artifactVersion": "1.11.21",
+  "name": "dayjs",
+  "description": "Copyright (c) 2018-present, iamkun",
+  "website": "https://github.com/iamkun/dayjs",
+  "developers": [
+    {
+      "name": "iamkun"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

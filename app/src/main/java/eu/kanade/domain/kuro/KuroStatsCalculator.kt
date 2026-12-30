@@ -3,6 +3,7 @@ package eu.kanade.domain.kuro
 import androidx.compose.runtime.Immutable
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
@@ -14,7 +15,6 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.domain.library.model.LibraryManga
-import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.manga.model.MangaStatus
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -45,35 +45,13 @@ data class KuroRankedStat(
     val fraction: Float,
 )
 
+/** One time something was read. */
 @Immutable
-data class KuroRecentReadItem(
+data class KuroReadingRecord(
     val mangaId: Long,
-    val title: String,
-    val chapterNumber: Double,
-    val readAtMillis: Long,
-    val readDurationMs: Long,
-    val coverData: MangaCover,
-)
-
-enum class KuroAchievementId {
-    FIRST_CHAPTER,
-    READER_50,
-    READER_250,
-    READER_1000,
-    STREAK_3,
-    STREAK_7,
-    STREAK_30,
-    TIME_10H,
-    COMPLETED_5,
-    GOAL_CRUSHER,
-}
-
-@Immutable
-data class KuroAchievement(
-    val id: KuroAchievementId,
-    val current: Int,
-    val target: Int,
-    val unlocked: Boolean,
+    val at: LocalDateTime,
+    val durationMillis: Long,
+    val isChapterFinished: Boolean,
 )
 
 @Immutable
@@ -96,8 +74,7 @@ data class KuroReadingStats(
     val monthlyActivity: List<KuroActivityBucket>,
     val topGenres: List<KuroRankedStat>,
     val topSources: List<KuroRankedStat>,
-    val recentlyRead: List<KuroRecentReadItem>,
-    val achievements: List<KuroAchievement>,
+    val records: List<KuroReadingRecord>,
 )
 
 @Immutable
@@ -144,34 +121,12 @@ object KuroStatsCalculator {
         val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(timeZone).date
 
         val dayMap = HashMap<LocalDate, DayAggregate>()
-        val sessionChapterIds = HashSet<Long>()
-
-        for (session in sessions) {
-            if (session.timestampMillis <= 0L) continue
-            sessionChapterIds += session.chapterId
-            val date = Instant.fromEpochMilliseconds(session.timestampMillis).toLocalDateTime(timeZone).date
-            val agg = dayMap.getOrPut(date) { DayAggregate() }
-            if (session.chapterCompleted) {
-                agg.chapters += 1
-                agg.hasActivity = true
-            }
-            if (session.durationMillis > 0L) {
-                agg.durationMillis += session.durationMillis
-                if (session.durationMillis >= MIN_ACTIVE_SESSION_MS) {
-                    agg.hasActivity = true
-                }
-            }
-        }
-
-        // Backfill pre-v0.4.0 activity from history without double-counting session-tracked chapters.
-        for (item in history) {
-            val readAt = item.readAt ?: continue
-            if (item.chapterId in sessionChapterIds) continue
-            val date = readAt.toLocalDateTime(timeZone).date
-            val agg = dayMap.getOrPut(date) { DayAggregate() }
-            agg.chapters += 1
-            agg.durationMillis += item.readDuration.coerceAtLeast(0L)
-            agg.hasActivity = true
+        val records = readingRecords(history, sessions, timeZone)
+        for (record in records) {
+            val day = dayMap.getOrPut(record.at.date) { DayAggregate() }
+            if (record.isChapterFinished) day.chapters += 1
+            day.durationMillis += record.durationMillis
+            if (record.isChapterFinished || record.durationMillis >= MIN_ACTIVE_SESSION_MS) day.hasActivity = true
         }
 
         val activeDates = dayMap.entries
@@ -348,88 +303,6 @@ object KuroStatsCalculator {
             )
         }
 
-        val recentlyRead = history
-            .filter { it.readAt != null }
-            .sortedByDescending { it.readAt?.toEpochMilliseconds() ?: 0L }
-            .distinctBy { it.mangaId }
-            .take(8)
-            .map { h ->
-                KuroRecentReadItem(
-                    mangaId = h.mangaId,
-                    title = h.title,
-                    chapterNumber = h.chapterNumber,
-                    readAtMillis = h.readAt?.toEpochMilliseconds() ?: 0L,
-                    readDurationMs = h.readDuration.coerceAtLeast(0L),
-                    coverData = h.coverData,
-                )
-            }
-
-        val totalMinutes = (totalReadDurationMs / 60_000L).toInt()
-        val dailyGoalTarget = goals.dailyChapters.coerceAtLeast(1)
-        val bestDayChapters = dayMap.values.maxOfOrNull { it.chapters } ?: 0
-        val achievements = listOf(
-            KuroAchievement(
-                id = KuroAchievementId.FIRST_CHAPTER,
-                current = totalChaptersRead.coerceAtMost(1),
-                target = 1,
-                unlocked = totalChaptersRead >= 1,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.READER_50,
-                current = totalChaptersRead.coerceAtMost(50),
-                target = 50,
-                unlocked = totalChaptersRead >= 50,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.READER_250,
-                current = totalChaptersRead.coerceAtMost(250),
-                target = 250,
-                unlocked = totalChaptersRead >= 250,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.READER_1000,
-                current = totalChaptersRead.coerceAtMost(1000),
-                target = 1000,
-                unlocked = totalChaptersRead >= 1000,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.STREAK_3,
-                current = longestStreak.coerceAtMost(3),
-                target = 3,
-                unlocked = longestStreak >= 3,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.STREAK_7,
-                current = longestStreak.coerceAtMost(7),
-                target = 7,
-                unlocked = longestStreak >= 7,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.STREAK_30,
-                current = longestStreak.coerceAtMost(30),
-                target = 30,
-                unlocked = longestStreak >= 30,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.TIME_10H,
-                current = totalMinutes.coerceAtMost(600),
-                target = 600,
-                unlocked = totalReadDurationMs >= TEN_HOURS_MS,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.COMPLETED_5,
-                current = completedMangaCount.coerceAtMost(5),
-                target = 5,
-                unlocked = completedMangaCount >= 5,
-            ),
-            KuroAchievement(
-                id = KuroAchievementId.GOAL_CRUSHER,
-                current = bestDayChapters.coerceAtMost(dailyGoalTarget),
-                target = dailyGoalTarget,
-                unlocked = bestDayChapters >= dailyGoalTarget,
-            ),
-        )
-
         return KuroReadingStats(
             totalChaptersRead = totalChaptersRead,
             totalReadDurationMs = totalReadDurationMs,
@@ -449,9 +322,35 @@ object KuroStatsCalculator {
             monthlyActivity = monthlyActivity,
             topGenres = topGenres,
             topSources = topSources,
-            recentlyRead = recentlyRead,
-            achievements = achievements,
+            records = records,
         )
+    }
+
+    /** Everything that was read. History fills in what came before sessions were kept, without counting it twice. */
+    fun readingRecords(
+        history: List<HistoryWithRelations>,
+        sessions: List<KuroReadingSession>,
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): List<KuroReadingRecord> {
+        val fromSessions = sessions.filter { it.timestampMillis > 0L }.map { session ->
+            KuroReadingRecord(
+                mangaId = session.mangaId,
+                at = Instant.fromEpochMilliseconds(session.timestampMillis).toLocalDateTime(timeZone),
+                durationMillis = session.durationMillis.coerceAtLeast(0L),
+                isChapterFinished = session.chapterCompleted,
+            )
+        }
+        val sessionChapterIds = sessions.mapTo(HashSet()) { it.chapterId }
+        val fromHistory = history.filter { it.chapterId !in sessionChapterIds }.mapNotNull { item ->
+            val readAt = item.readAt ?: return@mapNotNull null
+            KuroReadingRecord(
+                mangaId = item.mangaId,
+                at = readAt.toLocalDateTime(timeZone),
+                durationMillis = item.readDuration.coerceAtLeast(0L),
+                isChapterFinished = true,
+            )
+        }
+        return fromSessions + fromHistory
     }
 
     fun calculateMangaStats(
@@ -487,5 +386,4 @@ object KuroStatsCalculator {
     }
 
     private const val MIN_ACTIVE_SESSION_MS = 10_000L
-    private const val TEN_HOURS_MS = 10L * 3600L * 1000L
 }

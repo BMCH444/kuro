@@ -21,11 +21,11 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
@@ -50,15 +50,13 @@ class ReaderSettingsViewModel(
     /**
      * The reading mode the viewer is made for, with the default resolved.
      */
-    val readingMode = combine(mangaFlow, preferences.defaultReadingMode.changes()) { manga, default ->
-        ReadingMode.fromPreference(manga?.readingMode?.toInt())
-            .takeIf { it != ReadingMode.DEFAULT }
-            ?: ReadingMode.fromPreference(default)
-    }
+    val readingMode = readerViewModel.state
+        .mapNotNull { it.readingMode }
+        .distinctUntilChanged()
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            ReadingMode.fromPreference(readerViewModel.getMangaReadingMode()),
+            readerViewModel.state.value.readingMode ?: ReadingMode.WEBTOON,
         )
 
     /**
@@ -303,7 +301,8 @@ class ReaderSettingsViewModel(
         viewerMode.value = ViewerMode(readingMode, isWebGpu.get())
     }
 
-    fun setReadingMode(readingMode: ReadingMode) = readerViewModel.setMangaReadingMode(readingMode)
+    fun setReadingMode(readingMode: ReadingMode, onlyForTitle: Boolean) =
+        readerViewModel.setReadingMode(readingMode, onlyForTitle)
 
     fun setOrientation(orientation: ReaderOrientation) = readerViewModel.setMangaOrientationType(orientation)
 

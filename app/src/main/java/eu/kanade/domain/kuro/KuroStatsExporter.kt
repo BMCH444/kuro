@@ -46,9 +46,6 @@ object KuroStatsExporter {
             topSources = stats.topSources.map {
                 RankDto(it.name, it.chaptersRead, it.mangaCount)
             },
-            achievements = stats.achievements.map {
-                AchievementDto(it.id.name, it.current, it.target, it.unlocked)
-            },
         )
         return json.encodeToString(payload)
     }
@@ -89,7 +86,6 @@ object KuroStatsExporter {
         stats.monthlyActivity.forEach { row("monthly", it.label, it.chaptersRead, it.durationMillis) }
         stats.topGenres.forEach { row("genre", it.name, it.chaptersRead, it.mangaCount) }
         stats.topSources.forEach { row("source", it.name, it.chaptersRead, it.mangaCount) }
-        stats.achievements.forEach { row("achievement", it.id.name, it.unlocked, "${it.current}/${it.target}") }
         return sb.toString()
     }
 
@@ -124,7 +120,6 @@ object KuroStatsExporter {
         val monthlyActivity: List<BucketDto>,
         val topGenres: List<RankDto>,
         val topSources: List<RankDto>,
-        val achievements: List<AchievementDto>,
     )
 
     @Serializable
@@ -139,13 +134,5 @@ object KuroStatsExporter {
         val name: String,
         val chaptersRead: Int,
         val mangaCount: Int,
-    )
-
-    @Serializable
-    private data class AchievementDto(
-        val id: String,
-        val current: Int,
-        val target: Int,
-        val unlocked: Boolean,
     )
 }

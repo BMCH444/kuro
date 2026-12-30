@@ -43,6 +43,7 @@ import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.manga.components.DotSeparatorText
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.util.readProgressText
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
@@ -128,14 +129,11 @@ internal fun LazyListScope.updatesUiItems(
                     modifier = Modifier.animateItem(),
                     update = updatesItem.update,
                     selected = updatesItem.selected,
-                    readProgress = updatesItem.update.lastPageRead
-                        .takeIf { !updatesItem.update.read && it > 0L }
-                        ?.let {
-                            stringResource(
-                                MR.strings.chapter_progress,
-                                it + 1,
-                            )
-                        },
+                    readProgress = readProgressText(
+                        sourceId = updatesItem.update.sourceId,
+                        read = updatesItem.update.read,
+                        lastPageRead = updatesItem.update.lastPageRead,
+                    ),
                     onLongClick = {
                         onUpdateSelected(updatesItem, !updatesItem.selected, true)
                     },

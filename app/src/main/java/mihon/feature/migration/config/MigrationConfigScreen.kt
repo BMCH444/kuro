@@ -34,11 +34,14 @@ import androidx.compose.ui.util.fastForEachIndexed
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import dev.zacsweers.metrox.viewmodel.metroViewModel
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AppBar
@@ -62,6 +65,7 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
@@ -78,7 +82,9 @@ import tachiyomi.presentation.core.util.shouldExpandFAB
 fun MigrationConfigScreen(mangaIds: List<Long>) {
     val navigator = LocalNavigator.current
 
-    val viewModel = metroViewModel<MigrationConfigViewModel>()
+    val viewModel = assistedMetroViewModel<MigrationConfigViewModel, MigrationConfigViewModel.Factory> {
+        create(mangaIds)
+    }
     val state by viewModel.state.collectAsState()
 
     var migrationSheetOpen by rememberSaveable { mutableStateOf(false) }
@@ -313,13 +319,22 @@ private fun SourceItem(
     }
 }
 
-@Inject
-@ViewModelKey
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
+@AssistedInject
 class MigrationConfigViewModel(
+    @Assisted private val mangaIds: List<Long>,
     val sourcePreferences: SourcePreferences,
     private val sourceManager: SourceManager,
+    private val getManga: GetManga,
 ) : ViewModel() {
+
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    interface Factory : ManualViewModelAssistedFactory {
+        fun create(mangaIds: List<Long>): MigrationConfigViewModel
+    }
+
+    private var contentType = KuroContentType.COMICS
 
     val state: StateFlow<MigrationConfigViewModel.State>
         field = MutableStateFlow<MigrationConfigViewModel.State>(State())
@@ -349,15 +364,18 @@ class MigrationConfigViewModel(
     }
 
     private suspend fun initSources() {
+        contentType = mangaIds.firstNotNullOfOrNull { getManga.await(it) }
+            ?.let { KuroContentType.of(it.source) }
+            ?: contentType
         val languages = sourcePreferences.enabledLanguages.get()
         val pinnedSources = sourcePreferences.pinnedSources.get().mapNotNull { it.toLongOrNull() }
-        val includedSources = sourcePreferences.migrationSources.get()
+        val includedSources = sourcePreferences.migrationSources(contentType).get()
         val disabledSources = sourcePreferences.disabledSources.get()
             .mapNotNull { it.toLongOrNull() }
         val sources = sourceManager.getAll()
             .asSequence()
             .filterNot { it.isLocalOrStub() }
-            .filter { it.legacyLang in languages }
+            .filter { contentType.wants(it.id, it.legacyLang, languages) }
             .map {
                 val source = Source(
                     id = it.id,
@@ -422,7 +440,7 @@ class MigrationConfigViewModel(
         state.value.sources
             .filter { source -> source.isSelected }
             .map { source -> source.source.id }
-            .let { sources -> sourcePreferences.migrationSources.set(sources) }
+            .let { sources -> sourcePreferences.migrationSources(contentType).set(sources) }
     }
 
     data class State(

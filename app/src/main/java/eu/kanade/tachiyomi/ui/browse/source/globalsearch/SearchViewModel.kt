@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.kuro.KuroSourcePriorityEngine
 import eu.kanade.domain.kuro.currentHiddenMangaIds
 import eu.kanade.domain.kuro.hiddenMangaIdsFlow
@@ -70,13 +71,18 @@ abstract class SearchViewModel(
     protected val pinnedSources get() = preferences.pinnedSources.get()
 
     private var lastQuery: String? = null
-    private var lastSourceFilter: SourceFilter? = null
+    private var lastSourceChoice: Any? = null
 
     protected var extensionFilter: String? = null
 
+    protected open val contentType: KuroContentType = KuroContentType.COMICS
+
+    /** What decides which sources are asked, so that the same search only runs again when it changes. */
+    protected open val sourceChoice: Any get() = state.value.sourceFilter
+
     open val sortComparator = { map: Map<Source, SearchItemResult> ->
-        val primaryId = preferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L }
-        val customOrder = preferences.kuroSourcePriorityOrder.get()
+        val primaryId = preferences.primarySourceId(contentType).get().takeIf { it >= 0L }
+        val customOrder = preferences.sourcePriorityOrder(contentType).get()
         val currentPinned = pinnedSources
         compareBy<Source>(
             { (map[it] as? SearchItemResult.Success)?.isEmpty ?: true },
@@ -109,15 +115,21 @@ abstract class SearchViewModel(
         }
     }
 
-    open suspend fun getEnabledSources(): List<Source> {
+    open suspend fun getEnabledSources(): List<Source> = getEnabledSources(contentType)
+
+    protected suspend fun getEnabledSources(contentType: KuroContentType): List<Source> {
         val sources = sourceManager.getAll()
-            .filter { (it.legacyLang in enabledLanguages || it.isLocal()) && "${it.id}" !in disabledSources }
+            .filter {
+                contentType.wants(it.id, it.legacyLang, enabledLanguages) ||
+                    (it.isLocal() && contentType.includes(it.id))
+            }
+            .filter { "${it.id}" !in disabledSources }
         return KuroSourcePriorityEngine.sortByPriority(
             items = sources,
             idSelector = { it.id },
             nameSelector = { "${it.name} (${it.legacyLang})" },
-            primarySourceId = preferences.kuroPrimaryBrowseSourceId.get().takeIf { it >= 0L },
-            customOrder = preferences.kuroSourcePriorityOrder.get(),
+            primarySourceId = preferences.primarySourceId(contentType).get().takeIf { it >= 0L },
+            customOrder = preferences.sourcePriorityOrder(contentType).get(),
             pinnedIds = pinnedSources,
         )
     }
@@ -151,15 +163,15 @@ abstract class SearchViewModel(
 
     fun search() {
         val query = state.value.searchQuery
-        val sourceFilter = state.value.sourceFilter
+        val chosenSources = sourceChoice
 
         if (query.isNullOrBlank()) return
 
         val sameQuery = this.lastQuery == query
-        if (sameQuery && this.lastSourceFilter == sourceFilter) return
+        if (sameQuery && this.lastSourceChoice == chosenSources) return
 
         this.lastQuery = query
-        this.lastSourceFilter = sourceFilter
+        this.lastSourceChoice = chosenSources
 
         searchJob?.cancel()
 

@@ -1,0 +1,15 @@
+{
+  "uniqueId": "font:vazirmatn",
+  "artifactVersion": "",
+  "name": "Vazirmatn font",
+  "description": "Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)",
+  "website": "https://github.com/rastikerdar/vazirmatn",
+  "developers": [
+    {
+      "name": "The Vazirmatn Project Authors"
+    }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

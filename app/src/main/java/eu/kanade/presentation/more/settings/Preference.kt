@@ -183,6 +183,9 @@ sealed class Preference {
         override val title: String,
         override val visible: Boolean = true,
 
+        /** Shown under the advanced options, at the end of the page. */
+        val isAdvanced: Boolean = false,
+
         val preferenceItems: List<PreferenceItem<out Any, out Any>>,
     ) : Preference()
 }

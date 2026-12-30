@@ -9,19 +9,14 @@ enum class DownloadAction {
     BOOKMARKED_CHAPTERS,
 }
 
-enum class EditCoverAction {
-    EDIT,
-    DELETE,
-    ADD_TO_LIBRARY,
-}
-
 enum class MangaScreenItem {
     INFO_BOX,
-    ACTION_ROW,
     DESCRIPTION_WITH_TAG,
-    KURO_STATS,
-    KURO_RECOMMENDATIONS,
+    KURO_TABS,
+    KURO_SIMILAR,
+    KURO_READING,
     KURO_CHAPTER_RANGES,
+    KURO_CHAPTERS_FAILED,
     CHAPTER_HEADER,
     CHAPTER,
 }

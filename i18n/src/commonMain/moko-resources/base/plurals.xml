@@ -143,4 +143,40 @@
         <item quantity="one">%1$d chapter left</item>
         <item quantity="other">%1$d chapters left</item>
     </plurals>
+    <plurals name="kuro_novel_minutes_left">
+        <item quantity="one">%d minute left</item>
+        <item quantity="other">%d minutes left</item>
+    </plurals>
+    <plurals name="kuro_library_show_titles">
+        <item quantity="one">Show %d title</item>
+        <item quantity="other">Show %d titles</item>
+    </plurals>
+    <plurals name="kuro_sky_read_this_month">
+        <item quantity="one">You read %1$d chapter this month</item>
+        <item quantity="other">You read %1$d chapters this month</item>
+    </plurals>
+    <plurals name="kuro_sky_read_in_month">
+        <item quantity="one">You read %1$d chapter in %2$s</item>
+        <item quantity="other">You read %1$d chapters in %2$s</item>
+    </plurals>
+    <plurals name="kuro_sky_progress">
+        <item quantity="one">You read %1$d of %2$d, %3$d chapter left until its moon is full</item>
+        <item quantity="other">You read %1$d of %2$d, %3$d chapters left until its moon is full</item>
+    </plurals>
+    <plurals name="kuro_me_goal_chapters">
+        <item quantity="one">%1$d of %2$d chapter</item>
+        <item quantity="other">%1$d of %2$d chapters</item>
+    </plurals>
+    <plurals name="kuro_numbers_streak">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
+    <plurals name="kuro_settings_goal">
+        <item quantity="one">Goal: %1$d chapter a day</item>
+        <item quantity="other">Goal: %1$d chapters a day</item>
+    </plurals>
+    <plurals name="kuro_settings_sources_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
 </resources>

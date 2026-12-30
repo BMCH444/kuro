@@ -47,6 +47,8 @@ class SyncChaptersWithSource(
      * @param rawSourceChapters the chapters from the source.
      * @param manga the manga the chapters belong to.
      * @param source the source the manga belongs to.
+     * @param firstFetchedAt when the start of a list that is still growing was added. The chapters that follow were
+     * out by then, so they aren't new releases.
      * @return Newly added chapters
      */
     suspend fun await(
@@ -55,6 +57,7 @@ class SyncChaptersWithSource(
         source: Source,
         manualFetch: Boolean = false,
         fetchWindow: ClosedRange<Instant>? = null,
+        firstFetchedAt: Instant? = null,
     ): List<Chapter> {
         if (rawSourceChapters.isEmpty() && !source.isLocal()) {
             throw NoChaptersException()
@@ -211,7 +214,7 @@ class SyncChaptersWithSource(
         // Sources MUST return the chapters from most to less recent, which is common.
         var itemCount = newChapters.size
         val toAdd = newChapters.map { toAddItem ->
-            var chapter = toAddItem.copy(dateFetch = nowInstant + (itemCount--).milliseconds)
+            var chapter = toAddItem.copy(dateFetch = (firstFetchedAt ?: nowInstant) + (itemCount--).milliseconds)
 
             if (chapter.chapterNumber in readChapterNumbers && markDuplicateAsRead) {
                 changedOrDuplicateReadUrls.add(chapter.url)
@@ -246,6 +249,7 @@ class SyncChaptersWithSource(
 
         // A first fetch lists the back catalogue, and chapters coming back under a deleted number were out already
         val foundRelease = dbChapters.isNotEmpty() &&
+            firstFetchedAt == null &&
             toAdd.any { chapter ->
                 !chapter.isExcluded() &&
                     !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers)

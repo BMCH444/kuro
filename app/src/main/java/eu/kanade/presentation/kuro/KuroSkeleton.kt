@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -80,63 +80,38 @@ fun KuroHomeSkeleton(
         KuroSkeletonBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp),
-            shape = RoundedCornerShape(20.dp),
+                .weight(1f),
+            shape = RoundedCornerShape(28.dp),
             brush = brush,
         )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            repeat(4) {
+        KuroSkeletonBox(
+            modifier = Modifier
+                .width(150.dp)
+                .height(20.dp),
+            shape = RoundedCornerShape(6.dp),
+            brush = brush,
+        )
+        repeat(2) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KuroSkeletonBox(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .aspectRatio(2f / 3f),
+                    shape = RoundedCornerShape(10.dp),
+                    brush = brush,
+                )
                 KuroSkeletonBox(
                     modifier = Modifier
                         .weight(1f)
-                        .height(72.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .height(16.dp),
+                    shape = RoundedCornerShape(6.dp),
                     brush = brush,
                 )
             }
         }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            KuroSkeletonBox(
-                modifier = Modifier
-                    .width(150.dp)
-                    .height(20.dp),
-                shape = RoundedCornerShape(6.dp),
-                brush = brush,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                repeat(3) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        KuroSkeletonBox(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(2f / 3f),
-                            shape = RoundedCornerShape(12.dp),
-                            brush = brush,
-                        )
-                        KuroSkeletonBox(
-                            modifier = Modifier
-                                .fillMaxWidth(0.8f)
-                                .height(12.dp),
-                            shape = RoundedCornerShape(4.dp),
-                            brush = brush,
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 

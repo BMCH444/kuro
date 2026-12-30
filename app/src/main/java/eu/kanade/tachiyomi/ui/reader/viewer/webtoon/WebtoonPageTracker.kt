@@ -38,10 +38,9 @@ class WebtoonPageTracker(
     }
 
     /**
-     * Called when the list scrolled by [dy] pixels, leaving the items from [firstVisible] to [lastEndVisible] on
-     * screen.
+     * Called when the list scrolled by [dy] pixels, leaving [firstVisible] as the first item on screen.
      */
-    fun onScrolledBy(dy: Float, firstVisible: Int, lastEndVisible: Int) {
+    fun onScrolledBy(dy: Float, firstVisible: Int) {
         if (abs(dy) > hideThreshold && activity.viewModel.state.value.menuVisible) {
             activity.hideMenu()
         }
@@ -51,11 +50,6 @@ class WebtoonPageTracker(
             if (firstItem is ChapterTransition.Prev && firstItem.to != null) {
                 activity.requestPreloadChapter(firstItem.to)
             }
-        }
-
-        val lastItem = items.items.getOrNull(lastEndVisible)
-        if (lastItem is ChapterTransition.Next && lastItem.to == null) {
-            activity.showMenu()
         }
     }
 

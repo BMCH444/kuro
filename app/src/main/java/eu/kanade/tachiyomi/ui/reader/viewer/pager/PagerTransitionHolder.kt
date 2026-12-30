@@ -29,7 +29,7 @@ class PagerTransitionHolder(
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER
-        val sidePadding = 64.dpToPx
+        val sidePadding = 24.dpToPx
         setPadding(sidePadding, 0, sidePadding, 0)
 
         val transitionView = ReaderTransitionView(context)
@@ -43,7 +43,6 @@ class PagerTransitionHolder(
                 viewer.activity.viewModel.source,
             ),
             onRetry = viewer.activity::requestPreloadChapter,
-            onContinue = { chapter -> chapter.pages?.firstOrNull()?.let(viewer::moveToPage) },
             onButtonPressChange = { pressed -> viewer.pager.setGestureDetectorEnabled(!pressed) },
         )
     }

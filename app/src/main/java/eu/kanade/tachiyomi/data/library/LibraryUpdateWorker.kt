@@ -23,6 +23,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginManager
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -107,6 +108,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     @Inject private lateinit var kuroSecretShelfManager: KuroSecretShelfManager
 
+    @Inject private lateinit var novelPluginManager: NovelPluginManager
+
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
     private var hiddenSecretMangaIds: Set<Long> = emptySet()
 
@@ -130,6 +133,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         setForegroundSafely()
 
         libraryPreferences.lastUpdatedTimestamp.set(Clock.System.now().toEpochMilliseconds())
+
+        novelPluginManager.refreshIfStale()
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
         addMangaToQueue(categoryId)

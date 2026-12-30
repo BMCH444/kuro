@@ -121,9 +121,6 @@ class KuroStatsCalculatorTest {
         stats.topGenres.first().name shouldBe "Action"
         stats.topGenres.first().chaptersRead shouldBe 15
         stats.topSources.first().name shouldBe "Source A"
-        stats.achievements.filter { it.unlocked }.map { it.id } shouldContain KuroAchievementId.FIRST_CHAPTER
-        stats.achievements.filter { it.unlocked }.map { it.id } shouldContain KuroAchievementId.STREAK_3
-        stats.achievements.filter { it.unlocked }.map { it.id } shouldContain KuroAchievementId.GOAL_CRUSHER
     }
 
     @Test

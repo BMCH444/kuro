@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.source.model
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.last
+
 @Suppress("UNUSED")
 class SMangaUpdate(
     val manga: suspend () -> SManga,
@@ -23,6 +26,17 @@ class SMangaUpdate(
         chapters: suspend () -> List<SChapter>,
         related: (suspend () -> List<SManga>)? = null,
     ) : this({ manga }, chapters, related)
+
+    /**
+     * For a source that needs many requests to list the chapters: the list as it grows. Every value also has the
+     * chapters of the one before it, and the last one is what [chapters] gives.
+     */
+    var growingChapters: Flow<List<SChapter>>? = null
+        private set
+
+    constructor(manga: SManga, growingChapters: Flow<List<SChapter>>) : this({ manga }, { growingChapters.last() }) {
+        this.growingChapters = growingChapters
+    }
 
     @Deprecated("Use the constructor with related instead", level = DeprecationLevel.HIDDEN)
     constructor(manga: SManga, chapters: List<SChapter>) : this(manga, chapters, null)

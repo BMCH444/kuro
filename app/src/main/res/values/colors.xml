@@ -4,4 +4,12 @@
 
     <color name="accent_blue">#0058A0</color>
     <color name="icon_background">#FAFAFA</color>
+    <color name="logo_kuro">#1A1229</color>
+    <color name="logo_catppuccin">#1E1E2E</color>
+    <color name="logo_tokyonight">#1A1B26</color>
+    <color name="logo_kanagawa">#1F1F28</color>
+    <color name="logo_rosepine">#191724</color>
+    <color name="logo_gruvbox">#1D2021</color>
+    <color name="logo_everforest">#272E33</color>
+    <color name="logo_nord">#2E3440</color>
 </resources>

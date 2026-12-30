@@ -36,12 +36,12 @@ import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.CombinedCircularProgressIndicator
 import tachiyomi.source.local.isLocal
 
-/** The side padding `PagerTransitionHolder` gave the same transition view. */
-private const val TRANSITION_SIDE_PADDING = 64
+/** The side padding `PagerTransitionHolder` gives the same transition view. */
+private const val TRANSITION_SIDE_PADDING = 24
 
-/** The padding `WebtoonTransitionHolder` gave it, which took only the height it needed. */
-private const val STRIP_TRANSITION_SIDE_PADDING = 32
-private const val STRIP_TRANSITION_VERTICAL_PADDING = 128
+/** The padding `WebtoonTransitionHolder` gives it, which takes only the height it needs. */
+private const val STRIP_TRANSITION_SIDE_PADDING = 16
+private const val STRIP_TRANSITION_VERTICAL_PADDING = 40
 
 /** How much of the viewport `WebtoonPageHolder` gave its error layout. */
 private const val STRIP_ERROR_HEIGHT_FRACTION = 0.8f
@@ -187,7 +187,6 @@ class TransitionPage(
             Box(modifier = padding.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 ChapterTransition(
                     transition = transition,
-                    currChapterDownloaded = transition.from.pageLoader?.isLocal == true,
                     goingToChapterDownloaded = goingToChapterDownloaded,
                 )
             }

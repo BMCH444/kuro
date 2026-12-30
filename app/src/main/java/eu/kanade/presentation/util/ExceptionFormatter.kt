@@ -2,9 +2,11 @@ package eu.kanade.presentation.util
 
 import android.content.Context
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginException
 import eu.kanade.tachiyomi.util.system.isOnline
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.data.source.NoResultsException
+import tachiyomi.domain.chapter.model.NoChaptersException
 import tachiyomi.domain.source.model.SourceNotInstalledException
 import tachiyomi.i18n.MR
 import java.net.UnknownHostException
@@ -22,7 +24,13 @@ val Throwable.formattedMessage: String
                 }
             }
 
+            // A plugin only passes on the text of an error, so being offline can't be told from its type.
+            is NovelPluginException -> {
+                return if (!context.isOnline()) context.stringResource(MR.strings.exception_offline) else message
+            }
+
             is NoResultsException -> return context.stringResource(MR.strings.no_results_found)
+            is NoChaptersException -> return context.stringResource(MR.strings.no_chapters_error)
             is SourceNotInstalledException -> return context.stringResource(MR.strings.loader_not_implemented_error)
         }
         return when (val className = this::class.simpleName) {

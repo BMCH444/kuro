@@ -57,9 +57,9 @@ abstract class BaseSourcePagingSource(
             val source = source()
             val mangasPage = withContext(Dispatchers.IO) {
                 requestNextPage(source, page.toInt())
-                    .takeIf { it.mangas.isNotEmpty() }
-                    ?: throw NoResultsException()
             }
+            // Some sources can't tell their last page, so an empty one after it only ends the list
+            if (page == 1L && mangasPage.mangas.isEmpty()) throw NoResultsException()
 
             val manga = mangasPage.mangas
                 .map { it.toDomainManga(source.id) }
@@ -69,7 +69,7 @@ abstract class BaseSourcePagingSource(
             LoadResult.Page(
                 data = manga,
                 prevKey = null,
-                nextKey = if (mangasPage.hasNextPage) page + 1 else null,
+                nextKey = if (mangasPage.hasNextPage && mangasPage.mangas.isNotEmpty()) page + 1 else null,
             )
         } catch (e: CancellationException) {
             throw e

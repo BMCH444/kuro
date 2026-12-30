@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.widget
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DividerDefaults
@@ -25,10 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +47,8 @@ import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.roundedfilled.CheckCircle
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
@@ -72,16 +78,50 @@ private fun AppThemesList(
     amoled: Boolean,
     onItemClick: (AppTheme) -> Unit,
 ) {
-    val appThemes = remember {
+    val otherThemes = remember {
         AppTheme.entries
             .filterNot { it.titleRes == null || (it == AppTheme.MONET && !DeviceUtil.isDynamicColorAvailable) }
+            .minus(AppTheme.main.toSet())
     }
+    var showsOthers by rememberSaveable { mutableStateOf(currentTheme !in AppTheme.main) }
+    Column {
+        ThemeRow(AppTheme.main, currentTheme, amoled, onItemClick)
+        TextButton(
+            onClick = { showsOthers = !showsOthers },
+            modifier = Modifier.padding(horizontal = PrefsHorizontalPadding - 12.dp),
+        ) {
+            Text(text = stringResource(MR.strings.theme_others))
+            Icon(
+                imageVector = if (showsOthers) {
+                    MaterialSymbols.Rounded.KeyboardArrowUp
+                } else {
+                    MaterialSymbols.Rounded.KeyboardArrowDown
+                },
+                contentDescription = null,
+            )
+        }
+        AnimatedVisibility(visible = showsOthers) {
+            ThemeRow(otherThemes, currentTheme, amoled, onItemClick)
+        }
+    }
+}
+
+@Composable
+private fun ThemeRow(
+    themes: List<AppTheme>,
+    currentTheme: AppTheme,
+    amoled: Boolean,
+    onItemClick: (AppTheme) -> Unit,
+) {
     LazyRow(
+        state = rememberLazyListState(
+            initialFirstVisibleItemIndex = themes.indexOf(currentTheme).coerceAtLeast(0),
+        ),
         contentPadding = PaddingValues(horizontal = PrefsHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
         items(
-            items = appThemes,
+            items = themes,
             key = { it.name },
         ) { appTheme ->
             Column(

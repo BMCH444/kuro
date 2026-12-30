@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:cheerio",
+  "artifactVersion": "1.0.0-rc.12",
+  "name": "cheerio",
+  "description": "Copyright (c) 2022 The Cheerio contributors",
+  "website": "https://github.com/cheeriojs/cheerio",
+  "developers": [
+    {
+      "name": "The Cheerio contributors"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

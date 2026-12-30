@@ -1,6 +1,7 @@
 package eu.kanade.domain.kuro
 
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -20,11 +21,16 @@ data class KuroShelfContent(
 class KuroGenreShelf(
     private val getLibraryManga: GetLibraryManga,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val sourcePreferences: SourcePreferences,
 ) {
     fun subscribe(): Flow<KuroShelfContent> {
-        return combine(getLibraryManga.subscribe(), kuroSecretShelfManager.filterState) { library, stealth ->
+        return combine(
+            getLibraryManga.subscribe(),
+            kuroSecretShelfManager.filterState,
+            sourcePreferences.kuroContentType.changes(),
+        ) { library, stealth, contentType ->
             val hiddenIds = stealth.hiddenMangaIds(library)
-            val visibleLibrary = library.filterNot { it.id in hiddenIds }
+            val visibleLibrary = library.filter { it.id !in hiddenIds && contentType.includes(it.manga.source) }
             arrange(visibleLibrary.map { KuroCrossSourceGenreMatcher.resolveCanonicalIds(it.manga.genre.orEmpty()) })
         }
             .distinctUntilChanged()

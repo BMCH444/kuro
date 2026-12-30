@@ -10,7 +10,6 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.source.local.isLocal
 
 class TransitionDownloadState(
-    val currChapterDownloaded: Boolean,
     goingToChapterDownloaded: Boolean,
     private val isGoingToChapterOnDisk: (suspend () -> Boolean)?,
 ) {
@@ -30,7 +29,6 @@ fun DownloadManager.transitionDownloadState(
     if (manga == null || source == null) return null
     val goingToChapter = transition.to?.chapter.takeUnless { manga.isLocal() }
     return TransitionDownloadState(
-        currChapterDownloaded = transition.from.pageLoader?.isLocal == true,
         goingToChapterDownloaded = manga.isLocal() ||
             goingToChapter?.let {
                 isChapterDownloaded(

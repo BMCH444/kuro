@@ -12,6 +12,9 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.novel.NovelChapterLoader
+import eu.kanade.tachiyomi.novel.plugin.NovelSource
+import eu.kanade.tachiyomi.novel.reader.NovelTextParser
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -477,10 +480,12 @@ class Downloader(
             // If the page list already exists, start from the file
             val pageList = download.pages ?: run {
                 // Otherwise, pull page list from network and add them to download object
-                val pages = download.source.getPageList(download.chapter.toSChapter())
-
-                if (pages.isEmpty()) {
-                    throw Exception(context.stringResource(MR.strings.page_list_empty_error))
+                val pages = if (download.source is NovelSource) {
+                    saveText(download, download.source, tmpDir)
+                } else {
+                    download.source.getPageList(download.chapter.toSChapter()).ifEmpty {
+                        throw Exception(context.stringResource(MR.strings.page_list_empty_error))
+                    }
                 }
                 // Don't trust index from source
                 val reIndexedPages = pages.mapIndexed { index, page ->
@@ -525,15 +530,19 @@ class Downloader(
                 return
             }
 
-            createComicInfoFile(
-                tmpDir,
-                download.manga,
-                download.chapter,
-                download.source,
-            )
+            val isComic = download.source !is NovelSource
+            if (isComic) {
+                createComicInfoFile(
+                    tmpDir,
+                    download.manga,
+                    download.chapter,
+                    download.source,
+                )
+            }
 
             // Only rename the directory if it's downloaded
-            if (downloadPreferences.saveChaptersAsCBZ.get()) {
+            val isArchived = isComic && downloadPreferences.saveChaptersAsCBZ.get()
+            if (isArchived) {
                 archiveChapter(mangaDir, chapterDirname, tmpDir)
             } else {
                 tmpDir.renameTo(chapterDirname)
@@ -544,7 +553,7 @@ class Downloader(
 
             download.status = Download.State.DOWNLOADED
             completedInSession.incrementAndGet()
-            val savedFile = if (downloadPreferences.saveChaptersAsCBZ.get()) {
+            val savedFile = if (isArchived) {
                 mangaDir.findFile("$chapterDirname.cbz")
             } else {
                 mangaDir.findFile(chapterDirname)
@@ -573,6 +582,20 @@ class Downloader(
             download.status = Download.State.ERROR
             notifyError(download, error.message)
         }
+    }
+
+    /** Saves the text of a novel's chapter and returns the images that go with it. */
+    private suspend fun saveText(download: Download, source: NovelSource, tmpDir: UniFile): List<Page> {
+        val html = source.getChapterText(download.chapter.toSChapter())
+        val chapterUrl = download.source.getChapterUrl(download.chapter.toSChapter())
+        val images = NovelTextParser.imageUrls(html, chapterUrl)
+        if (images.isEmpty() && NovelTextParser.parse(html, chapterUrl).isEmpty()) {
+            throw Exception(context.stringResource(MR.strings.kuro_novel_chapter_empty))
+        }
+        val file = tmpDir.findFile(NovelChapterLoader.TEXT_FILE_NAME)
+            ?: tmpDir.createFile(NovelChapterLoader.TEXT_FILE_NAME)!!
+        file.openOutputStream().use { it.write(html.toByteArray()) }
+        return images.mapIndexed { index, imageUrl -> Page(index, "", imageUrl, musicKey = null) }
     }
 
     private suspend fun isSecret(manga: Manga): Boolean {
@@ -728,6 +751,9 @@ class Downloader(
         download: Download,
         tmpDir: UniFile,
     ): Boolean {
+        // An image missing from the text is no reason to go without the text
+        if (download.source is NovelSource) return tmpDir.findFile(NovelChapterLoader.TEXT_FILE_NAME) != null
+
         // Page list hasn't been initialized
         val downloadPageCount = download.pages?.size ?: return false
 

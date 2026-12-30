@@ -71,29 +71,24 @@ enum class ReadingMode(
 
         fun fromPreference(preference: Int?): ReadingMode = entries.find { it.flagValue == preference } ?: DEFAULT
 
-        fun isPagerType(preference: Int): Boolean {
-            val mode = fromPreference(preference)
-            return mode.type is ViewerType.Pager
-        }
-
-        fun toViewer(preference: Int?, activity: ReaderActivity): Viewer {
+        fun toViewer(readingMode: ReadingMode, activity: ReaderActivity): Viewer {
             if (activity.appGraph.basePreferences.highQualityRenderer.get()) {
-                return when (fromPreference(preference)) {
+                return when (readingMode) {
                     LEFT_TO_RIGHT -> WebGpuViewer(activity, isReversed = false, isVertical = false)
                     RIGHT_TO_LEFT -> WebGpuViewer(activity, isReversed = true, isVertical = false)
                     VERTICAL -> WebGpuViewer(activity, isReversed = false, isVertical = true)
                     WEBTOON -> WebGpuViewerContinuous(activity, useGap = false)
                     CONTINUOUS_VERTICAL -> WebGpuViewerContinuous(activity, useGap = true)
-                    DEFAULT -> throw IllegalStateException("Preference value must be resolved: $preference")
+                    DEFAULT -> throw IllegalStateException("The default must be resolved")
                 }
             }
-            return when (fromPreference(preference)) {
+            return when (readingMode) {
                 LEFT_TO_RIGHT -> L2RPagerViewer(activity)
                 RIGHT_TO_LEFT -> R2LPagerViewer(activity)
                 VERTICAL -> VerticalPagerViewer(activity)
                 WEBTOON -> WebtoonViewer(activity)
                 CONTINUOUS_VERTICAL -> WebtoonViewer(activity, isContinuous = false)
-                DEFAULT -> throw IllegalStateException("Preference value must be resolved: $preference")
+                DEFAULT -> throw IllegalStateException("The default must be resolved")
             }
         }
     }

@@ -12,9 +12,7 @@ import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import tachiyomi.domain.manga.model.MangaStatus
-import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Badge
-import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 internal fun DownloadsBadge(count: Int) {
@@ -24,13 +22,6 @@ internal fun DownloadsBadge(count: Int) {
             color = MaterialTheme.colorScheme.tertiary,
             textColor = MaterialTheme.colorScheme.onTertiary,
         )
-    }
-}
-
-@Composable
-internal fun NewChaptersBadge(isNew: Boolean) {
-    if (isNew) {
-        Badge(text = stringResource(MR.strings.kuro_library_new))
     }
 }
 

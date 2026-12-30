@@ -12,10 +12,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.model.AppFont
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.domain.ui.model.KuroLogo
+import eu.kanade.presentation.kuro.LocalGlassEnabled
+import eu.kanade.presentation.kuro.LocalKuroLogo
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import eu.kanade.presentation.theme.colorscheme.CatppuccinColorScheme
 import eu.kanade.presentation.theme.colorscheme.CrimsonColorScheme
+import eu.kanade.presentation.theme.colorscheme.EverforestColorScheme
 import eu.kanade.presentation.theme.colorscheme.GreenAppleColorScheme
+import eu.kanade.presentation.theme.colorscheme.GruvboxColorScheme
+import eu.kanade.presentation.theme.colorscheme.KanagawaColorScheme
 import eu.kanade.presentation.theme.colorscheme.KuroColorScheme
 import eu.kanade.presentation.theme.colorscheme.LavenderColorScheme
 import eu.kanade.presentation.theme.colorscheme.MidnightDuskColorScheme
@@ -23,6 +29,7 @@ import eu.kanade.presentation.theme.colorscheme.MonetColorScheme
 import eu.kanade.presentation.theme.colorscheme.MonetCompatColorScheme
 import eu.kanade.presentation.theme.colorscheme.MonochromeColorScheme
 import eu.kanade.presentation.theme.colorscheme.NordColorScheme
+import eu.kanade.presentation.theme.colorscheme.RosePineColorScheme
 import eu.kanade.presentation.theme.colorscheme.SakuraColorScheme
 import eu.kanade.presentation.theme.colorscheme.StrawberryColorScheme
 import eu.kanade.presentation.theme.colorscheme.SumiColorScheme
@@ -52,12 +59,14 @@ fun TachiyomiTheme(
     val selectedCustomColor by uiPreferences.customThemeColor.collectAsState()
     val selectedFont by uiPreferences.appFont.collectAsState()
     val selectedMotion by uiPreferences.kuroMotionEnabled.collectAsState()
+    val selectedGlass by uiPreferences.glass.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: selectedTheme,
         isAmoled = amoled ?: selectedAmoled,
         customSeedColor = customSeedColor ?: selectedCustomColor,
         appFont = appFont ?: selectedFont,
         kuroMotion = selectedMotion,
+        glass = selectedGlass,
         content = content,
     )
 }
@@ -70,7 +79,7 @@ fun TachiyomiPreviewTheme(
     appFont: AppFont = AppFont.DEFAULT,
     kuroMotion: Boolean = true,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, kuroMotion, content)
+) = BaseTachiyomiTheme(appTheme, isAmoled, customSeedColor, appFont, kuroMotion, glass = true, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
@@ -79,6 +88,7 @@ private fun BaseTachiyomiTheme(
     customSeedColor: Int,
     appFont: AppFont,
     kuroMotion: Boolean,
+    glass: Boolean,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -95,6 +105,8 @@ private fun BaseTachiyomiTheme(
     val typography = remember(appFont) { kuroTypography(appFont) }
     CompositionLocalProvider(
         LocalKuroMotionEnabled provides kuroMotion,
+        LocalGlassEnabled provides glass,
+        LocalKuroLogo provides KuroLogo.of(appTheme, accent = colorScheme.primary),
     ) {
         if (typography != null) {
             MaterialExpressiveTheme(
@@ -111,7 +123,7 @@ private fun BaseTachiyomiTheme(
     }
 }
 
-private fun getThemeColorScheme(
+internal fun getThemeColorScheme(
     context: Context,
     appTheme: AppTheme,
     isDark: Boolean,
@@ -138,6 +150,10 @@ private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.DEFAULT to TachiyomiColorScheme,
     AppTheme.CATPPUCCIN to CatppuccinColorScheme,
     AppTheme.TOKYONIGHT to TokyoNightColorScheme,
+    AppTheme.KANAGAWA to KanagawaColorScheme,
+    AppTheme.ROSE_PINE to RosePineColorScheme,
+    AppTheme.GRUVBOX to GruvboxColorScheme,
+    AppTheme.EVERFOREST to EverforestColorScheme,
     AppTheme.GREEN_APPLE to GreenAppleColorScheme,
     AppTheme.LAVENDER to LavenderColorScheme,
     AppTheme.MIDNIGHT_DUSK to MidnightDuskColorScheme,

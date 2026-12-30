@@ -8,6 +8,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
@@ -48,7 +49,7 @@ class MigrateSearchViewModel(
         fun create(mangaId: Long): MigrateSearchViewModel
     }
 
-    private val migrationSources by lazy { sourcePreferences.migrationSources.get() }
+    private var migrationSources = emptyList<Long>()
 
     override val sortComparator = { map: Map<Source, SearchItemResult> ->
         compareBy<Source>(
@@ -60,6 +61,7 @@ class MigrateSearchViewModel(
     init {
         viewModelScope.launch {
             val manga = getManga.await(mangaId)!!
+            migrationSources = sourcePreferences.migrationSources(KuroContentType.of(manga.source)).get()
             updateState {
                 it.copy(
                     from = manga,

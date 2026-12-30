@@ -12,6 +12,25 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Your numbers on one page: reading time by week, month and year, days in a row, the hours you read most, and what you read
+- Your sky: every title you read in a month is a moon that fills up as you read it. Tap one to go on reading, look back at other months, or share the sky as a picture
+- Titles you already have are marked in Discover and in search
+- Titles without a cover get a coloured one with their name
+- One search for your library, manhwa and novels together
+- Search inside a chapter of a novel, see how long it still takes at your own pace, and go back to where you were after jumping
+- The last chapter tells you when the next one is likely to come out, and can notify you when it does
+- Find a chapter by its number without leaving the reader, and see a preview of the page while you drag the slider
+- The reader picks a long strip or pages by itself for each title. You can choose another way, for that title only or for all
+- Change the cover of any manhwa or novel in your library: choose a picture from your phone, fit it in the frame, and go back to the original cover whenever you like
+- Home tells you when a new chapter of what you read comes out, and when the next one is likely once you have read everything
+- Eight themes for day and night: Kuro, Catppuccin, Tokyo Night, Kanagawa, Rosé Pine, Gruvbox, Everforest and Nord. The logo and the app icon follow the one you pick
+- Read novels in Kuro. They have their own sources, genres and search, and one switch in Discover and the library moves between comics and novels
+- Add novel sources with one tap, from hundreds of sites in many languages. They keep themselves up to date
+- A reader made for novels: scroll from chapter to chapter without a stop or turn pages, nine page colours, seven fonts, and it opens again at the very line you left. Arabic and other languages each keep their own look
+- Long-press in a novel to select word by word, then copy, replace, search or make a quote card. Cards come in five styles, one of them with a picture of your own that you can blur, in the size of a story or a post
+- Replace a badly translated name, or take out a word, in every novel
+- Download novels to read them offline
+- Find the novel a comic is based on from the menu of its page, and the other way around
 - Find a chapter by its number from the page of a title
 - Set a minimum number of chapters when browsing by genre, for example only titles with 50 chapters or more
 - Narrow a genre down with one tap on the genres that go with it, and sort by popular, latest or top rated
@@ -54,24 +73,29 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Settings are in three groups and show what is chosen under each name. The manhwa reader, the novel reader and translation have their own pages, and what is rarely needed is under Advanced options
+- Downloaded chapters have a download sign, so that they no longer look like read ones
+- A calmer manhwa reader: a glass bar at the bottom with chapters, light, reading mode and more, and one moon that fills up as you read
+- The page of a title gets you to its chapters faster: a short description, then chapters, similar titles and your own reading in tabs
+- Home shows the cover of what you read last with one button to go on, then everything else you are reading, comics and novels together. Finished titles leave the list
+- The bottom bar is calmer and made of glass: covers show through it, and the moon of the logo rises behind the tab you are on. "Glass bars" in Appearance turns the glass off
+- "Pure black dark mode" is now off until you turn it on, so that each theme shows its own background
 - Genres are shown with their own icon and colour instead of covers from your library
 - Give Home, Library and Me new icons that share the moon of the app logo
 - Livelier details: a moon rises as the app opens, waxes while pages load and greets you on empty ones, and badges and the heart move too
-- The Me tab lists everything in two groups, My library and App, and help and support moved into About
+- The Me tab starts with your sky and your goal of the day, with downloads, moments, numbers and settings one tap away. Help and support moved into About
 - Home is shorter: reading history moved to the top bar, and what already has its own page is gone
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
 - Translate the extension store pages into Arabic, and point to adding sources where there are none yet
 - Reading mode and rotation in the reader show what is in use and change with one tap
-- The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
-- The reader light button opens one sheet with brightness, warmth and page colours, and the reader settings no longer repeat what already has its own button
-- Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read
+- The translate button in the reader now shows or hides the floating bubble, which starts hidden. It is under More, together with automatic scrolling, saving and sharing a page
+- The reader light button opens one sheet with brightness, warmth and page colours, and can keep the warm colours for the night
+- Redesign the library: one switch between manhwa and novels, titles with new chapters first, a moon under each cover for how far you have read, and one sheet for sorting, filters and cover size
 - New floating bottom bar, where a moon glides to the tab you open
 - Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
 - Keep new extensions inside Kuro instead of installing each one as an app on your phone
 - Use the K with a moon behind it as the app icon
-- Pick a source from a row of icons in Discover, and manage your sources and extensions on one page
-- Show your reading time, streak, badges and saved moments at the top of Me
-- Put the page slider, the main reader actions and the chapter buttons in one panel
+- Discover shows all your sources together, without repeats, or one of them. Three buttons hold the source, the order and the filters, and each source shows whether it works
 - Use four tabs: Home, Library, Discover and Me. New chapters now open from the library, which also shows everything in one place and how many chapters are left
 - Show what you are reading on Home as large covers you can swipe through
 - Redesign the manga page around its cover, with colors taken from it, quick jumps in long chapter lists and simpler chapter rows
@@ -85,6 +109,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Correct the Arabic wording across the app and translate what was still in English
 - Find 29 more genres, such as reincarnation, vampires, cooking and villainess, on sources in more languages
 - Update extensions on their own when Kuro opens on Wi-Fi, and offer the rest in one card in Discover
 - Make source icons fill their place in Discover instead of looking small
@@ -98,6 +123,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Scroll smoothly with the volume and arrow keys in long strip, and keep scrolling while one is held ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Removed
+- Achievements and badges
 - The pink folder badge on titles from the local source
 - The setting that switched back to the old look
 - Changing brightness and volume by swiping along the edges of the reader, and the reader presets
@@ -108,6 +134,11 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Remove the "Refresh library covers" advanced setting, since a library update with "Automatically refresh metadata" turned on does the same ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Fixed
+- Novel sources that took Kuro for a robot, such as Galaxy Novels, open again, and many others that failed to load now work
+- Novels no longer show up without chapters because of how their site writes dates
+- The chapters of a long novel appear while the rest are still loading, instead of all at the end
+- When the chapters of a title can't be loaded, its page says why and lets you try again
+- Sources get more time to answer in Discover, so a slow phone or connection no longer ends in "Request timed out"
 - Arabic screens no longer mix two kinds of digits
 - Restore Up Next, page bookmarks and moments to the right manga on another device, from both backups and the Vault
 - Keep the Goal Crusher badge once it is earned

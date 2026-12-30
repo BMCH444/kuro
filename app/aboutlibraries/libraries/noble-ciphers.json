@@ -1,0 +1,15 @@
+{
+  "uniqueId": "npm:@noble/ciphers",
+  "artifactVersion": "2.2.0",
+  "name": "@noble/ciphers",
+  "description": "Copyright (c) 2022 Paul Miller (https://paulmillr.com)",
+  "website": "https://github.com/paulmillr/noble-ciphers",
+  "developers": [
+    {
+      "name": "Paul Miller (https://paulmillr.com)"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

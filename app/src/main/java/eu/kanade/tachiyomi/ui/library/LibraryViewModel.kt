@@ -16,8 +16,9 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.SetReadStatus
+import eu.kanade.domain.kuro.KuroContentType
 import eu.kanade.domain.manga.interactor.UpdateManga
-import eu.kanade.presentation.library.LibrarySettingsPage
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.tachiyomi.core.security.KuroSecretShelfManager
@@ -72,6 +73,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.domain.source.model.legacyLang
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracksPerManga
@@ -79,7 +81,6 @@ import tachiyomi.domain.track.model.Track
 import tachiyomi.source.local.isLocal
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 @Inject
 @ViewModelKey
@@ -103,6 +104,7 @@ class LibraryViewModel(
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
     private val kuroSecretShelfManager: KuroSecretShelfManager,
+    private val sourcePreferences: SourcePreferences,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -163,7 +165,13 @@ class LibraryViewModel(
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
-    ) { searchQuery, (categories, wholeLibrarySort), favorites, (tracksMap, trackingFilters), itemPreferences ->
+    ) {
+            searchQuery,
+            (categories, wholeLibrarySort),
+            (contentType, favorites),
+            (tracksMap, trackingFilters),
+            itemPreferences,
+        ->
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
@@ -178,6 +186,7 @@ class LibraryViewModel(
 
         LibraryData(
             isInitialized = true,
+            contentType = contentType,
             showSystemCategory = showSystemCategory,
             categories = categories,
             wholeLibrarySort = wholeLibrarySort,
@@ -218,6 +227,11 @@ class LibraryViewModel(
         )
     }
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), State())
+
+    fun selectContentType(contentType: KuroContentType) {
+        clearSelection()
+        sourcePreferences.kuroContentType.set(contentType)
+    }
 
     private data class DisplayPreferences(
         val showCategoryTabs: Boolean,
@@ -390,19 +404,22 @@ class LibraryViewModel(
         }
 
         return mapValues { (key, value) ->
-            if (key.sort.type == LibrarySort.Type.Random) {
-                return@mapValues value.shuffled(Random(libraryPreferences.randomSortSeed.get()))
-            }
-
             val manga = value.mapNotNull { favoritesById[it] }
+            if (key.sort.type == LibrarySort.Type.Random) {
+                return@mapValues manga.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+                    .withNewChaptersFirst()
+                    .map { it.id }
+            }
 
             val comparator = key.sort.comparator()
                 .let { if (key.sort.isAscending) it else it.reversed() }
                 .thenComparator(sortAlphabetically)
 
-            manga.sortedWith(comparator).map { it.id }
+            manga.sortedWith(comparator).withNewChaptersFirst().map { it.id }
         }
     }
+
+    private fun List<LibraryItem>.withNewChaptersFirst() = sortedByDescending { it.hasNewChapters }
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
@@ -437,19 +454,24 @@ class LibraryViewModel(
         }
     }
 
-    private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
+    private fun getFavoritesFlow(): Flow<Pair<KuroContentType?, List<LibraryItem>>> {
         return combine(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
             kuroSecretShelfManager.filterState,
-        ) { rawLibraryManga, preferences, _, stealth ->
-            val libraryManga = rawLibraryManga.filterNot { stealth.isHidden(it.id, it.categories) }
+            sourcePreferences.kuroContentType.changes(),
+        ) { rawLibraryManga, preferences, _, stealth, selectedType ->
+            val visibleManga = rawLibraryManga.filterNot { stealth.isHidden(it.id, it.categories) }
+            val contentType = selectedType.takeIf { visibleManga.any { isNovelSource(it.manga.source) } }
+            val libraryManga = visibleManga.filter {
+                (contentType ?: KuroContentType.COMICS).includes(it.manga.source)
+            }
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStub(it) }
             val downloadCounts = downloadManager.getDownloadCounts(libraryManga.map { it.manga })
-            libraryManga.map { manga ->
+            contentType to libraryManga.map { manga ->
                 val source = sources.getValue(manga.manga.source)
                 val downloadCount = downloadCounts.getValue(manga.id)
                 LibraryItem(
@@ -645,8 +667,8 @@ class LibraryViewModel(
         return state.getItemsForCategoryId(state.activeCategory?.id).randomOrNull()
     }
 
-    fun showSettingsDialog(page: LibrarySettingsPage = LibrarySettingsPage.Filter) {
-        dialog.update { Dialog.SettingsSheet(page) }
+    fun showSettingsDialog() {
+        dialog.update { Dialog.SettingsSheet }
     }
 
     private data class LastSelection(val categoryId: Long, val mangaId: Long)
@@ -776,7 +798,7 @@ class LibraryViewModel(
     }
 
     sealed interface Dialog {
-        data class SettingsSheet(val page: LibrarySettingsPage) : Dialog
+        data object SettingsSheet : Dialog
         data class ChangeCategory(
             val manga: List<Manga>,
             val initialSelection: List<CheckboxState<Category>>,
@@ -805,6 +827,8 @@ class LibraryViewModel(
     @Immutable
     data class LibraryData(
         val isInitialized: Boolean = false,
+        /** The side being shown. Null while the library has no novels, as there is nothing to choose then. */
+        val contentType: KuroContentType? = null,
         val showSystemCategory: Boolean = false,
         val categories: List<Category> = emptyList(),
         val wholeLibrarySort: LibrarySort = LibrarySort.default,
@@ -813,12 +837,6 @@ class LibraryViewModel(
         val loggedInTrackerIds: Set<Long> = emptySet(),
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
-
-        val newestUpdate by lazy {
-            favorites
-                .filter { it.newChaptersAt != null }
-                .maxByOrNull { it.newChaptersAt ?: Instant.DISTANT_PAST }
-        }
     }
 
     @Immutable
