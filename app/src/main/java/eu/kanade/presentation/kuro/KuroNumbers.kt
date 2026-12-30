@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -258,6 +260,7 @@ private fun TimeBars(bars: List<KuroStatsBar>, onSelectBar: (KuroStatsBar) -> Un
                     val share = if (longest > 0) bar.durationMillis / longest.toFloat() else 0f
                     Box(
                         modifier = Modifier
+                            .widthIn(max = 44.dp)
                             .fillMaxWidth(BAR_WIDTH)
                             .fillMaxHeight(share.coerceAtLeast(EMPTY_BAR))
                             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
@@ -274,6 +277,7 @@ private fun TimeBars(bars: List<KuroStatsBar>, onSelectBar: (KuroStatsBar) -> Un
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     softWrap = false,
+                    textAlign = if (labelEvery == 1) TextAlign.Center else TextAlign.Start,
                     modifier = Modifier.weight(labelled.size.toFloat()),
                 )
             }
