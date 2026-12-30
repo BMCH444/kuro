@@ -112,7 +112,7 @@ fun KuroHeroCover(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = topPadding)
-                    .fillMaxWidth(0.36f),
+                    .fillMaxWidth(0.28f),
             )
         }
     }
