@@ -59,6 +59,7 @@ import eu.kanade.presentation.manga.components.ChapterHeader
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.manga.components.KuroChapterFinder
 import eu.kanade.presentation.manga.components.KuroChapterRangeRow
+import eu.kanade.presentation.manga.components.KuroChaptersFailed
 import eu.kanade.presentation.manga.components.KuroMangaHero
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
@@ -502,6 +503,8 @@ private fun MangaScreenSmallImpl(
                         )
                     }
 
+                    kuroChaptersFailed(state, onRefresh, onWebViewClicked)
+
                     if (chapterRanges.isNotEmpty()) {
                         item(
                             key = MangaScreenItem.KURO_CHAPTER_RANGES,
@@ -796,6 +799,8 @@ fun MangaScreenLargeImpl(
                                 )
                             }
 
+                            kuroChaptersFailed(state, onRefresh, onWebViewClicked)
+
                             sharedChapterItems(
                                 manga = state.manga,
                                 chapters = listItem,
@@ -913,6 +918,21 @@ private fun LazyListScope.kuroMangaExtras(
                 onClickSimilarManga = onClickSimilarManga,
             )
         }
+    }
+}
+
+private fun LazyListScope.kuroChaptersFailed(
+    state: MangaViewModel.State.Success,
+    onRetry: () -> Unit,
+    onOpenWebView: (() -> Unit)?,
+) {
+    val error = state.refreshError ?: return
+    if (state.chapters.isNotEmpty()) return
+    item(
+        key = MangaScreenItem.KURO_CHAPTERS_FAILED,
+        contentType = MangaScreenItem.KURO_CHAPTERS_FAILED,
+    ) {
+        KuroChaptersFailed(error, onRetry, onOpenWebView)
     }
 }
 

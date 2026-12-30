@@ -168,7 +168,7 @@ class NovelPluginRuntime internal constructor(
     }
 }
 
-class NovelPluginException(message: String) : IOException(message)
+class NovelPluginException(override val message: String) : IOException(message)
 
 @Serializable
 private data class CallResult(val value: JsonElement = JsonNull, val error: CallError? = null)

@@ -222,7 +222,7 @@ class MangaViewModel(
     )
     val smartDownloadState: StateFlow<KuroMangaSmartDownloadState> = _smartDownloadState.asStateFlow()
 
-    private val isRefreshingData = MutableStateFlow(false)
+    private val refresh = MutableStateFlow(Refresh())
 
     private val downloadStates = MutableStateFlow(emptyMap<Long, Download.State>())
 
@@ -382,13 +382,13 @@ class MangaViewModel(
             ),
             ::Triple,
         ),
-        combine(dialog, isRefreshingData, basePreferences.downloadedOnly.changes(), ::Triple),
+        combine(dialog, refresh, basePreferences.downloadedOnly.changes(), ::Triple),
     ) {
             mangaAndChapters,
             (availableScanlators, excludedScanlators),
             (trackingCount, hasLoggedInTrackers),
             (selectedIds, downloads, kuroExtras),
-            (dialog, isRefreshingData, downloadedOnly),
+            (dialog, refreshState, downloadedOnly),
         ->
         val (kuroMangaStats, kuroRecommendations) = kuroExtras
         State.Success(
@@ -409,7 +409,8 @@ class MangaViewModel(
             excludedScanlators = excludedScanlators,
             trackingCount = trackingCount,
             hasLoggedInTrackers = hasLoggedInTrackers,
-            isRefreshingData = isRefreshingData,
+            isRefreshingData = refreshState.isRunning,
+            refreshError = refreshState.error,
             dialog = dialog,
             hideMissingChapters = hideMissingChapters,
             downloadedOnly = downloadedOnly,
@@ -454,28 +455,24 @@ class MangaViewModel(
 
             // Fetch info-chapters when needed
             if (needRefreshInfo || needRefreshChapter) {
-                isRefreshingData.value = true
                 fetchAllFromSource(
                     manga = manga,
                     manualFetch = false,
                     updateDetails = needRefreshInfo,
                     updateChapters = needRefreshChapter,
                 )
-                isRefreshingData.value = false
             }
         }
     }
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         viewModelScope.launch {
-            isRefreshingData.value = true
             fetchAllFromSource(
                 manga = getMangaAndChapters.awaitManga(mangaId),
                 manualFetch = manualFetch,
                 updateDetails = true,
                 updateChapters = true,
             )
-            isRefreshingData.value = false
         }
     }
 
@@ -485,7 +482,8 @@ class MangaViewModel(
         updateDetails: Boolean,
         updateChapters: Boolean,
     ) {
-        try {
+        refresh.value = Refresh(isRunning = true)
+        val error = try {
             val update = updateMangaFromRemote(
                 source = sourceManager.getOrStub(manga.source),
                 manga = manga,
@@ -498,18 +496,23 @@ class MangaViewModel(
             if (manualFetch) {
                 downloadNewChapters(update.newChapters)
             }
+            null
         } catch (_: CancellationException) {
-            // ignore
+            null
         } catch (e: Exception) {
-            val message = if (e is NoChaptersException) {
+            if (e is NoChaptersException) {
                 context.stringResource(MR.strings.no_chapters_error)
             } else {
                 logcat(LogPriority.ERROR, e)
                 with(context) { e.formattedMessage }
             }
+        }
+        refresh.value = Refresh(error = error)
 
+        // Without any chapters, the error is shown in their place
+        if (error != null && successState?.chapters?.isNotEmpty() == true) {
             viewModelScope.launch {
-                snackbarHostState.showSnackbar(message = message)
+                snackbarHostState.showSnackbar(message = error)
             }
         }
     }
@@ -1293,6 +1296,9 @@ class MangaViewModel(
         val isPriority: Boolean = false,
     )
 
+    /** [error] is why the last refresh failed. */
+    private data class Refresh(val isRunning: Boolean = false, val error: String? = null)
+
     sealed interface State {
         @Immutable
         data object Loading : State
@@ -1309,6 +1315,7 @@ class MangaViewModel(
             val trackingCount: Int = 0,
             val hasLoggedInTrackers: Boolean = false,
             val isRefreshingData: Boolean = false,
+            val refreshError: String? = null,
             val dialog: Dialog? = null,
             val hideMissingChapters: Boolean = false,
             val downloadedOnly: Boolean = false,

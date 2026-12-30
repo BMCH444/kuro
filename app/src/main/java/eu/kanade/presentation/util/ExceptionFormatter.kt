@@ -2,6 +2,7 @@ package eu.kanade.presentation.util
 
 import android.content.Context
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginException
 import eu.kanade.tachiyomi.util.system.isOnline
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.data.source.NoResultsException
@@ -20,6 +21,11 @@ val Throwable.formattedMessage: String
                 } else {
                     context.stringResource(MR.strings.exception_unknown_host, message ?: "")
                 }
+            }
+
+            // A plugin only passes on the text of an error, so being offline can't be told from its type.
+            is NovelPluginException -> {
+                return if (!context.isOnline()) context.stringResource(MR.strings.exception_offline) else message
             }
 
             is NoResultsException -> return context.stringResource(MR.strings.no_results_found)

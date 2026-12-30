@@ -1261,6 +1261,7 @@
     <string name="kuro_genre_min_chapters_label">%1$d+ chapters</string>
     <string name="kuro_genre_min_chapters_slow">Kuro opens each title to count its chapters, so results come more slowly.</string>
     <string name="kuro_chapters_loading">Loading chapters…</string>
+    <string name="kuro_chapters_failed">Could not load the chapters</string>
     <string name="kuro_chapter_find_hint">Find a chapter by its number</string>
     <string name="kuro_chapter_not_found">No chapter with this number</string>
     <string name="kuro_genre_cannot_filter">%1$d can\'t filter by this</string>

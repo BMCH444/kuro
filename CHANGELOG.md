@@ -118,6 +118,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Novel sources that took Kuro for a robot, such as Galaxy Novels, open again, and many others that failed to load now work
 - Novels no longer show up without chapters because of how their site writes dates
 - The chapters of a long novel appear while the rest are still loading, instead of all at the end
+- When the chapters of a title can't be loaded, its page says why and lets you try again
 - Arabic screens no longer mix two kinds of digits
 - Restore Up Next, page bookmarks and moments to the right manga on another device, from both backups and the Vault
 - Keep the Goal Crusher badge once it is earned
