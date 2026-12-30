@@ -119,6 +119,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Novels no longer show up without chapters because of how their site writes dates
 - The chapters of a long novel appear while the rest are still loading, instead of all at the end
 - When the chapters of a title can't be loaded, its page says why and lets you try again
+- Sources get more time to answer in Discover, so a slow phone or connection no longer ends in "Request timed out"
 - Arabic screens no longer mix two kinds of digits
 - Restore Up Next, page bookmarks and moments to the right manga on another device, from both backups and the Vault
 - Keep the Goal Crusher badge once it is earned

@@ -82,6 +82,7 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.Source as CatalogueSource
 import tachiyomi.domain.source.model.Source as DomainSource
 
@@ -117,6 +118,9 @@ sealed interface KuroFeedError {
         }
     }
 }
+
+/** Covers starting the app and a novel source's code on a slow phone, not only the site's answer. */
+private val FEED_TIMEOUT = 60.seconds
 
 private class StorefrontTimeoutException : IllegalStateException()
 
@@ -498,7 +502,7 @@ class KuroBrowseStorefrontViewModel(
         append: Boolean,
     ) {
         try {
-            val result = withTimeoutOrNull(25_000L) {
+            val result = withTimeoutOrNull(FEED_TIMEOUT) {
                 withContext(Dispatchers.IO) { catalogue.getPopularManga(page) }
             } ?: throw StorefrontTimeoutException()
 
@@ -553,7 +557,7 @@ class KuroBrowseStorefrontViewModel(
         append: Boolean,
     ) {
         try {
-            val result = withTimeoutOrNull(25_000L) {
+            val result = withTimeoutOrNull(FEED_TIMEOUT) {
                 withContext(Dispatchers.IO) { catalogue.getLatestUpdates(page) }
             } ?: throw StorefrontTimeoutException()
 
@@ -609,7 +613,7 @@ class KuroBrowseStorefrontViewModel(
         append: Boolean,
     ) {
         try {
-            val result = withTimeoutOrNull(25_000L) {
+            val result = withTimeoutOrNull(FEED_TIMEOUT) {
                 withContext(Dispatchers.IO) { catalogue.getSearchManga(page, "", filters) }
             } ?: throw StorefrontTimeoutException()
 
