@@ -1,6 +1,5 @@
 package eu.kanade.presentation.kuro
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -182,6 +181,50 @@ fun KuroLikeDislikeRow(
 }
 
 @Composable
+fun KuroRatingCard(
+    userRating: Int,
+    isLiked: Boolean,
+    isDisliked: Boolean,
+    onSelectRating: (Int) -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleDislike: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(MR.strings.kuro_rec_your_rating),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                KuroStarRatingBar(
+                    rating = userRating,
+                    onSelectRating = onSelectRating,
+                )
+                KuroLikeDislikeRow(
+                    isLiked = isLiked,
+                    isDisliked = isDisliked,
+                    onToggleLike = onToggleLike,
+                    onToggleDislike = onToggleDislike,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun KuroMangaRecommendationSection(
     userRating: Int,
     isLiked: Boolean,
@@ -199,43 +242,15 @@ fun KuroMangaRecommendationSection(
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = stringResource(MR.strings.kuro_rec_your_rating),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    KuroStarRatingBar(
-                        rating = userRating,
-                        onSelectRating = onSelectRating,
-                    )
-                    KuroLikeDislikeRow(
-                        isLiked = isLiked,
-                        isDisliked = isDisliked,
-                        onToggleLike = onToggleLike,
-                        onToggleDislike = onToggleDislike,
-                    )
-                }
-            }
-        }
+        KuroRatingCard(
+            userRating = userRating,
+            isLiked = isLiked,
+            isDisliked = isDisliked,
+            onSelectRating = onSelectRating,
+            onToggleLike = onToggleLike,
+            onToggleDislike = onToggleDislike,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
 
         if (similarManga.isNotEmpty()) {
             Text(

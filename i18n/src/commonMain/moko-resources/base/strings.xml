@@ -1135,6 +1135,17 @@
     <string name="kuro_font_serif">Serif</string>
     <string name="kuro_tab_home">Home</string>
     <string name="kuro_home_customize">Customize Home</string>
+    <string name="kuro_cover_change">Change cover</string>
+    <string name="kuro_cover_change_hint">Use any picture from your phone as the cover.</string>
+    <string name="kuro_cover_needs_library">Add this work to your library first to change its cover.</string>
+    <string name="kuro_cover_restore">Restore original cover</string>
+    <string name="kuro_picture_choose">Choose a picture</string>
+    <string name="kuro_picture_crop_hint">Drag and pinch to fit the picture in the frame</string>
+    <string name="kuro_picture_unreadable">This picture couldn't be opened</string>
+    <string name="kuro_work_tab_similar">Similar</string>
+    <string name="kuro_work_tab_reading">Your reading</string>
+    <string name="kuro_description_more">More</string>
+    <string name="kuro_description_less">Less</string>
     <string name="kuro_home_goal_done">Goal reached, well done!</string>
     <string name="kuro_home_unread_count">%1$d unread</string>
     <string name="kuro_home_novel_position">Novel, %1$s</string>

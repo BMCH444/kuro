@@ -890,6 +890,17 @@
     <string name="kuro_font_serif">Serif</string>
     <string name="kuro_tab_home">الرئيسية</string>
     <string name="kuro_home_customize">تخصيص الرئيسية</string>
+    <string name="kuro_cover_change">تغيير الغلاف</string>
+    <string name="kuro_cover_change_hint">اختر أي صورة من هاتفك لتكون غلافًا.</string>
+    <string name="kuro_cover_needs_library">أضف هذا العمل إلى مكتبتك أولًا لتتمكن من تغيير غلافه.</string>
+    <string name="kuro_cover_restore">استعادة الغلاف الأصلي</string>
+    <string name="kuro_picture_choose">اختيار صورة</string>
+    <string name="kuro_picture_crop_hint">حرّك الصورة وكبّرها حتى تناسب الإطار</string>
+    <string name="kuro_picture_unreadable">تعذّر فتح هذه الصورة</string>
+    <string name="kuro_work_tab_similar">أعمال مشابهة</string>
+    <string name="kuro_work_tab_reading">قراءتك</string>
+    <string name="kuro_description_more">المزيد</string>
+    <string name="kuro_description_less">أقل</string>
     <string name="kuro_home_goal_done">بلغت هدفك، أحسنت!</string>
     <string name="kuro_home_unread_count">%1$d غير مقروء</string>
     <string name="kuro_home_novel_position">رواية، %1$s</string>

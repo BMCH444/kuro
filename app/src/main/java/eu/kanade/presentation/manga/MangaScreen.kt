@@ -2,6 +2,7 @@ package eu.kanade.presentation.manga
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,8 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -53,6 +57,7 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.kuro.KuroMangaRecommendationSection
 import eu.kanade.presentation.kuro.KuroMangaStatsCard
+import eu.kanade.presentation.kuro.KuroRatingCard
 import eu.kanade.presentation.kuro.kuroHeroHeight
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
@@ -61,6 +66,8 @@ import eu.kanade.presentation.manga.components.KuroChapterFinder
 import eu.kanade.presentation.manga.components.KuroChapterRangeRow
 import eu.kanade.presentation.manga.components.KuroChaptersFailed
 import eu.kanade.presentation.manga.components.KuroMangaHero
+import eu.kanade.presentation.manga.components.KuroWorkTab
+import eu.kanade.presentation.manga.components.KuroWorkTabRow
 import eu.kanade.presentation.manga.components.MangaActionRow
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
 import eu.kanade.presentation.manga.components.MangaChapterListItem
@@ -69,6 +76,7 @@ import eu.kanade.presentation.manga.components.MangaReadLabel
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
 import eu.kanade.presentation.manga.components.kuroChapterRanges
+import eu.kanade.presentation.manga.components.kuroSimilarWorks
 import eu.kanade.presentation.manga.components.query
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.readProgressText
@@ -78,6 +86,8 @@ import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.EditNote
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
@@ -120,6 +130,7 @@ fun MangaScreen(
 
     // For cover dialog
     onCoverClicked: () -> Unit,
+    onChangeCoverClicked: () -> Unit,
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
@@ -183,6 +194,7 @@ fun MangaScreen(
             onContinueReading = onContinueReading,
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
+            onChangeCoverClicked = onChangeCoverClicked,
             onShareClicked = onShareClicked,
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
@@ -231,6 +243,7 @@ fun MangaScreen(
             onContinueReading = onContinueReading,
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
+            onChangeCoverClicked = onChangeCoverClicked,
             onShareClicked = onShareClicked,
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
@@ -287,6 +300,7 @@ private fun MangaScreenSmallImpl(
 
     // For cover dialog
     onCoverClicked: () -> Unit,
+    onChangeCoverClicked: () -> Unit,
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
@@ -367,6 +381,7 @@ private fun MangaScreenSmallImpl(
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
+                onClickChangeCover = onChangeCoverClicked,
                 onClickShare = onShareClicked,
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
@@ -425,9 +440,9 @@ private fun MangaScreenSmallImpl(
         ) {
             val layoutDirection = LocalLayoutDirection.current
             val coroutineScope = rememberCoroutineScope()
+            var tab by rememberSaveable { mutableStateOf(KuroWorkTab.CHAPTERS) }
             val density = LocalDensity.current
             val chapterRanges = remember(listItem) { kuroChapterRanges(listItem) }
-            val extrasCount = listOfNotNull(state.kuroMangaStats, state.kuroRecommendations).size
             val totalChaptersCount = state.chapters.size
             val readChaptersCount = remember(state.chapters) {
                 state.chapters.count { it.chapter.read }
@@ -477,7 +492,7 @@ private fun MangaScreenSmallImpl(
                         contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
                     ) {
                         ExpandableMangaDescription(
-                            defaultExpandState = state.isFromSource,
+                            defaultExpandState = false,
                             description = state.manga.description,
                             tagsProvider = { state.manga.genre },
                             notes = state.manga.notes,
@@ -489,65 +504,81 @@ private fun MangaScreenSmallImpl(
                     }
 
                     item(
-                        key = MangaScreenItem.CHAPTER_HEADER,
-                        contentType = MangaScreenItem.CHAPTER_HEADER,
+                        key = MangaScreenItem.KURO_TABS,
+                        contentType = MangaScreenItem.KURO_TABS,
                     ) {
-                        ChapterHeader(
-                            enabled = !isAnySelected,
-                            chapterCount = chapters.size,
-                            missingChapterCount = state.missingChapterCount,
-                            isLoading = state.isLoadingChapters,
-                            onClick = onFilterClicked,
-                            onFindClick = { showChapterFinder = true },
-                            hasFilters = state.filterActive,
-                        )
+                        KuroWorkTabRow(selected = tab, onSelect = { tab = it })
                     }
 
-                    kuroChaptersFailed(state, onRefresh, onWebViewClicked)
+                    when (tab) {
+                        KuroWorkTab.CHAPTERS -> {
+                            item(
+                                key = MangaScreenItem.CHAPTER_HEADER,
+                                contentType = MangaScreenItem.CHAPTER_HEADER,
+                            ) {
+                                ChapterHeader(
+                                    enabled = !isAnySelected,
+                                    chapterCount = chapters.size,
+                                    missingChapterCount = state.missingChapterCount,
+                                    isLoading = state.isLoadingChapters,
+                                    onClick = onFilterClicked,
+                                    onFindClick = { showChapterFinder = true },
+                                    hasFilters = state.filterActive,
+                                )
+                            }
 
-                    if (chapterRanges.isNotEmpty()) {
-                        item(
-                            key = MangaScreenItem.KURO_CHAPTER_RANGES,
-                            contentType = MangaScreenItem.KURO_CHAPTER_RANGES,
-                        ) {
-                            KuroChapterRangeRow(
-                                ranges = chapterRanges,
-                                onClick = { range ->
-                                    val itemsBeforeChapters =
-                                        chapterListState.layoutInfo.totalItemsCount - listItem.size - extrasCount
-                                    val appBarHeight = with(density) { topPadding.roundToPx() }
-                                    coroutineScope.launch {
-                                        chapterListState.scrollToItem(
-                                            index = itemsBeforeChapters + range.index,
-                                            scrollOffset = -appBarHeight,
-                                        )
-                                    }
-                                },
+                            kuroChaptersFailed(state, onRefresh, onWebViewClicked)
+
+                            if (chapterRanges.isNotEmpty()) {
+                                item(
+                                    key = MangaScreenItem.KURO_CHAPTER_RANGES,
+                                    contentType = MangaScreenItem.KURO_CHAPTER_RANGES,
+                                ) {
+                                    KuroChapterRangeRow(
+                                        ranges = chapterRanges,
+                                        onClick = { range ->
+                                            val itemsBeforeChapters =
+                                                chapterListState.layoutInfo.totalItemsCount - listItem.size
+                                            val appBarHeight = with(density) { topPadding.roundToPx() }
+                                            coroutineScope.launch {
+                                                chapterListState.scrollToItem(
+                                                    index = itemsBeforeChapters + range.index,
+                                                    scrollOffset = -appBarHeight,
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+
+                            sharedChapterItems(
+                                manga = state.manga,
+                                chapters = listItem,
+                                isAnyChapterSelected = state.selectedChapters.isNotEmpty(),
+                                chapterSwipeStartAction = chapterSwipeStartAction,
+                                chapterSwipeEndAction = chapterSwipeEndAction,
+                                onChapterClicked = onChapterClicked,
+                                onDownloadChapter = onDownloadChapter,
+                                downloadProgressProvider = downloadProgressProvider,
+                                onChapterSelected = onChapterSelected,
+                                onChapterSwipe = onChapterSwipe,
+                                thumbnailRatio = state.chapterThumbnailRatio,
                             )
                         }
+                        KuroWorkTab.SIMILAR -> kuroSimilarWorks(
+                            works = state.kuroRecommendations?.similarManga.orEmpty(),
+                            isNovel = isNovelSource(state.manga.source),
+                            onClickWork = onClickSimilarManga,
+                            onFindOtherVersion = onFindOtherVersionClicked,
+                        )
+                        KuroWorkTab.READING -> kuroReadingItems(
+                            state = state,
+                            onSelectRating = onSelectKuroRating,
+                            onToggleLike = onToggleKuroLike,
+                            onToggleDislike = onToggleKuroDislike,
+                            onEditNotes = onEditNotesClicked,
+                        )
                     }
-
-                    sharedChapterItems(
-                        manga = state.manga,
-                        chapters = listItem,
-                        isAnyChapterSelected = state.selectedChapters.isNotEmpty(),
-                        chapterSwipeStartAction = chapterSwipeStartAction,
-                        chapterSwipeEndAction = chapterSwipeEndAction,
-                        onChapterClicked = onChapterClicked,
-                        onDownloadChapter = onDownloadChapter,
-                        downloadProgressProvider = downloadProgressProvider,
-                        onChapterSelected = onChapterSelected,
-                        onChapterSwipe = onChapterSwipe,
-                        thumbnailRatio = state.chapterThumbnailRatio,
-                    )
-
-                    kuroMangaExtras(
-                        state = state,
-                        onSelectRating = onSelectKuroRating,
-                        onToggleLike = onToggleKuroLike,
-                        onToggleDislike = onToggleKuroDislike,
-                        onClickSimilarManga = onClickSimilarManga,
-                    )
                 }
             }
         }
@@ -582,6 +613,7 @@ fun MangaScreenLargeImpl(
 
     // For cover dialog
     onCoverClicked: () -> Unit,
+    onChangeCoverClicked: () -> Unit,
 
     // For top action menu
     onShareClicked: (() -> Unit)?,
@@ -653,6 +685,7 @@ fun MangaScreenLargeImpl(
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
+                onClickChangeCover = onChangeCoverClicked,
                 onClickFilter = onFilterButtonClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
@@ -886,37 +919,42 @@ private fun MangaReadButton(
     }
 }
 
-private fun LazyListScope.kuroMangaExtras(
+private fun LazyListScope.kuroReadingItems(
     state: MangaViewModel.State.Success,
     onSelectRating: (Int) -> Unit,
     onToggleLike: () -> Unit,
     onToggleDislike: () -> Unit,
-    onClickSimilarManga: (Long) -> Unit,
+    onEditNotes: () -> Unit,
 ) {
-    state.kuroMangaStats?.let { stats ->
-        item(
-            key = MangaScreenItem.KURO_STATS,
-            contentType = MangaScreenItem.KURO_STATS,
-        ) {
-            KuroMangaStatsCard(stats = stats)
-        }
-    }
-
-    state.kuroRecommendations?.let { rec ->
-        item(
-            key = MangaScreenItem.KURO_RECOMMENDATIONS,
-            contentType = MangaScreenItem.KURO_RECOMMENDATIONS,
-        ) {
-            KuroMangaRecommendationSection(
-                userRating = rec.userRating,
-                isLiked = rec.isLiked,
-                isDisliked = rec.isDisliked,
-                similarManga = rec.similarManga,
-                onSelectRating = onSelectRating,
-                onToggleLike = onToggleLike,
-                onToggleDislike = onToggleDislike,
-                onClickSimilarManga = onClickSimilarManga,
-            )
+    item(
+        key = MangaScreenItem.KURO_READING,
+        contentType = MangaScreenItem.KURO_READING,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.kuroMangaStats?.let { stats ->
+                KuroMangaStatsCard(stats = stats)
+            }
+            state.kuroRecommendations?.let { recommendations ->
+                KuroRatingCard(
+                    userRating = recommendations.userRating,
+                    isLiked = recommendations.isLiked,
+                    isDisliked = recommendations.isDisliked,
+                    onSelectRating = onSelectRating,
+                    onToggleLike = onToggleLike,
+                    onToggleDislike = onToggleDislike,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            TextButton(
+                onClick = onEditNotes,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Icon(imageVector = MaterialSymbols.Rounded.EditNote, contentDescription = null)
+                Text(
+                    text = stringResource(MR.strings.action_notes),
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
     }
 }

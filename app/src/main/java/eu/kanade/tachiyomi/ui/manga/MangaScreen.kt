@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.manga
 
 import android.content.Context
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -26,11 +28,13 @@ import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.kuro.KuroCoverTheme
 import eu.kanade.presentation.kuro.KuroMangaSmartDownloadSheet
+import eu.kanade.presentation.kuro.KuroPictureCropDialog
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
-import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
+import eu.kanade.presentation.manga.components.KuroCoverSheet
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
@@ -193,6 +197,7 @@ fun MangaScreen(
                 performSearch(context, navigator, resultEventBus, successState.manga.source, query, global)
             },
             onCoverClicked = viewModel::showCoverDialog,
+            onChangeCoverClicked = viewModel::showChangeCoverDialog,
             onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
             onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = viewModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
@@ -350,10 +355,6 @@ fun MangaScreen(
                 }
             val manga by vm.state.collectAsStateWithLifecycle()
             if (manga != null) {
-                val getContent = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
-                    if (it == null) return@rememberLauncherForActivityResult
-                    vm.editCover(context, it)
-                }
                 val requestStoragePermission =
                     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                         if (granted) {
@@ -365,7 +366,6 @@ fun MangaScreen(
                 MangaCoverDialog(
                     manga = manga!!,
                     snackbarHostState = vm.snackbarHostState,
-                    isCustomCover = remember(manga) { vm.hasCustomCover() },
                     onShareClick = { vm.shareCover(context) },
                     onSaveClick = {
                         if (context.hasLegacyStoragePermission()) {
@@ -374,17 +374,49 @@ fun MangaScreen(
                             requestStoragePermission.launch(LEGACY_STORAGE_PERMISSION)
                         }
                     },
-                    onEditClick = {
-                        when (it) {
-                            EditCoverAction.EDIT -> getContent.launchOrToast(context, "image/*")
-                            EditCoverAction.DELETE -> vm.deleteCustomCover(context)
-                            EditCoverAction.ADD_TO_LIBRARY -> vm.addToLibraryWarning(context)
-                        }
-                    },
+                    onEditClick = viewModel::showChangeCoverDialog,
                     onDismissRequest = onDismissRequest,
                 )
             } else {
                 LoadingScreen(Modifier.systemBarsPadding())
+            }
+        }
+        MangaViewModel.Dialog.ChangeCover -> {
+            val vm =
+                assistedMetroViewModel<MangaCoverViewModel, MangaCoverViewModel.Factory> {
+                    create(mangaId = mangaId)
+                }
+            val manga by vm.state.collectAsStateWithLifecycle()
+            var picture by rememberSaveable { mutableStateOf<Uri?>(null) }
+            val choosePicture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picture = it }
+            val chosenPicture = picture
+            if (chosenPicture != null) {
+                KuroPictureCropDialog(
+                    picture = chosenPicture,
+                    aspectRatio = MangaCover.Book.ratio,
+                    onCropped = {
+                        vm.editCover(context, it)
+                        onDismissRequest()
+                    },
+                    onDismissRequest = { picture = null },
+                )
+            } else {
+                manga?.let {
+                    KuroCoverSheet(
+                        manga = it,
+                        isCustomCover = remember(it) { vm.hasCustomCover() },
+                        onChoosePicture = { choosePicture.launchOrToast(context, "image/*") },
+                        onRestoreOriginal = {
+                            vm.deleteCustomCover(context)
+                            onDismissRequest()
+                        },
+                        onAddToLibrary = {
+                            onDismissRequest()
+                            viewModel.toggleFavorite()
+                        },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
             }
         }
         is MangaViewModel.Dialog.SetFetchInterval -> {

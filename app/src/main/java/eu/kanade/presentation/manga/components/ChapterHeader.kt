@@ -42,7 +42,7 @@ fun ChapterHeader(
                 enabled = enabled,
                 onClick = onClick,
             )
-            .heightIn(min = 52.dp)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -53,8 +53,8 @@ fun ChapterHeader(
                 } else {
                     pluralStringResource(MR.plurals.manga_num_chapters, count = chapterCount, chapterCount)
                 },
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             if (isLoading) {

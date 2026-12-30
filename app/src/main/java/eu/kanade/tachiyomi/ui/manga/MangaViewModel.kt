@@ -1219,6 +1219,7 @@ class MangaViewModel(
         data object RemoveFromLibrary : Dialog
         data object SettingsSheet : Dialog
         data object FullCover : Dialog
+        data object ChangeCover : Dialog
         data object SmartDownload : Dialog
     }
 
@@ -1266,6 +1267,10 @@ class MangaViewModel(
 
     fun showCoverDialog() {
         dialog.value = Dialog.FullCover
+    }
+
+    fun showChangeCoverDialog() {
+        dialog.value = Dialog.ChangeCover
     }
 
     fun showMigrateDialog(duplicate: Manga) {
