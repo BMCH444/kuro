@@ -872,6 +872,8 @@
     <string name="theme_gruvbox">جمر</string>
     <string name="theme_everforest">غابة</string>
     <string name="theme_others">سمات أخرى</string>
+    <string name="pref_kuro_glass">أشرطة زجاجية</string>
+    <string name="pref_kuro_glass_summary">تظهر الأغلفة من خلف الأشرطة والأزرار العائمة بشكل ضبابي</string>
     <string name="pref_kuro_launcher_icon">تلوين أيقونة التطبيق حسب السمة</string>
     <string name="pref_kuro_launcher_icon_summary">تتغير بعد الخروج من Kuro. في بعض الهواتف قد تختفي الأيقونة من الشاشة الرئيسية، ويمكنك إعادتها من قائمة التطبيقات</string>
     <string name="theme_crimson">Kuro القرمزي</string>

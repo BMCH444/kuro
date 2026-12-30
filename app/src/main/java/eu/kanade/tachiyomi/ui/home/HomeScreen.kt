@@ -1,8 +1,5 @@
 package eu.kanade.tachiyomi.ui.home
 
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +9,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailDefaults
@@ -29,11 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -41,8 +31,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
-import eu.kanade.presentation.util.rememberAnimatedVectorPainter
-import eu.kanade.tachiyomi.R
+import eu.kanade.presentation.kuro.glassSource
+import eu.kanade.presentation.kuro.rememberGlassBackdrop
 import eu.kanade.tachiyomi.ui.browse.BrowseShowExtensionsEvent
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.kuro.KuroHomeTab
@@ -77,55 +67,42 @@ sealed interface TopLevelRoute : NavKey {
         get() = "TabReselectEvent:$this"
 
     @Composable
-    fun options(isSelected: Boolean): TabOptions
+    fun options(): TabOptions
 
     @Serializable
     data object Home : TopLevelRoute {
         @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val iconRes = if (isSelected) R.drawable.ic_nav_home_filled else R.drawable.ic_nav_home
-            return TabOptions(
-                title = stringResource(MR.strings.kuro_tab_home),
-                icon = painterResource(iconRes),
-            )
-        }
+        override fun options() = TabOptions(
+            title = stringResource(MR.strings.kuro_tab_home),
+            icon = KuroNavigationIcon.HOME,
+        )
     }
 
     @Serializable
     data object Library : TopLevelRoute {
         @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val iconRes = if (isSelected) R.drawable.ic_nav_library_filled else R.drawable.ic_nav_library
-            return TabOptions(
-                title = stringResource(MR.strings.label_library),
-                icon = painterResource(iconRes),
-            )
-        }
+        override fun options() = TabOptions(
+            title = stringResource(MR.strings.label_library),
+            icon = KuroNavigationIcon.LIBRARY,
+        )
     }
 
     @Serializable
     data object Browse : TopLevelRoute {
         @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter)
-            val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit)
-            return TabOptions(
-                title = stringResource(MR.strings.kuro_tab_discover),
-                icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
-            )
-        }
+        override fun options() = TabOptions(
+            title = stringResource(MR.strings.kuro_tab_discover),
+            icon = KuroNavigationIcon.DISCOVER,
+        )
     }
 
     @Serializable
     data object More : TopLevelRoute {
         @Composable
-        override fun options(isSelected: Boolean): TabOptions {
-            val iconRes = if (isSelected) R.drawable.ic_nav_me_filled else R.drawable.ic_nav_me
-            return TabOptions(
-                title = stringResource(MR.strings.kuro_tab_me),
-                icon = painterResource(iconRes),
-            )
-        }
+        override fun options() = TabOptions(
+            title = stringResource(MR.strings.kuro_tab_me),
+            icon = KuroNavigationIcon.ME,
+        )
     }
 }
 
@@ -167,16 +144,20 @@ fun HomeScreen() {
             }
         }
     } else {
+        val backdrop = rememberGlassBackdrop()
         Box {
-            CompositionLocalProvider(
-                LocalFloatingBarHeight provides if (isBarVisible) KuroNavigationBarHeight else 0.dp,
-            ) {
-                HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
+            Box(modifier = Modifier.glassSource(backdrop)) {
+                CompositionLocalProvider(
+                    LocalFloatingBarHeight provides if (isBarVisible) KuroNavigationBarHeight else 0.dp,
+                ) {
+                    HomeTabNavigatorDisplay(tabNavigator = tabNavigator)
+                }
             }
             KuroNavigationBar(
                 tabs = TABS,
                 selectedTab = selectedTab,
                 isVisible = isBarVisible,
+                backdrop = backdrop,
                 badge = { tabBadge(it) },
                 onClickTab = onClickTab,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -258,27 +239,11 @@ private fun RailItem(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
-    val options = tab.options(isSelected)
-    val badge = tabBadge(tab)
+    val options = tab.options()
     NavigationRailItem(
         selected = isSelected,
         onClick = onClick,
-        icon = {
-            BadgedBox(
-                badge = {
-                    if (badge != null) {
-                        Badge {
-                            Text(
-                                text = badge.text,
-                                modifier = Modifier.semantics { contentDescription = badge.description },
-                            )
-                        }
-                    }
-                },
-            ) {
-                Icon(painter = options.icon, contentDescription = null)
-            }
-        },
+        icon = { TabIcon(options = options, isSelected = isSelected, badge = tabBadge(tab)) },
         label = { Text(text = options.title, maxLines = 1) },
     )
 }
@@ -312,7 +277,7 @@ data class ShowBottomNavEvent(val visible: Boolean)
 
 data class TabOptions(
     val title: String,
-    val icon: Painter,
+    val icon: KuroNavigationIcon,
 )
 
 private val spec = materialFadeThroughIn(

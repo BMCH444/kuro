@@ -62,6 +62,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- The bottom bar is calmer and made of glass: covers show through it, and the moon of the logo rises behind the tab you are on. "Glass bars" in Appearance turns the glass off
 - "Pure black dark mode" is now off until you turn it on, so that each theme shows its own background
 - Genres are shown with their own icon and colour instead of covers from your library
 - Give Home, Library and Me new icons that share the moon of the app logo

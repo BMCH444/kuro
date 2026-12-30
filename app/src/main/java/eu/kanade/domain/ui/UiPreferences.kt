@@ -35,6 +35,8 @@ class UiPreferences(
 
     val kuroMotionEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_motion_enabled", true)
 
+    val glass: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_glass", true)
+
     val launcherIconFollowsTheme: Preference<Boolean> = preferenceStore.getBoolean(
         "pref_kuro_launcher_icon_follows_theme",
         true,

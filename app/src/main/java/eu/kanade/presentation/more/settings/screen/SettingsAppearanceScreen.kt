@@ -98,6 +98,11 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     visible = themeMode != ThemeMode.LIGHT,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.glass,
+                    title = stringResource(MR.strings.pref_kuro_glass),
+                    subtitle = stringResource(MR.strings.pref_kuro_glass_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.launcherIconFollowsTheme,
                     title = stringResource(MR.strings.pref_kuro_launcher_icon),
                     subtitle = stringResource(MR.strings.pref_kuro_launcher_icon_summary),

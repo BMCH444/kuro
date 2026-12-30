@@ -1117,6 +1117,8 @@
     <string name="theme_gruvbox">Gruvbox</string>
     <string name="theme_everforest">Everforest</string>
     <string name="theme_others">More themes</string>
+    <string name="pref_kuro_glass">Glass bars</string>
+    <string name="pref_kuro_glass_summary">Bars and buttons that float over covers let them show through, blurred</string>
     <string name="pref_kuro_launcher_icon">Match the app icon to the theme</string>
     <string name="pref_kuro_launcher_icon_summary">Changes after you leave Kuro. On some phones the icon then disappears from the home screen, and you can put it back from the list of apps</string>
     <string name="theme_crimson">Kuro Crimson</string>
