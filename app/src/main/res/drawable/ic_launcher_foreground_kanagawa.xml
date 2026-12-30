@@ -9,7 +9,7 @@
         android:translateX="17.28"
         android:translateY="23.06">
         <path
-            android:fillColor="#8B45F0"
+            android:fillColor="#B27A12"
             android:pathData="M58,13a29,29 0,1 1,0 58a29,29 0,1 1,0 -58z" />
         <path
             android:fillColor="#FFFFFF"

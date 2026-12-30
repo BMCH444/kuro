@@ -568,7 +568,7 @@
 
     <!--== Splash Theme ==-->
     <style name="Theme.Tachiyomi.SplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="windowSplashScreenAnimationDuration">450</item>
         <item name="windowSplashScreenBackground">@color/splash</item>
         <item name="postSplashScreenTheme">@style/Theme.Tachiyomi</item>
@@ -576,6 +576,41 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.Catppuccin">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_catppuccin</item>
+        <item name="windowSplashScreenBackground">@color/logo_catppuccin</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.TokyoNight">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_tokyonight</item>
+        <item name="windowSplashScreenBackground">@color/logo_tokyonight</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.Kanagawa">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_kanagawa</item>
+        <item name="windowSplashScreenBackground">@color/logo_kanagawa</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.RosePine">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_rosepine</item>
+        <item name="windowSplashScreenBackground">@color/logo_rosepine</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.Gruvbox">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_gruvbox</item>
+        <item name="windowSplashScreenBackground">@color/logo_gruvbox</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.Everforest">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_everforest</item>
+        <item name="windowSplashScreenBackground">@color/logo_everforest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.SplashScreen.Nord">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground_nord</item>
+        <item name="windowSplashScreenBackground">@color/logo_nord</item>
     </style>
 
 </resources>

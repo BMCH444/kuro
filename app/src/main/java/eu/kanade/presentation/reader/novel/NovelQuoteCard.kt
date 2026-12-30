@@ -1,7 +1,6 @@
 package eu.kanade.presentation.reader.novel
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -64,7 +62,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.tachiyomi.R
+import eu.kanade.presentation.kuro.KuroMark
 import eu.kanade.tachiyomi.novel.reader.NovelFont
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.Quote
 import kotlinx.coroutines.launch
@@ -286,11 +284,7 @@ private fun QuoteCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_kuro_mark),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
+            KuroMark(size = 24.dp)
             Text(
                 text = stringResource(MR.strings.app_name),
                 color = colors.text.copy(alpha = 0.8f),

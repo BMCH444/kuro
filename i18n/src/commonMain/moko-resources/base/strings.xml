@@ -1110,8 +1110,15 @@
     <string name="donationCampaign.dismiss">Dismiss</string>
 
     <!-- Kuro Phase 1 -->
-    <string name="theme_kuro">Kuro Purple</string>
+    <string name="theme_kuro">Kuro</string>
     <string name="theme_sakura">Kuro Sakura</string>
+    <string name="theme_kanagawa">Kanagawa</string>
+    <string name="theme_rosepine">Rosé Pine</string>
+    <string name="theme_gruvbox">Gruvbox</string>
+    <string name="theme_everforest">Everforest</string>
+    <string name="theme_others">More themes</string>
+    <string name="pref_kuro_launcher_icon">Match the app icon to the theme</string>
+    <string name="pref_kuro_launcher_icon_summary">Changes after you leave Kuro. On some phones the icon then disappears from the home screen, and you can put it back from the list of apps</string>
     <string name="theme_crimson">Kuro Crimson</string>
     <string name="theme_sumi">Kuro Sumi</string>
     <string name="theme_custom">Custom</string>

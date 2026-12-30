@@ -35,12 +35,17 @@ class UiPreferences(
 
     val kuroMotionEnabled: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_motion_enabled", true)
 
+    val launcherIconFollowsTheme: Preference<Boolean> = preferenceStore.getBoolean(
+        "pref_kuro_launcher_icon_follows_theme",
+        true,
+    )
+
     val kuroDynamicCoverTheme: Preference<Boolean> = preferenceStore.getBoolean(
         "pref_kuro_dynamic_cover_theme",
         true,
     )
 
-    val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", true)
+    val themeDarkAmoled: Preference<Boolean> = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)
 

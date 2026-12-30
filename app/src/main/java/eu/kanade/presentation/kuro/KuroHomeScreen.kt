@@ -2,7 +2,6 @@ package eu.kanade.presentation.kuro
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,11 +115,7 @@ fun KuroHomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_kuro_mark),
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        KuroMark(size = 28.dp)
                         AppBarTitle(stringResource(MR.strings.app_name))
                     }
                 },

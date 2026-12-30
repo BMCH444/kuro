@@ -97,6 +97,11 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_dark_theme_pure_black),
                     visible = themeMode != ThemeMode.LIGHT,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.launcherIconFollowsTheme,
+                    title = stringResource(MR.strings.pref_kuro_launcher_icon),
+                    subtitle = stringResource(MR.strings.pref_kuro_launcher_icon_summary),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = uiPreferences.appFont,
                     entries = AppFont.entries.associateWith { stringResource(it.titleRes) },

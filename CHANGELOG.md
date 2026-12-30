@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Eight themes for day and night: Kuro, Catppuccin, Tokyo Night, Kanagawa, Rosé Pine, Gruvbox, Everforest and Nord. The logo and the app icon follow the one you pick
 - Read novels in Kuro. They have their own sources, genres and search, and one switch in Discover and the library moves between comics and novels
 - Add novel sources with one tap, from hundreds of sites in many languages. They keep themselves up to date
 - A reader made for novels: scroll from chapter to chapter without a stop or turn pages, eight page colours, seven fonts, and it opens again at the very line you left
@@ -61,6 +62,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- "Pure black dark mode" is now off until you turn it on, so that each theme shows its own background
 - Genres are shown with their own icon and colour instead of covers from your library
 - Give Home, Library and Me new icons that share the moon of the app logo
 - Livelier details: a moon rises as the app opens, waxes while pages load and greets you on empty ones, and badges and the heart move too
