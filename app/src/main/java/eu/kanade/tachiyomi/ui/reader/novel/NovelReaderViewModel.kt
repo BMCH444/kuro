@@ -50,9 +50,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -71,6 +73,7 @@ import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import java.io.ByteArrayInputStream
@@ -96,6 +99,7 @@ class NovelReaderViewModel(
     private val trackChapter: TrackChapter,
     private val getManga: GetManga,
     private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val getMangaWithChapters: GetMangaWithChapters,
     private val getIncognitoState: GetIncognitoState,
     private val upsertHistory: UpsertHistory,
     private val updateChapter: UpdateChapter,
@@ -157,9 +161,42 @@ class NovelReaderViewModel(
         // Taken once: a chapter opened later starts where it was left
         val requestedPosition = savedState.remove<Int>(POSITION_KEY)
         open(chapter, requestedPosition?.let(NovelPosition::unpack) ?: chapter.savedPosition())
+
+        if (!manga.initialized) followGrowingList(manga, chapterId)
     }
 
-    private suspend fun readableChapters(manga: Manga, openedId: Long): List<Chapter> {
+    /** A long novel can be opened while the rest of its chapters are still being listed. */
+    private suspend fun followGrowingList(manga: Manga, openedId: Long) {
+        getMangaWithChapters.subscribe(manga.id)
+            .transformWhile { (current, chapters) ->
+                emit(chapters.size)
+                !current.initialized
+            }
+            .distinctUntilChanged()
+            .collect {
+                val keptIds = _state.value.chapters.mapTo(HashSet()) { it.id }
+                val listed = readableChapters(manga, openedId, keptIds)
+                _state.update { state ->
+                    val known = state.chapters.associateBy { it.id }
+                    // The state is ahead of the database, where progress is saved a little later
+                    val chapters = listed.map { chapter ->
+                        val current = known[chapter.id] ?: return@map chapter
+                        chapter.copy(
+                            read = current.read,
+                            bookmark = current.bookmark,
+                            lastPageRead = current.lastPageRead,
+                        )
+                    }
+                    state.copy(chapters = chapters)
+                }
+            }
+    }
+
+    private suspend fun readableChapters(
+        manga: Manga,
+        openedId: Long,
+        keptIds: Set<Long> = setOf(openedId),
+    ): List<Chapter> {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true).let { filtered ->
             if (filtered.any { it.id == openedId }) {
                 filtered
@@ -169,7 +206,7 @@ class NovelReaderViewModel(
         }
         val opened = chapters.find { it.id == openedId } ?: return chapters
         val sorted = chapters
-            .filter { it.id == openedId || !(readerPreferences.skipRead.get() && it.read) }
+            .filter { it.id in keptIds || !(readerPreferences.skipRead.get() && it.read) }
             .sortedWith(getChapterSort(manga, sortDescending = false))
         return if (readerPreferences.skipDupe.get()) sorted.removeDuplicates(opened) else sorted
     }

@@ -293,6 +293,7 @@ class MangaRepositoryImpl(
                         userReaderFlags = viewerFlags,
                         userChapterFlags = chapterFlags,
                         stateCoverLastModified = coverLastModified,
+                        stateInitialized = initialized,
                         id = id,
                         userNotes = notes,
                     )

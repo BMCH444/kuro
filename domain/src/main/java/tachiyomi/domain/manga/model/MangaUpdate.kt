@@ -11,6 +11,7 @@ class MangaUpdate(val id: Long, block: MangaUpdate.() -> Unit) : PartialUpdate()
     var viewerFlags: Long? by field(null)
     var chapterFlags: Long? by field(null)
     var coverLastModified: Instant? by field(null)
+    var initialized: Boolean? by field(null)
     var notes: String? by field(null)
 
     init {

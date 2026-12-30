@@ -450,7 +450,7 @@ class MangaViewModel(
             val loadedState = state.filterIsInstance<State.Success>().first()
             val manga = loadedState.manga
             val needRefreshInfo = !manga.initialized
-            val needRefreshChapter = loadedState.chapters.isEmpty()
+            val needRefreshChapter = needRefreshInfo || loadedState.chapters.isEmpty()
 
             // Fetch info-chapters when needed
             if (needRefreshInfo || needRefreshChapter) {
@@ -1330,6 +1330,11 @@ class MangaViewModel(
 
             val selectedChapters by lazy {
                 processedChapters.fastFilter { it.selected }
+            }
+
+            /** Whether there are chapters still to come, unlike a refresh that only looks for new ones. */
+            val isLoadingChapters by lazy {
+                isRefreshingData && (chapters.isEmpty() || !manga.initialized)
             }
 
             val hasUnreadChapters by lazy {

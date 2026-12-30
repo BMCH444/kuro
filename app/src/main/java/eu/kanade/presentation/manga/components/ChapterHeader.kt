@@ -29,6 +29,7 @@ fun ChapterHeader(
     enabled: Boolean,
     chapterCount: Int?,
     missingChapterCount: Int,
+    isLoading: Boolean,
     hasFilters: Boolean,
     onClick: () -> Unit,
     onFindClick: () -> Unit,
@@ -47,7 +48,7 @@ fun ChapterHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (chapterCount == null) {
+                text = if (chapterCount == null || (isLoading && chapterCount == 0)) {
                     stringResource(MR.strings.chapters)
                 } else {
                     pluralStringResource(MR.plurals.manga_num_chapters, count = chapterCount, chapterCount)
@@ -56,7 +57,15 @@ fun ChapterHeader(
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
-            MissingChaptersWarning(missingChapterCount)
+            if (isLoading) {
+                Text(
+                    text = stringResource(MR.strings.kuro_chapters_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                MissingChaptersWarning(missingChapterCount)
+            }
         }
         IconButton(onClick = onFindClick, enabled = enabled) {
             Icon(

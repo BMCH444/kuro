@@ -10,6 +10,9 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -117,59 +120,63 @@ class NovelPluginSource(
     ): SMangaUpdate {
         val novel = runtime.call("parseNovel", buildJsonArray { add(manga.url) }) as? JsonObject
             ?: throw NovelPluginException("$name has no such novel")
-        if (!fetchChapters) return SMangaUpdate(novel.toSManga(manga), chapters)
+        val details = novel.toSManga(manga)
+        if (!fetchChapters) return SMangaUpdate(details, chapters)
 
         val listed = novel["chapters"].objects().toSChapters()
         val pageCount = (novel["totalPages"] as? JsonPrimitive)?.intOrNull ?: 0
-        // The details can be shown while the pages are still being read
-        val fetchAllChapters = suspend {
-            val pluginOrder = if (description.hasPages && pageCount > 0) {
-                fetchChapterPages(manga.url, pageCount, listed, known = chapters.asReversed())
-            } else {
-                listed
-            }
-            // Plugins list the oldest chapter first, the app the newest
-            pluginOrder.distinctBy { it.url }.asReversed()
-        }
-        return SMangaUpdate(novel.toSManga(manga), fetchAllChapters)
+        if (!description.hasPages || pageCount == 0) return SMangaUpdate(details, listed.toAppOrder())
+
+        val growingChapters = readChapterPages(manga.url, pageCount, listed, known = chapters.asReversed())
+        return SMangaUpdate(details, growingChapters.map { it.toAppOrder() })
     }
 
+    /** Plugins list the oldest chapter first, the app the newest. */
+    private fun List<SChapter>.toAppOrder(): List<SChapter> = distinctBy { it.url }.asReversed()
+
     /**
-     * Long novels spread their chapters over dozens of pages. The [known] chapters are reused for the pages that are
-     * full already, as long as the first page still starts with them.
+     * Long novels spread their chapters over dozens of pages, so what is read so far is given after every few. The
+     * [known] chapters are reused for the pages that are full already, as long as the first page still starts with
+     * them.
      */
-    private suspend fun fetchChapterPages(
+    private fun readChapterPages(
         novelPath: String,
         pageCount: Int,
         listed: List<SChapter>,
         known: List<SChapter>,
-    ): List<SChapter> {
+    ): Flow<List<SChapter>> = flow {
         val firstPage = listed.ifEmpty { fetchChapterPage(runtime, novelPath, page = 1) }
         val startsWithKnown = firstPage.isNotEmpty() &&
             known.take(firstPage.size).map { it.url } == firstPage.map { it.url }
         val fullPages = if (startsWithKnown) (known.size / firstPage.size).coerceAtMost(pageCount) else 0
-        val reused = if (fullPages > 0) known.take(fullPages * firstPage.size) else firstPage
-        val firstMissingPage = maxOf(fullPages, 1) + 1
-        return reused + fetchInParallel(novelPath, firstMissingPage..pageCount)
+        var chapters = if (fullPages > 0) known.take(fullPages * firstPage.size) else firstPage
+        emit(chapters)
+
+        val missingPages = (maxOf(fullPages, 1) + 1..pageCount).toList()
+        val extraWorkers = missingPages.drop(1).take(PARALLEL_PAGES - 1).map { createRuntime() }
+        try {
+            missingPages.chunked(PAGES_PER_VALUE).forEach { pages ->
+                chapters = chapters + fetchInParallel(extraWorkers + runtime, novelPath, pages)
+                emit(chapters)
+            }
+        } finally {
+            extraWorkers.forEach { it.closeSoon() }
+        }
     }
 
-    private suspend fun fetchInParallel(novelPath: String, pages: IntRange): List<SChapter> {
-        if (pages.count() <= 1) return pages.flatMap { fetchChapterPage(runtime, novelPath, it) }
-
-        val nextPage = AtomicInteger(pages.first)
+    private suspend fun fetchInParallel(
+        workers: List<NovelPluginRuntime>,
+        novelPath: String,
+        pages: List<Int>,
+    ): List<SChapter> {
+        val nextIndex = AtomicInteger()
         val fetched = ConcurrentHashMap<Int, List<SChapter>>()
         coroutineScope {
-            List(minOf(PARALLEL_PAGES, pages.count())) { index ->
+            workers.map { worker ->
                 async {
-                    val worker = if (index == 0) runtime else createRuntime()
-                    try {
-                        while (true) {
-                            val page = nextPage.getAndIncrement()
-                            if (page > pages.last) break
-                            fetched[page] = fetchChapterPage(worker, novelPath, page)
-                        }
-                    } finally {
-                        if (index != 0) worker.closeSoon()
+                    while (true) {
+                        val page = pages.getOrNull(nextIndex.getAndIncrement()) ?: break
+                        fetched[page] = fetchChapterPage(worker, novelPath, page)
                     }
                 }
             }.awaitAll()
@@ -252,6 +259,9 @@ class NovelPluginSource(
         const val PATH_PLACEHOLDER = "KURO_PATH"
         const val UNTITLED = "Untitled"
         const val PARALLEL_PAGES = 4
+
+        /** Few enough for the first ones to show at once, enough not to save thousands of chapters over and over. */
+        const val PAGES_PER_VALUE = 20
     }
 }
 
