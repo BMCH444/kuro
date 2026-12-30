@@ -1,8 +1,9 @@
 // Lets novel plugins written for LNReader (https://github.com/LNReader/lnreader-plugins) run in QuickJS.
 //
-// QuickJS only runs code while the app evaluates something, so nothing here is really asynchronous: `KuroNative`
-// blocks, and promises and timers run from the queues in ./loop, which `call` drains until the plugin is done.
+// QuickJS only runs code while the app evaluates something, so promises, timers and answers to requests run from the
+// queues in ./loop, which `call` drains until the plugin is done.
 import './globals';
+import { toIsoDate } from './date';
 import { runUntilSettled } from './loop';
 import { requireModule } from './modules';
 import { toNativeJson } from './native';
@@ -48,7 +49,7 @@ globalThis.KuroRuntime = {
   call(method, args) {
     try {
       const value = runUntilSettled(() => plugin[method](...JSON.parse(args)));
-      return toNativeJson({ value: value ?? null });
+      return toNativeJson({ value: value ?? null }, (key, item) => (key === 'releaseTime' ? toIsoDate(item) : item));
     } catch (error) {
       return toNativeJson({ error: describeError(error) });
     }

@@ -3,7 +3,8 @@
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
-    "build": "esbuild src/index.js --bundle --minify --target=es2016 --format=iife --legal-comments=none --charset=utf8 --outfile=../app/src/main/assets/novel/runtime.js"
+    "build": "esbuild src/index.js --bundle --minify --target=es2016 --format=iife --legal-comments=none --charset=utf8 --outfile=../app/src/main/assets/novel/runtime.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@noble/ciphers": "2.2.0",

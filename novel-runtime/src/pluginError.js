@@ -31,18 +31,6 @@ const CHALLENGE_TITLES = [
   'redirecting...',
   'attention required! | cloudflare'
 ];
-function getHostnameBase(url) {
-  const match = url.match(/^https?:\/\/([^/?#]+)/i);
-  const host = (match ? match[1] : '').toLowerCase().replace(/^www\./, '');
-  if (!host) {
-    return '';
-  }
-  const parts = host.split('.');
-  if (parts.length > 1) {
-    parts.pop();
-  }
-  return parts.join('.');
-}
 function createPluginError(code, options) {
   const message = options?.message || code;
   const error = new Error(message);
@@ -78,14 +66,8 @@ function checkResponse(response, options) {
   }
   throw httpError(response.status, options?.message, response.url || void 0);
 }
-function isChallengeHtml(html, requestUrl, responseUrl) {
-  if (requestUrl && responseUrl) {
-    const reqHost = getHostnameBase(requestUrl);
-    const resHost = getHostnameBase(responseUrl);
-    if (reqHost && resHost && reqHost !== resHost) {
-      return true;
-    }
-  }
+// LNReader also takes any redirect to another domain for a challenge, but sites move, some with only their chapters
+function isChallengeHtml(html) {
   const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
   const title = titleMatch ? titleMatch[1].trim().toLowerCase() : '';
   if (!title) {
@@ -94,7 +76,7 @@ function isChallengeHtml(html, requestUrl, responseUrl) {
   return CHALLENGE_TITLES.indexOf(title) !== -1 || /\bcloudflare\b/i.test(title);
 }
 function assertNoChallenge(html, requestUrl, responseUrl, message) {
-  if (isChallengeHtml(html, requestUrl, responseUrl)) {
+  if (isChallengeHtml(html)) {
     throw createPluginError('Captcha error, please open in webview' /* Captcha */, {
       status: 403,
       message,

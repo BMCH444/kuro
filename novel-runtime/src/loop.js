@@ -1,5 +1,6 @@
 import { timers } from './timers';
 import PromisePolyfill from 'promise-polyfill';
+import { toNativeJson } from './native';
 
 const jobs = [];
 
@@ -9,17 +10,45 @@ globalThis.Promise = PromisePolyfill;
 
 globalThis.queueMicrotask = job => jobs.push(job);
 
-const runNextTimer = () => {
-  const next = timers.reduce((earliest, timer) => (timer.dueAt < earliest.dueAt ? timer : earliest));
-  clearTimeout(next.id);
-  const wait = next.dueAt - Date.now();
-  if (wait > 0) KuroNative.sleep(Math.ceil(wait));
-  next.run();
+const requests = new Map();
+
+/** Resolves to the site's answer. Requests made together run side by side. */
+export const startRequest = request =>
+  new Promise(resolve => {
+    requests.set(KuroNative.startRequest(toNativeJson(request)), resolve);
+  });
+
+const nextTimer = () => timers.reduce((earliest, timer) => (timer.dueAt < earliest.dueAt ? timer : earliest));
+
+const runTimer = timer => {
+  clearTimeout(timer.id);
+  timer.run();
+};
+
+/** Waits for whichever comes first, an answer or a timer. */
+const waitForNext = () => {
+  const timer = timers.length > 0 ? nextTimer() : null;
+  const wait = timer ? Math.max(0, Math.ceil(timer.dueAt - Date.now())) : -1;
+  if (requests.size === 0) {
+    if (wait > 0) KuroNative.sleep(wait);
+    runTimer(timer);
+    return;
+  }
+  const answer = KuroNative.nextResponse(wait);
+  if (answer === null) {
+    runTimer(timer);
+    return;
+  }
+  const response = JSON.parse(answer);
+  const resolve = requests.get(response.requestId);
+  requests.delete(response.requestId);
+  resolve(response);
 };
 
 export const runUntilSettled = start => {
   jobs.length = 0;
   timers.length = 0;
+  requests.clear();
 
   let outcome;
   new Promise(resolve => resolve(start())).then(
@@ -28,7 +57,7 @@ export const runUntilSettled = start => {
   );
   while (!outcome) {
     if (jobs.length > 0) jobs.shift()();
-    else if (timers.length > 0) runNextTimer();
+    else if (requests.size > 0 || timers.length > 0) waitForNext();
     else throw new Error('The plugin never finished');
   }
   if (outcome.failed) throw outcome.error;

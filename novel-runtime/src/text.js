@@ -9,4 +9,8 @@ export const bytesToUtf8 = bytes => {
   return decodeURIComponent(escape(binary));
 };
 
-export const base64ToBytes = base64 => Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+export const bytesToBase64 = bytes => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};

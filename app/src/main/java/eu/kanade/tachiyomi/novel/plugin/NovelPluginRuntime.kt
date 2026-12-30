@@ -39,6 +39,8 @@ class NovelPluginRuntimeFactory(
 ) {
     private val storage by lazy { context.getSharedPreferences("novel_plugins", Context.MODE_PRIVATE) }
 
+    private val webView = NovelPluginWebView(context, networkHelper::defaultUserAgentProvider)
+
     private val runtimeScript by lazy {
         context.assets.open("novel/runtime.js").use { it.readBytes().decodeToString() }
     }
@@ -48,7 +50,7 @@ class NovelPluginRuntimeFactory(
             json = baseJson,
             scope = scope,
             code = code,
-            createHost = { NovelPluginHost(networkHelper.client, baseJson, storage, pluginId) },
+            createHost = { NovelPluginHost(networkHelper.client, webView, baseJson, storage, pluginId) },
             runtimeScript = ::runtimeScript,
         )
     }

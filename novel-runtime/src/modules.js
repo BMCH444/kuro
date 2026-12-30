@@ -1,14 +1,26 @@
 import { gcm } from '@noble/ciphers/aes.js';
 import { load } from 'cheerio';
 import dayjs from 'dayjs';
+import localizedFormat from 'dayjs/plugin/localizedFormat';
 import { Parser } from 'htmlparser2';
 import { fetch, fetchText } from './fetch';
+import { toNativeJson } from './native';
 import * as pluginError from './pluginError';
 import { LocalStorage, SessionStorage, Storage } from './storage';
 import { bytesToUtf8, utf8ToBytes } from './text';
 
+// Plugins ask for formats such as "LL" and expect LNReader to have set this up
+dayjs.extend(localizedFormat);
+
 const unsupported = name => async () => {
   throw new Error(`Kuro can't run ${name} yet`);
+};
+
+const fetchViaWebview = async (url, { waitForSelector, timeoutMs = 15000, settleMs = 300 } = {}) => {
+  const request = { url: String(url), waitForSelector, timeoutMs, settleMs };
+  const page = JSON.parse(KuroNative.loadPage(toNativeJson(request)));
+  if (page.failure) throw new Error(page.failure);
+  return { ok: true, url: page.url, title: page.title, html: page.html };
 };
 
 const NovelStatus = {
@@ -41,7 +53,7 @@ const modules = {
     fetchApi: fetch,
     fetchText,
     fetchProto: unsupported('fetchProto'),
-    fetchViaWebview: unsupported('fetchViaWebview'),
+    fetchViaWebview,
   },
   '@libs/filterInputs': { FilterTypes },
   '@libs/isAbsoluteUrl': { isUrlAbsolute: url => /^(?:[a-z][a-z\d+\-.]*:)?\/\//i.test(url ?? '') },
