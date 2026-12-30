@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -95,21 +98,27 @@ fun ReaderAppBars(
             enter = slideInVertically(slideSpec) { -it } + fadeIn(fadeSpec),
             exit = slideOutVertically(slideSpec) { -it } + fadeOut(fadeSpec),
         ) {
-            ReaderTopBar(
-                backdrop = backdrop,
-                modifier = Modifier
-                    .windowInsetsPadding(topInsets)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                mangaTitle = mangaTitle,
-                chapterTitle = chapterTitle,
-                navigateUp = navigateUp,
-                bookmarked = bookmarked,
-                onToggleBookmarked = onToggleBookmarked,
-                onOpenInWebView = onOpenInWebView,
-                onOpenInBrowser = onOpenInBrowser,
-                onShare = onShare,
-                onClickTitle = onClickTopAppBar,
+            // Keeps the clock and the battery readable on a white page
+            val scrim = Brush.verticalGradient(
+                listOf(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), Color.Transparent),
             )
+            Box(modifier = Modifier.background(scrim)) {
+                ReaderTopBar(
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .windowInsetsPadding(topInsets)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    mangaTitle = mangaTitle,
+                    chapterTitle = chapterTitle,
+                    navigateUp = navigateUp,
+                    bookmarked = bookmarked,
+                    onToggleBookmarked = onToggleBookmarked,
+                    onOpenInWebView = onOpenInWebView,
+                    onOpenInBrowser = onOpenInBrowser,
+                    onShare = onShare,
+                    onClickTitle = onClickTopAppBar,
+                )
+            }
         }
 
         if (!chapterNavigatorType.isHorizontal()) {
