@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -37,9 +38,9 @@ import kotlin.math.abs
 fun Moon(
     phase: () -> Float,
     modifier: Modifier = Modifier,
+    lit: Color = MaterialTheme.colorScheme.primary,
+    dark: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
-    val lit = MaterialTheme.colorScheme.primary
-    val dark = MaterialTheme.colorScheme.surfaceContainerHighest
     val path = remember { Path() }
     Canvas(modifier = modifier) {
         drawCircle(dark)

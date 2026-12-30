@@ -25,8 +25,6 @@ import java.io.FileOutputStream
 data class KuroVaultHomeLayout(
     val sectionOrder: List<String> = emptyList(),
     val hiddenSections: List<String> = emptyList(),
-    val displayMode: String = KuroHomeDisplayMode.GRID.name,
-    val coverSize: String = KuroCoverSize.MEDIUM.name,
 )
 
 @Serializable
@@ -107,8 +105,6 @@ class KuroVaultManager(
         val homeLayout = KuroVaultHomeLayout(
             sectionOrder = kuroHomePreferences.sectionOrder.get().map { it.name },
             hiddenSections = kuroHomePreferences.hiddenSections.get().map { it.name },
-            displayMode = kuroHomePreferences.displayMode.get().name,
-            coverSize = kuroHomePreferences.coverSize.get().name,
         )
         val goals = KuroVaultReadingGoals(
             dailyChapters = kuroStatsPreferences.dailyChapterGoal.get(),
@@ -210,12 +206,6 @@ class KuroVaultManager(
             kuroHomePreferences.hiddenSections.set(
                 KuroHomePreferences.deserializeHiddenSections(layout.hiddenSections.joinToString(",")),
             )
-            KuroHomeDisplayMode.entries.firstOrNull { it.name == layout.displayMode }?.let {
-                kuroHomePreferences.displayMode.set(it)
-            }
-            KuroCoverSize.entries.firstOrNull { it.name == layout.coverSize }?.let {
-                kuroHomePreferences.coverSize.set(it)
-            }
         }
 
         payload.savedGenreSearches?.let { kuroSavedGenreSearchStore.replaceAll(it) }

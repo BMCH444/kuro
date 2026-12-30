@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Home tells you when a new chapter of what you read comes out, and when the next one is likely once you have read everything
 - Eight themes for day and night: Kuro, Catppuccin, Tokyo Night, Kanagawa, Rosé Pine, Gruvbox, Everforest and Nord. The logo and the app icon follow the one you pick
 - Read novels in Kuro. They have their own sources, genres and search, and one switch in Discover and the library moves between comics and novels
 - Add novel sources with one tap, from hundreds of sites in many languages. They keep themselves up to date
@@ -62,6 +63,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Home shows the cover of what you read last with one button to go on, then everything else you are reading, comics and novels together. Finished titles leave the list
 - The bottom bar is calmer and made of glass: covers show through it, and the moon of the logo rises behind the tab you are on. "Glass bars" in Appearance turns the glass off
 - "Pure black dark mode" is now off until you turn it on, so that each theme shows its own background
 - Genres are shown with their own icon and colour instead of covers from your library
