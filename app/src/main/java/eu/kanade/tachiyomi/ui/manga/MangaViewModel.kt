@@ -500,19 +500,15 @@ class MangaViewModel(
         } catch (_: CancellationException) {
             null
         } catch (e: Exception) {
-            if (e is NoChaptersException) {
-                context.stringResource(MR.strings.no_chapters_error)
-            } else {
-                logcat(LogPriority.ERROR, e)
-                with(context) { e.formattedMessage }
-            }
+            if (e !is NoChaptersException) logcat(LogPriority.ERROR, e)
+            e
         }
         refresh.value = Refresh(error = error)
 
         // Without any chapters, the error is shown in their place
         if (error != null && successState?.chapters?.isNotEmpty() == true) {
             viewModelScope.launch {
-                snackbarHostState.showSnackbar(message = error)
+                snackbarHostState.showSnackbar(message = with(context) { error.formattedMessage })
             }
         }
     }
@@ -1297,7 +1293,7 @@ class MangaViewModel(
     )
 
     /** [error] is why the last refresh failed. */
-    private data class Refresh(val isRunning: Boolean = false, val error: String? = null)
+    private data class Refresh(val isRunning: Boolean = false, val error: Throwable? = null)
 
     sealed interface State {
         @Immutable
@@ -1315,7 +1311,7 @@ class MangaViewModel(
             val trackingCount: Int = 0,
             val hasLoggedInTrackers: Boolean = false,
             val isRefreshingData: Boolean = false,
-            val refreshError: String? = null,
+            val refreshError: Throwable? = null,
             val dialog: Dialog? = null,
             val hideMissingChapters: Boolean = false,
             val downloadedOnly: Boolean = false,

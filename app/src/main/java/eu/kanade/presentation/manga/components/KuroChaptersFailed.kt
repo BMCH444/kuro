@@ -12,15 +12,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.util.formattedMessage
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** Shown in place of the chapters, which would otherwise look as if the title had none. */
 @Composable
 fun KuroChaptersFailed(
-    error: String,
+    error: Throwable,
     onRetry: () -> Unit,
     onOpenWebView: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -38,7 +40,7 @@ fun KuroChaptersFailed(
             textAlign = TextAlign.Center,
         )
         Text(
-            text = error,
+            text = with(LocalContext.current) { error.formattedMessage },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
