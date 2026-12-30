@@ -12,6 +12,9 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- The last chapter tells you when the next one is likely to come out, and can notify you when it does
+- Find a chapter by its number without leaving the reader, and see a preview of the page while you drag the slider
+- The reader picks a long strip or pages by itself for each title. You can choose another way, for that title only or for all
 - Change the cover of any manhwa or novel in your library: choose a picture from your phone, fit it in the frame, and go back to the original cover whenever you like
 - Home tells you when a new chapter of what you read comes out, and when the next one is likely once you have read everything
 - Eight themes for day and night: Kuro, Catppuccin, Tokyo Night, Kanagawa, Rosé Pine, Gruvbox, Everforest and Nord. The logo and the app icon follow the one you pick
@@ -64,6 +67,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Downloaded chapters have a download sign, so that they no longer look like read ones
+- A calmer manhwa reader: a glass bar at the bottom with chapters, light, reading mode and more, and one moon that fills up as you read
 - The page of a title gets you to its chapters faster: a short description, then chapters, similar titles and your own reading in tabs
 - Home shows the cover of what you read last with one button to go on, then everything else you are reading, comics and novels together. Finished titles leave the list
 - The bottom bar is calmer and made of glass: covers show through it, and the moon of the logo rises behind the tab you are on. "Glass bars" in Appearance turns the glass off
@@ -76,8 +81,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Recommendations, moods and the roulette are now one page called For you, which can pick something to read from your library
 - Translate the extension store pages into Arabic, and point to adding sources where there are none yet
 - Reading mode and rotation in the reader show what is in use and change with one tap
-- The translate button in the reader now shows or hides the floating bubble, which starts hidden, and automatic scrolling moved under More
-- The reader light button opens one sheet with brightness, warmth and page colours, and the reader settings no longer repeat what already has its own button
+- The translate button in the reader now shows or hides the floating bubble, which starts hidden. It is under More, together with automatic scrolling, saving and sharing a page
+- The reader light button opens one sheet with brightness, warmth and page colours, and can keep the warm colours for the night
 - Redesign the library: categories are shelves with a fan of covers that fold away as you scroll, quick filters and sorting are one tap away, and each cover shows how far you have read
 - New floating bottom bar, where a moon glides to the tab you open
 - Redesign the genre page: pick a genre and see titles from all your sources in one list, with the same title from several sources shown once
@@ -85,7 +90,6 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use the K with a moon behind it as the app icon
 - Pick a source from a row of icons in Discover, and manage your sources and extensions on one page
 - Show your reading time, streak, badges and saved moments at the top of Me
-- Put the page slider, the main reader actions and the chapter buttons in one panel
 - Use four tabs: Home, Library, Discover and Me. New chapters now open from the library, which also shows everything in one place and how many chapters are left
 - Show what you are reading on Home as large covers you can swipe through
 - Redesign the manga page around its cover, with colors taken from it, quick jumps in long chapter lists and simpler chapter rows

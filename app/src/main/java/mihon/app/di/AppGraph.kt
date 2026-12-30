@@ -21,6 +21,7 @@ import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
 import eu.kanade.domain.kuro.KuroVaultManager
+import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
@@ -50,6 +51,8 @@ import eu.kanade.tachiyomi.extension.util.ExtensionInstallActivity
 import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.novel.plugin.NovelPluginManager
+import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegateImpl
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -66,12 +69,14 @@ import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.download.service.KuroSmartDownloadPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -126,6 +131,7 @@ interface AppGraph : ViewModelGraph {
     val sourcePreferences: SourcePreferences
     val trackPreferences: TrackPreferences
     val backupPreferences: BackupPreferences
+    val novelReaderPreferences: NovelReaderPreferences
     val storagePreferences: StoragePreferences
     val privacyPreferences: PrivacyPreferences
     val securityPreferences: SecurityPreferences
@@ -144,6 +150,7 @@ interface AppGraph : ViewModelGraph {
     val sourceManager: SourceManager
     val trackerManager: TrackerManager
     val extensionManager: ExtensionManager
+    val novelPluginManager: NovelPluginManager
     val chapterCache: ChapterCache
     val coverCache: CoverCache
     val downloadCache: DownloadCache
@@ -157,6 +164,9 @@ interface AppGraph : ViewModelGraph {
     val getFavorites: GetFavorites
     val getLibraryManga: GetLibraryManga
     val getAllManga: GetAllManga
+    val getManga: GetManga
+    val getChaptersByMangaId: GetChaptersByMangaId
+    val updateManga: UpdateManga
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

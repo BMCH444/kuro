@@ -143,4 +143,8 @@
         <item quantity="one">%1$d chapter left</item>
         <item quantity="other">%1$d chapters left</item>
     </plurals>
+    <plurals name="kuro_novel_minutes_left">
+        <item quantity="one">%d minute left</item>
+        <item quantity="other">%d minutes left</item>
+    </plurals>
 </resources>

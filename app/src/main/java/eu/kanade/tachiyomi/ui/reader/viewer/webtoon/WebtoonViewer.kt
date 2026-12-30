@@ -115,7 +115,6 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                     tracker.onScrolledBy(
                         dy = dy.toFloat(),
                         firstVisible = layoutManager.findFirstVisibleItemPosition(),
-                        lastEndVisible = layoutManager.findLastEndVisibleItemPosition(),
                     )
                 }
             },

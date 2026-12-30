@@ -75,7 +75,7 @@
     <plurals name="manga_num_chapters">
         <item quantity="zero">لا فصول</item>
         <item quantity="one">فصل واحد</item>
-        <item quantity="two">فصلين</item>
+        <item quantity="two">فصلان</item>
         <item quantity="few">%1$s فصول</item>
         <item quantity="many">%1$s فصل</item>
         <item quantity="other">%1$s فصل</item>
@@ -191,5 +191,13 @@
         <item quantity="few">بقيت %1$d فصول</item>
         <item quantity="many">بقي %1$d فصلًا</item>
         <item quantity="other">بقي %1$d فصل</item>
+    </plurals>
+    <plurals name="kuro_novel_minutes_left">
+        <item quantity="zero">أقل من دقيقة</item>
+        <item quantity="one">بقيت دقيقة</item>
+        <item quantity="two">بقيت دقيقتان</item>
+        <item quantity="few">بقيت %d دقائق</item>
+        <item quantity="many">بقيت %d دقيقة</item>
+        <item quantity="other">بقيت %d دقيقة</item>
     </plurals>
 </resources>

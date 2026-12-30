@@ -174,57 +174,6 @@ private fun rememberPageSliderState(
     return state
 }
 
-/** The page slider on its own, running in the direction the chapter is read. */
-@Composable
-fun KuroPageSlider(
-    isRtl: Boolean,
-    currentPage: Int,
-    totalPages: Int,
-    onPageIndexChange: (Int) -> Unit,
-    onPageIndexChangeFinished: () -> Unit,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val state = rememberPageSliderState(currentPage, totalPages, interactionSource) ?: return
-    val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(contentAlignment = Alignment.CenterEnd) {
-                Text(
-                    text = currentPage.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                // Preserve width so the slider doesn't shift when digit count changes
-                Text(
-                    text = totalPages.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.Transparent,
-                )
-            }
-
-            Slider(
-                state = state,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp),
-                onValueChange = { onPageIndexChange(it.roundToInt() - 1) },
-                onValueChangeFinished = onPageIndexChangeFinished,
-                interactionSource = interactionSource,
-            )
-
-            Text(
-                text = totalPages.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 @Composable
 fun HorizontalChapterNavigator(
     isRtl: Boolean,

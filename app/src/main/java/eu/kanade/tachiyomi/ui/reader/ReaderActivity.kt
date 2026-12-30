@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -42,6 +41,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -52,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -63,6 +64,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
@@ -84,25 +86,34 @@ import eu.kanade.domain.kuro.KuroTranslationCache
 import eu.kanade.domain.kuro.KuroTranslationPreferences
 import eu.kanade.domain.kuro.KuroTranslationUsageStore
 import eu.kanade.domain.kuro.KuroUpNextQueueStore
+import eu.kanade.presentation.kuro.GlassBackdrop
 import eu.kanade.presentation.kuro.KuroFloatingTranslateFab
 import eu.kanade.presentation.kuro.KuroMomentEditDialog
 import eu.kanade.presentation.kuro.KuroPageBookmarksSheet
-import eu.kanade.presentation.kuro.KuroReaderProgressHairline
 import eu.kanade.presentation.kuro.KuroReaderUpNextBanner
 import eu.kanade.presentation.kuro.KuroRegionSelectionOverlay
 import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
 import eu.kanade.presentation.kuro.KuroTranslationQuickSheet
 import eu.kanade.presentation.kuro.KuroTranslationResultPopup
+import eu.kanade.presentation.kuro.glassSource
+import eu.kanade.presentation.kuro.rememberGlassBackdrop
+import eu.kanade.presentation.reader.AutoScrollSpeed
 import eu.kanade.presentation.reader.DisplayRefreshHost
+import eu.kanade.presentation.reader.KuroReaderChaptersSheet
+import eu.kanade.presentation.reader.KuroReaderMoreSheet
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderNavigationOverlay
 import eu.kanade.presentation.reader.ReaderNavigationOverlayState
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
 import eu.kanade.presentation.reader.ReaderPageIndicator
+import eu.kanade.presentation.reader.ReaderTool
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
+import eu.kanade.presentation.reader.appbars.DockAction
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.presentation.reader.isNightNow
+import eu.kanade.presentation.reader.percentRead
 import eu.kanade.presentation.reader.settings.ReaderLightSheet
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
@@ -154,6 +165,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,6 +173,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.FormatListBulleted
+import mihon.icons.materialsymbols.rounded.BookmarkAdd
+import mihon.icons.materialsymbols.rounded.Brightness6
+import mihon.icons.materialsymbols.rounded.Crop
+import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.MoreHoriz
+import mihon.icons.materialsymbols.rounded.Save
+import mihon.icons.materialsymbols.rounded.Share
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -294,12 +316,14 @@ class ReaderActivity : BaseActivity() {
             val brightness by settingsViewModel.brightness.collectAsState()
             val kuroScreenWarmth by readerPreferences.kuroScreenWarmth.collectAsState()
             val kuroScreenWarmthLevel by readerPreferences.kuroScreenWarmthLevel.collectAsState()
+            val isWarmthOnlyAtNight by readerPreferences.kuroWarmthOnlyAtNight.collectAsState()
+            val isWarm = kuroScreenWarmth && (!isWarmthOnlyAtNight || isNightNow())
             val kuroPageBookmarks by readerPreferences.kuroPageBookmarks.collectAsState()
             val allPageBookmarks by kuroPageBookmarkStore.bookmarks.collectAsState()
             var showPageBookmarksSheet by remember { mutableStateOf(false) }
 
             val kuroChapterEta by readerPreferences.kuroChapterEta.collectAsState()
-            val kuroNeonProgressBar by readerPreferences.kuroNeonProgressBar.collectAsState()
+            val backdrop = rememberGlassBackdrop()
             val upNextIds by kuroUpNextQueueStore.queueIds.collectAsState()
             var pendingMomentPage by remember { mutableStateOf<ReaderPage?>(null) }
 
@@ -471,7 +495,10 @@ class ReaderActivity : BaseActivity() {
                     }
                     .then(if (general.keepScreenOn || isAutoScrolling) Modifier.keepScreenOn() else Modifier),
             ) {
-                ReaderViewer()
+                // Recorded for the bars only while they are there, as a page being scrolled is a lot to draw twice
+                Box(modifier = if (state.menuVisible) Modifier.glassSource(backdrop) else Modifier) {
+                    ReaderViewer()
+                }
 
                 if (isAutoScrolling) {
                     AutoScroll()
@@ -486,7 +513,7 @@ class ReaderActivity : BaseActivity() {
                     brightness = brightness,
                     color = colorOverlay.takeIf { colorOverlayEnabled },
                     colorBlendMode = colorOverlayBlendMode,
-                    warmthLevel = if (kuroScreenWarmth) kuroScreenWarmthLevel else 0,
+                    warmthLevel = if (isWarm) kuroScreenWarmthLevel else 0,
                 )
 
                 if (!state.menuVisible && showPageNumber) {
@@ -539,38 +566,13 @@ class ReaderActivity : BaseActivity() {
                     )
                 }
 
-                if (kuroNeonProgressBar && !state.menuVisible && state.totalPages > 1) {
-                    KuroReaderProgressHairline(
-                        progress = KuroChapterEtaTracker.progressFraction(
-                            currentPage = state.currentPage,
-                            totalPages = state.totalPages,
-                        ),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding(),
-                    )
-                }
-
                 if (flashOnPageChange) {
                     DisplayRefreshHost(hostState = displayRefreshHost)
                 }
 
                 ReaderNavigationOverlay(state = navigationOverlayState)
 
-                AppBars(
-                    state = state,
-                    showPageBookmarks = kuroPageBookmarks,
-                    currentPageBookmarked = currentPageBookmarked,
-                    pageBookmarksCount = mangaBookmarks.size,
-                    onClickPageBookmarks = { showPageBookmarksSheet = true },
-                    showTranslation = kuroTranslationEnabled,
-                    isTranslationBubbleShown = kuroShowFloatingBtn,
-                    onToggleTranslationBubble = {
-                        kuroTranslationPreferences.showFloatingButton.set(!kuroShowFloatingBtn)
-                        if (!kuroShowFloatingBtn) hideMenu()
-                    },
-                )
+                AppBars(state = state, backdrop = backdrop)
 
                 val showFab = kuroTranslationEnabled &&
                     kuroShowFloatingBtn &&
@@ -770,12 +772,39 @@ class ReaderActivity : BaseActivity() {
                     ReadingModeSelectDialog(
                         onDismissRequest = onDismissRequest,
                         viewModel = settingsViewModel,
-                        onChange = { stringRes ->
-                            menuToggleToast?.cancel()
-                            if (!readerPreferences.showReadingMode.get()) {
-                                menuToggleToast = toast(stringRes)
+                    )
+                }
+                is ReaderViewModel.Dialog.Chapters -> {
+                    KuroReaderChaptersSheet(
+                        chapters = remember { viewModel.getChapters() },
+                        currentChapterId = currentChapterId,
+                        currentPercent = percentRead(state.currentPage, state.totalPages),
+                        isDownloaded = viewModel::isDownloaded,
+                        onOpenChapter = {
+                            onDismissRequest()
+                            openChapter(it)
+                        },
+                        onDismissRequest = onDismissRequest,
+                    )
+                }
+                is ReaderViewModel.Dialog.More -> {
+                    MoreSheet(
+                        state = state,
+                        isTranslationBubbleShown = kuroShowFloatingBtn.takeIf { kuroTranslationEnabled },
+                        onToggleTranslationBubble = {
+                            kuroTranslationPreferences.showFloatingButton.set(!kuroShowFloatingBtn)
+                            if (!kuroShowFloatingBtn) hideMenu()
+                        },
+                        onClickPageBookmarks = { showPageBookmarksSheet = true }.takeIf { kuroPageBookmarks },
+                        onSavePage = { page ->
+                            if (hasLegacyStoragePermission()) {
+                                viewModel.saveImage(page)
+                            } else {
+                                pageToSave = page
+                                requestStoragePermission.launch(LEGACY_STORAGE_PERMISSION)
                             }
                         },
+                        onDismissRequest = onDismissRequest,
                     )
                 }
                 is ReaderViewModel.Dialog.OrientationModeSelect -> {
@@ -798,7 +827,7 @@ class ReaderActivity : BaseActivity() {
                     ReaderPageActionsDialog(
                         onDismissRequest = onDismissRequest,
                         onSetAsCover = viewModel::setAsCover,
-                        onShare = viewModel::shareImage,
+                        onShare = { copyToClipboard -> viewModel.shareImage(dialog.page, copyToClipboard) },
                         onSave = {
                             if (hasLegacyStoragePermission()) {
                                 viewModel.saveImage(dialog.page)
@@ -912,10 +941,9 @@ class ReaderActivity : BaseActivity() {
             .launchIn(lifecycleScope)
 
         viewModel.state
-            .map { it.manga }
+            .mapNotNull { it.readingMode }
             .distinctUntilChanged()
-            .filterNotNull()
-            .onEach { updateViewer() }
+            .onEach(::updateViewer)
             .launchIn(lifecycleScope)
 
         viewModel.state
@@ -1183,29 +1211,14 @@ class ReaderActivity : BaseActivity() {
     }
 
     @Composable
-    fun AppBars(
-        state: ReaderViewModel.State,
-        showPageBookmarks: Boolean = false,
-        currentPageBookmarked: Boolean = false,
-        pageBookmarksCount: Int = 0,
-        onClickPageBookmarks: () -> Unit = {},
-        showTranslation: Boolean = false,
-        isTranslationBubbleShown: Boolean = false,
-        onToggleTranslationBubble: () -> Unit = {},
-    ) {
+    fun AppBars(state: ReaderViewModel.State, backdrop: GlassBackdrop) {
         val isHttpSource = state.source is HttpSource
-        val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
-
-        val cropBorderPaged by readerPreferences.cropBorders.collectAsState()
-        val cropBorderWebtoon by readerPreferences.cropBordersWebtoon.collectAsState()
-        val isPagerType = ReadingMode.isPagerType(viewModel.getMangaReadingMode())
-        val cropEnabled = if (isPagerType) cropBorderPaged else cropBorderWebtoon
+        val readingMode = state.readingMode ?: return
 
         val verticalNavigatorModes by readerPreferences.verticalNavigator.collectAsState()
         val verticalNavigator = verticalNavigatorModes.contains(readingMode)
         val verticalNavigatorOnLeft by readerPreferences.verticalNavigatorOnLeft.collectAsState()
         val verticalNavigatorHeight by readerPreferences.verticalNavigatorHeight.collectAsState()
-        val autoScrollInterval by readerPreferences.autoScrollInterval.collectAsState()
 
         ReaderAppBars(
             visible = state.menuVisible,
@@ -1236,11 +1249,10 @@ class ReaderActivity : BaseActivity() {
             verticalNavigatorHeight = verticalNavigatorHeight / 100f,
             onNextChapter = ::loadNextChapter,
             enabledNext = state.viewerChapters?.nextChapter != null,
-            nextChapterNumber = state.viewerChapters?.nextChapter?.chapter?.chapterNumber,
             onPreviousChapter = ::loadPreviousChapter,
             enabledPrevious = state.viewerChapters?.prevChapter != null,
             currentPage = state.currentPage,
-            totalPages = state.totalPages,
+            pages = state.currentChapter?.pages.orEmpty(),
             onPageIndexChange = {
                 isScrollingThroughPages = true
                 moveToPageIndex(it)
@@ -1249,33 +1261,162 @@ class ReaderActivity : BaseActivity() {
                 isScrollingThroughPages = false
             },
 
-            autoScrollInterval = autoScrollInterval,
-            onAutoScrollIntervalChange = readerPreferences.autoScrollInterval::set,
-            onStartAutoScroll = ::startAutoScroll,
+            backdrop = backdrop,
+            dockActions = listOf(
+                DockAction(
+                    label = MR.strings.chapters,
+                    icon = MaterialSymbols.AutoMirroredRounded.FormatListBulleted,
+                    onClick = viewModel::openChaptersDialog,
+                ),
+                DockAction(
+                    label = MR.strings.kuro_reader_brightness,
+                    icon = MaterialSymbols.Rounded.Brightness6,
+                    onClick = viewModel::openLightDialog,
+                ),
+                DockAction(
+                    label = MR.strings.viewer,
+                    icon = readingMode.icon,
+                    onClick = viewModel::openReadingModeSelectDialog,
+                ),
+                DockAction(
+                    label = MR.strings.label_more,
+                    icon = MaterialSymbols.Rounded.MoreHoriz,
+                    onClick = viewModel::openMoreDialog,
+                ),
+            ),
+        )
+    }
 
-            readingMode = ReadingMode.fromPreference(
-                viewModel.getMangaReadingMode(resolveDefault = false),
-            ),
-            onClickReadingMode = viewModel::openReadingModeSelectDialog,
-            orientation = ReaderOrientation.fromPreference(
-                viewModel.getMangaOrientation(resolveDefault = false),
-            ),
-            onClickOrientation = viewModel::openOrientationModeSelectDialog,
-            cropEnabled = cropEnabled,
-            onClickCropBorder = {
-                val enabled = viewModel.toggleCropBorders()
-                menuToggleToast?.cancel()
-                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
+    /** [isTranslationBubbleShown] is null when translation is off, and [onClickPageBookmarks] when marks are. */
+    @Composable
+    private fun MoreSheet(
+        state: ReaderViewModel.State,
+        isTranslationBubbleShown: Boolean?,
+        onToggleTranslationBubble: () -> Unit,
+        onClickPageBookmarks: (() -> Unit)?,
+        onSavePage: (ReaderPage) -> Unit,
+        onDismissRequest: () -> Unit,
+    ) {
+        val cropPreference = if (state.readingMode?.type == ReadingMode.ViewerType.Pager) {
+            readerPreferences.cropBorders
+        } else {
+            readerPreferences.cropBordersWebtoon
+        }
+        val isCropping by cropPreference.collectAsState()
+        val autoScrollInterval by readerPreferences.autoScrollInterval.collectAsState()
+        var showsAutoScroll by rememberSaveable { mutableStateOf(false) }
+        val currentPage = state.currentChapter?.pages?.getOrNull(state.currentPage - 1)
+        val onReadyPage: (use: (ReaderPage) -> Unit) -> Unit = { use ->
+            onDismissRequest()
+            if (currentPage?.status == Page.State.Ready) {
+                use(currentPage)
+            } else {
+                toast(MR.strings.kuro_reader_page_not_loaded)
+            }
+        }
+        val tools = buildList {
+            if (isTranslationBubbleShown != null) {
+                add(
+                    ReaderTool(
+                        label = stringResource(MR.strings.kuro_reader_translate),
+                        icon = painterResource(R.drawable.ic_kuro_translate),
+                        isActive = isTranslationBubbleShown,
+                        onClick = {
+                            onDismissRequest()
+                            onToggleTranslationBubble()
+                        },
+                    ),
+                )
+            }
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.kuro_novel_auto_scroll),
+                    icon = rememberVectorPainter(MaterialSymbols.RoundedFilled.PlayArrow),
+                    isActive = showsAutoScroll,
+                    onClick = { showsAutoScroll = !showsAutoScroll },
+                ),
+            )
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.kuro_reader_crop),
+                    icon = rememberVectorPainter(MaterialSymbols.Rounded.Crop),
+                    isActive = isCropping,
+                    onClick = { viewModel.toggleCropBorders() },
+                ),
+            )
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.kuro_reader_save_page),
+                    icon = rememberVectorPainter(MaterialSymbols.Rounded.Save),
+                    onClick = { onReadyPage(onSavePage) },
+                ),
+            )
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.kuro_reader_share_page),
+                    icon = rememberVectorPainter(MaterialSymbols.Rounded.Share),
+                    onClick = { onReadyPage { viewModel.shareImage(it, copyToClipboard = false) } },
+                ),
+            )
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.kuro_reader_download_next),
+                    icon = rememberVectorPainter(MaterialSymbols.Rounded.Download),
+                    onClick = {
+                        onDismissRequest()
+                        val isStarted = viewModel.downloadNextChapter()
+                        toast(
+                            if (isStarted) {
+                                MR.strings.kuro_reader_downloading_next
+                            } else {
+                                MR.strings.kuro_reader_nothing_to_download
+                            },
+                        )
+                    },
+                ),
+            )
+            add(
+                ReaderTool(
+                    label = stringResource(MR.strings.rotation_type),
+                    icon = rememberVectorPainter(
+                        ReaderOrientation.fromPreference(viewModel.getMangaOrientation(resolveDefault = false)).icon,
+                    ),
+                    onClick = viewModel::openOrientationModeSelectDialog,
+                ),
+            )
+            if (onClickPageBookmarks != null) {
+                add(
+                    ReaderTool(
+                        label = stringResource(MR.strings.kuro_reader_page_bookmarks),
+                        icon = rememberVectorPainter(MaterialSymbols.Rounded.BookmarkAdd),
+                        onClick = {
+                            onDismissRequest()
+                            onClickPageBookmarks()
+                        },
+                    ),
+                )
+            }
+        }
+        KuroReaderMoreSheet(
+            tools = tools,
+            settingsLabel = stringResource(MR.strings.kuro_reader_comic_settings),
+            onClickSettings = viewModel::openSettingsDialog,
+            onDismissRequest = onDismissRequest,
+            extra = if (showsAutoScroll) {
+                {
+                    AutoScrollSpeed(
+                        interval = autoScrollInterval,
+                        intervals = ReaderPreferences.AUTO_SCROLL_INTERVALS,
+                        onIntervalChange = readerPreferences.autoScrollInterval::set,
+                        onStart = {
+                            onDismissRequest()
+                            startAutoScroll()
+                        },
+                    )
+                }
+            } else {
+                null
             },
-            onClickSettings = { viewModel.openSettingsDialog() },
-            onClickBrightness = { viewModel.openLightDialog() },
-            showPageBookmarks = showPageBookmarks,
-            currentPageBookmarked = currentPageBookmarked,
-            pageBookmarksCount = pageBookmarksCount,
-            onClickPageBookmarks = onClickPageBookmarks,
-            showTranslation = showTranslation,
-            isTranslationBubbleShown = isTranslationBubbleShown,
-            onToggleTranslationBubble = onToggleTranslationBubble,
         )
     }
 
@@ -1296,10 +1437,9 @@ class ReaderActivity : BaseActivity() {
     /**
      * Called from the presenter when a manga is ready. Used to instantiate the appropriate viewer.
      */
-    private fun updateViewer() {
+    private fun updateViewer(readingMode: ReadingMode) {
         val prevViewer = viewer
-        val readingMode = viewModel.getMangaReadingMode()
-        settingsViewModel.setViewerReadingMode(ReadingMode.fromPreference(readingMode))
+        settingsViewModel.setViewerReadingMode(readingMode)
         val newViewer = ReadingMode.toViewer(readingMode, this)
 
         setOrientation(viewModel.getMangaOrientation())
@@ -1309,7 +1449,8 @@ class ReaderActivity : BaseActivity() {
         viewerFlow.value = newViewer
 
         if (readerPreferences.showReadingMode.get()) {
-            showReadingModeToast(viewModel.getMangaReadingMode())
+            readingModeToast?.cancel()
+            readingModeToast = toast(readingMode.stringRes)
         }
 
         isLoadingViewer = true
@@ -1354,15 +1495,6 @@ class ReaderActivity : BaseActivity() {
     private fun shareChapter() {
         assistUrl?.let {
             startActivityOrToast(it.toUri().toShareIntent(this, type = "text/plain"))
-        }
-    }
-
-    private fun showReadingModeToast(mode: Int) {
-        try {
-            readingModeToast?.cancel()
-            readingModeToast = toast(ReadingMode.fromPreference(mode).stringRes)
-        } catch (_: ArrayIndexOutOfBoundsException) {
-            logcat(LogPriority.ERROR) { "Unknown reading mode: $mode" }
         }
     }
 
@@ -1418,6 +1550,16 @@ class ReaderActivity : BaseActivity() {
         lifecycleScope.launch {
             viewModel.loadNextChapter()
             moveToPageIndex(0)
+        }
+    }
+
+    private fun openChapter(chapterId: Long) {
+        lifecycleScope.launch {
+            viewModel.openChapter(chapterId)
+            val chapters = viewModel.state.value.viewerChapters ?: return@launch
+            // The viewer gets new chapters a moment later, and can't move to pages it doesn't have yet
+            setChapters(chapters)
+            moveToPageIndex(chapters.currChapter.requestedPage)
         }
     }
 

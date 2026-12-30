@@ -139,11 +139,6 @@ data object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.kuro_reader_chapter_eta),
                     subtitle = stringResource(MR.strings.kuro_reader_chapter_eta_summary),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.kuroNeonProgressBar,
-                    title = stringResource(MR.strings.kuro_reader_neon_progress),
-                    subtitle = stringResource(MR.strings.kuro_reader_neon_progress_summary),
-                ),
             ),
         )
     }

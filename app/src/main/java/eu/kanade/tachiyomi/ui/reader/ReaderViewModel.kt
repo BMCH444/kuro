@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
@@ -46,6 +47,9 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.setting.arePages
+import eu.kanade.tachiyomi.ui.reader.setting.knownReadingMode
+import eu.kanade.tachiyomi.ui.reader.setting.resolveReadingMode
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.editCover
@@ -77,6 +81,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
+import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -96,6 +101,7 @@ import tachiyomi.domain.source.model.isNovelSource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
+import java.io.InputStream
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -361,7 +367,7 @@ class ReaderViewModel(
                 }
                 val source = sourceManager.getOrStub(manga.source)
                 incognitoMode = getIncognitoState.await(manga.source)
-                mutableState.update { it.copy(manga = manga, source = source) }
+                mutableState.update { it.copy(manga = manga, source = source, readingMode = readingModeOf(manga)) }
                 if (chapterId == -1L) chapterId = initialChapterId
 
                 loader = ChapterLoader(
@@ -378,6 +384,7 @@ class ReaderViewModel(
 
                 chapterList = loadChapterList()
                 loadChapter(loader!!, chapterList.first { chapterId == it.chapter.id })
+                measureReadingMode(manga)
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -468,6 +475,34 @@ class ReaderViewModel(
         } finally {
             mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
         }
+    }
+
+    /** The chapters in the order they are read, the current one with its progress so far. */
+    fun getChapters(): List<Chapter> = chapterList.map { it.chapter }
+
+    fun isDownloaded(chapter: Chapter): Boolean {
+        val manga = manga ?: return false
+        return downloadManager.isChapterDownloaded(
+            chapter.name,
+            chapter.scanlator,
+            chapter.url,
+            manga.title,
+            manga.source,
+        )
+    }
+
+    suspend fun openChapter(chapterId: Long) {
+        loadAdjacent(chapterList.first { it.chapter.id == chapterId })
+    }
+
+    /** Whether there is a next chapter to download. */
+    @IgnorableReturnValue
+    fun downloadNextChapter(): Boolean {
+        val manga = manga ?: return false
+        val nextChapter = state.value.viewerChapters?.nextChapter?.chapter ?: return false
+        if (manga.isLocal() || isDownloaded(nextChapter)) return false
+        appScope.launch { downloadManager.downloadChapters(manga, listOf(nextChapter)) }
+        return true
     }
 
     private var nextChapterPreloadJob: Job? = null
@@ -863,39 +898,62 @@ class ReaderViewModel(
         }
     }
 
+    private fun readingModeOf(manga: Manga): ReadingMode = resolveReadingMode(
+        manga = manga,
+        defaultMode = ReadingMode.fromPreference(readerPreferences.defaultReadingMode.get()),
+        isPaged = manga.id.toString() in readerPreferences.kuroPagedMangaIds.get(),
+    )
+
     /**
-     * Returns the viewer position used by this manga or the default one.
+     * Turns the automatic mode to pages once the first images of a chapter show that they are, when nothing else
+     * tells how [manga] is read.
      */
-    fun getMangaReadingMode(resolveDefault: Boolean = true): Int {
-        val default = readerPreferences.defaultReadingMode.get()
-        val readingMode = ReadingMode.fromPreference(manga?.readingMode?.toInt())
-        return when {
-            resolveDefault && readingMode == ReadingMode.DEFAULT -> default
-            else -> manga?.readingMode?.toInt() ?: default
+    private fun measureReadingMode(manga: Manga) {
+        val isAutomatic = manga.readingMode.toInt() == ReadingMode.DEFAULT.flagValue &&
+            readerPreferences.defaultReadingMode.get() == ReadingMode.DEFAULT.flagValue
+        val pagedIds = readerPreferences.kuroPagedMangaIds
+        if (!isAutomatic || knownReadingMode(manga) != null || manga.id.toString() in pagedIds.get()) return
+        val pages = state.value.currentChapter?.pages.orEmpty().take(MEASURED_PAGES)
+        viewModelScope.launch(Dispatchers.IO) {
+            val shapes = pages.mapNotNull { page ->
+                page.statusFlow.first { it == Page.State.Ready || it is Page.State.Error }
+                page.stream?.let(::heightToWidth)
+            }
+            if (!arePages(shapes)) return@launch
+            pagedIds.getAndSet { it + manga.id.toString() }
+            applyReadingMode()
         }
+    }
+
+    private fun heightToWidth(openStream: () -> InputStream): Float? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        openStream().use { BitmapFactory.decodeStream(it, null, bounds) }
+        return if (bounds.outWidth > 0) bounds.outHeight / bounds.outWidth.toFloat() else null
+    }
+
+    /** Takes the reading mode from the settings again, staying on the page being read. */
+    private suspend fun applyReadingMode() {
+        val updatedManga = getManga.await(mangaId) ?: return
+        val currentChapter = state.value.currentChapter ?: return
+        currentChapter.requestedPage = currentChapter.chapter.lastPageRead
+        mutableState.update { it.copy(manga = updatedManga, readingMode = readingModeOf(updatedManga)) }
+        eventChannel.send(Event.ReloadViewerChapters)
     }
 
     private var readingModeJob: Job? = null
 
     /**
-     * Updates the viewer position for the open manga.
+     * Reads the open manga in [readingMode] from now on, or everything without a mode of its own.
      */
-    fun setMangaReadingMode(readingMode: ReadingMode) {
+    fun setReadingMode(readingMode: ReadingMode, onlyForTitle: Boolean) {
         val manga = manga ?: return
         // Only the latest pick matters, and letting an older one finish last would restore its choice
         readingModeJob?.cancel()
         readingModeJob = viewModelScope.launch(Dispatchers.IO) {
-            setMangaViewerFlags.awaitSetReadingMode(manga.id, readingMode.flagValue.toLong())
-            val updatedManga = getManga.await(manga.id)
-            val currChapters = state.value.viewerChapters
-            if (currChapters != null) {
-                // Save current page
-                val currChapter = currChapters.currChapter
-                currChapter.requestedPage = currChapter.chapter.lastPageRead
-
-                mutableState.update { it.copy(manga = updatedManga) }
-                eventChannel.send(Event.ReloadViewerChapters)
-            }
+            if (!onlyForTitle) readerPreferences.defaultReadingMode.set(readingMode.flagValue)
+            val titleMode = if (onlyForTitle) readingMode else ReadingMode.DEFAULT
+            setMangaViewerFlags.awaitSetReadingMode(manga.id, titleMode.flagValue.toLong())
+            applyReadingMode()
         }
     }
 
@@ -937,8 +995,7 @@ class ReaderViewModel(
     }
 
     fun toggleCropBorders(): Boolean {
-        val isPagerType = ReadingMode.isPagerType(getMangaReadingMode())
-        return if (isPagerType) {
+        return if (state.value.readingMode?.type == ReadingMode.ViewerType.Pager) {
             readerPreferences.cropBorders.toggle()
         } else {
             readerPreferences.cropBordersWebtoon.toggle()
@@ -982,6 +1039,14 @@ class ReaderViewModel(
 
     fun openLightDialog() {
         mutableState.update { it.copy(dialog = Dialog.Light) }
+    }
+
+    fun openChaptersDialog() {
+        mutableState.update { it.copy(dialog = Dialog.Chapters) }
+    }
+
+    fun openMoreDialog() {
+        mutableState.update { it.copy(dialog = Dialog.More) }
     }
 
     fun closeDialog() {
@@ -1039,9 +1104,8 @@ class ReaderViewModel(
      * get a path to the file and it has to be decompressed somewhere first. Only the last shared
      * image will be kept so it won't be taking lots of internal disk space.
      */
-    fun shareImage(copyToClipboard: Boolean) {
-        val page = (state.value.dialog as? Dialog.PageActions)?.page
-        if (page?.status != Page.State.Ready) return
+    fun shareImage(page: ReaderPage, copyToClipboard: Boolean) {
+        if (page.status != Page.State.Ready) return
         val manga = manga ?: return
 
         val destDir = context.cacheImageDir
@@ -1148,6 +1212,8 @@ class ReaderViewModel(
         val isNovel: Boolean = false,
         val initError: Throwable? = null,
         val viewerChapters: ViewerChapters? = null,
+        /** How the manga is read, never [ReadingMode.DEFAULT]. */
+        val readingMode: ReadingMode? = null,
         val bookmarked: Boolean = false,
         val isLoadingAdjacentChapter: Boolean = false,
         val currentPage: Int = -1,
@@ -1165,6 +1231,8 @@ class ReaderViewModel(
         data object Settings : Dialog
         data object Light : Dialog
         data object ReadingModeSelect : Dialog
+        data object Chapters : Dialog
+        data object More : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage) : Dialog
     }
@@ -1182,3 +1250,6 @@ class ReaderViewModel(
 }
 
 private val PROGRESS_SAVE_DELAY = 2.seconds
+
+/** Enough to pass a cover and a credits page. */
+private const val MEASURED_PAGES = 4

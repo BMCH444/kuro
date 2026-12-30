@@ -74,44 +74,41 @@ fun ReaderLightSheet(
 @Composable
 private fun LightSettings(viewModel: ReaderSettingsViewModel) {
     val customBrightness by viewModel.preferences.customBrightness.collectAsState()
-    SwitchItem(
-        label = stringResource(MR.strings.pref_custom_brightness),
-        pref = viewModel.preferences.customBrightness,
+    val customBrightnessValue by viewModel.preferences.customBrightnessValue.collectAsState()
+    val brightness = if (customBrightness) customBrightnessValue else 0
+    // Above 0 it is the screen's own brightness, and below it the page is darkened under the lowest the screen has
+    SliderItem(
+        value = brightness,
+        valueRange = -75..100,
+        steps = 0,
+        label = stringResource(MR.strings.kuro_light_brightness),
+        valueString = if (brightness == 0) stringResource(MR.strings.kuro_light_system) else brightness.toString(),
+        onChange = {
+            viewModel.preferences.customBrightnessValue.set(it)
+            viewModel.preferences.customBrightness.set(it != 0)
+        },
+        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
-
-    /*
-     * Sets the brightness of the screen. Range is [-75, 100].
-     * From -75 to -1 a semi-transparent black view is shown at the top with the minimum brightness.
-     * From 1 to 100 it sets that value as brightness.
-     * 0 sets system brightness and hides the overlay.
-     */
-    if (customBrightness) {
-        val customBrightnessValue by viewModel.preferences.customBrightnessValue.collectAsState()
-        SliderItem(
-            value = customBrightnessValue,
-            valueRange = -75..100,
-            steps = 0,
-            label = stringResource(MR.strings.pref_custom_brightness),
-            onChange = { viewModel.preferences.customBrightnessValue.set(it) },
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        )
-    }
 
     val screenWarmth by viewModel.preferences.kuroScreenWarmth.collectAsState()
-    SwitchItem(
-        label = stringResource(MR.strings.kuro_reader_screen_warmth),
-        pref = viewModel.preferences.kuroScreenWarmth,
+    val warmthLevel by viewModel.preferences.kuroScreenWarmthLevel.collectAsState()
+    val warmth = if (screenWarmth) warmthLevel else 0
+    SliderItem(
+        value = warmth,
+        valueRange = 0..100,
+        steps = 0,
+        label = stringResource(MR.strings.kuro_light_warmth),
+        valueString = if (warmth == 0) stringResource(MR.strings.off) else "$warmth%",
+        onChange = {
+            viewModel.preferences.kuroScreenWarmthLevel.set(it)
+            viewModel.preferences.kuroScreenWarmth.set(it != 0)
+        },
+        pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
-    if (screenWarmth) {
-        val warmthLevel by viewModel.preferences.kuroScreenWarmthLevel.collectAsState()
-        SliderItem(
-            value = warmthLevel,
-            valueRange = 0..100,
-            steps = 0,
-            label = stringResource(MR.strings.kuro_reader_warmth_level),
-            valueString = "$warmthLevel%",
-            onChange = { viewModel.preferences.kuroScreenWarmthLevel.set(it) },
-            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    if (warmth > 0) {
+        SwitchItem(
+            label = stringResource(MR.strings.kuro_light_only_at_night),
+            pref = viewModel.preferences.kuroWarmthOnlyAtNight,
         )
     }
 

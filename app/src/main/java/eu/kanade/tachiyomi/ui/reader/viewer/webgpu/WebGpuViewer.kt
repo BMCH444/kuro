@@ -1895,7 +1895,7 @@ open class WebGpuViewer(
 
                     if (!isContinuous) {
                         (settled as? ViewerTransitionPage)?.let { transitionPage ->
-                            if (transitionPage.prevChapter == null || transitionPage.nextChapter == null) {
+                            if (transitionPage.prevChapter == null) {
                                 activity.showMenu()
                             }
                         }
@@ -1928,10 +1928,8 @@ open class WebGpuViewer(
         progressPage(newPage)?.let { activity.onPageSelected(it.page) }
         preloadPages(newPage)
 
-        (newPage as? ViewerTransitionPage)?.let { ViewerTransitionPage ->
-            if (ViewerTransitionPage.prevChapter == null || ViewerTransitionPage.nextChapter == null) {
-                activity.showMenu()
-            }
+        if (newPage is ViewerTransitionPage && newPage.prevChapter == null) {
+            activity.showMenu()
         }
 
         if (previousPage == null) return

@@ -26,8 +26,8 @@ class WebtoonTransitionHolder(
         layout.orientation = LinearLayout.VERTICAL
         layout.gravity = Gravity.CENTER
 
-        val paddingVertical = 128.dpToPx
-        val paddingHorizontal = 32.dpToPx
+        val paddingVertical = 40.dpToPx
+        val paddingHorizontal = 16.dpToPx
         layout.setPadding(paddingHorizontal, paddingVertical, paddingHorizontal, paddingVertical)
 
         layout.addView(transitionView)
@@ -45,7 +45,6 @@ class WebtoonTransitionHolder(
                 viewer.activity.viewModel.source,
             ),
             onRetry = viewer.activity::requestPreloadChapter,
-            onContinue = { chapter -> chapter.pages?.firstOrNull()?.let(viewer::moveToPage) },
             statusPadding = PaddingValues(vertical = 16.dp),
         )
     }

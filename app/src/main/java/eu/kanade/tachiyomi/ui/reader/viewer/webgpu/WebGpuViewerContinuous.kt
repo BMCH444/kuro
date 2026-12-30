@@ -76,8 +76,7 @@ class WebGpuViewerContinuous(activity: ReaderActivity, val useGap: Boolean = fal
             }
 
             val page0 = state.getPage(0)
-            val edge = (page0 is TransitionPage && page0.prevChapter == null) ||
-                (readThrough is TransitionPage && readThrough.nextChapter == null)
+            val edge = page0 is TransitionPage && page0.prevChapter == null
 
             val first = wasAtEdge == null
             val edgeChanged = edge != wasAtEdge

@@ -66,7 +66,7 @@ class ReaderPreferences(
 
     val defaultReadingMode: Preference<Int> = preferenceStore.getInt(
         "pref_default_reading_mode_key",
-        ReadingMode.RIGHT_TO_LEFT.flagValue,
+        ReadingMode.DEFAULT.flagValue,
     )
 
     val defaultOrientationType: Preference<Int> = preferenceStore.getInt(
@@ -273,6 +273,14 @@ class ReaderPreferences(
 
     val kuroScreenWarmthLevel: Preference<Int> = preferenceStore.getInt("pref_kuro_screen_warmth_level", 35)
 
+    val kuroWarmthOnlyAtNight: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_warmth_only_at_night", false)
+
+    /** Ids of the titles whose images were measured in the automatic reading mode and turned out to be pages. */
+    val kuroPagedMangaIds: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("kuro_paged_manga_ids"),
+        emptySet(),
+    )
+
     val kuroPageBookmarks: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_page_bookmarks", true)
 
     val kuroSkipBlankPages: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_skip_blank_pages", false)
@@ -282,8 +290,6 @@ class ReaderPreferences(
     val kuroAmoledInkInvert: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_amoled_ink_invert", false)
 
     val kuroChapterEta: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_chapter_eta", true)
-
-    val kuroNeonProgressBar: Preference<Boolean> = preferenceStore.getBoolean("pref_kuro_neon_progress_bar", true)
 
     // endregion
 
