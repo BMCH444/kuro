@@ -1,32 +1,24 @@
 package eu.kanade.presentation.more.settings.screen
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import eu.kanade.domain.kuro.KuroTranslationCostEstimator
-import eu.kanade.domain.kuro.KuroTranslationPreferences
-import eu.kanade.presentation.kuro.KuroTranslationConfigSheet
-import eu.kanade.presentation.kuro.KuroTranslationFormatters
-import eu.kanade.presentation.kuro.providerEntriesMap
-import eu.kanade.presentation.kuro.sourceLangEntriesMap
-import eu.kanade.presentation.kuro.targetLangEntriesMap
+import androidx.compose.ui.unit.dp
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.kuro.titleRes
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.reader.ReadingModeChooser
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
-import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.withLatinDigits
@@ -41,57 +33,33 @@ data object SettingsReaderScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable
-    override fun getTitleRes() = MR.strings.pref_category_reader
+    override fun getTitleRes() = MR.strings.kuro_settings_comic_reader
 
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val readerPref = remember { context.appGraph.readerPreferences }
-        val kuroTranslationPref = remember { context.appGraph.kuroTranslationPreferences }
+
+        val defaultMode by readerPref.defaultReadingMode.collectAsState()
 
         return listOf(
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.defaultReadingMode,
-                entries = ReadingMode.entries.drop(1)
-                    .associate { it.flagValue to stringResource(it.stringRes) },
-                title = stringResource(MR.strings.pref_viewer_type),
-            ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.doubleTapAnimSpeed,
-                entries = mapOf(
-                    1 to stringResource(MR.strings.double_tap_anim_speed_0),
-                    500 to stringResource(MR.strings.double_tap_anim_speed_normal),
-                    250 to stringResource(MR.strings.double_tap_anim_speed_fast),
-                ),
-                title = stringResource(MR.strings.pref_double_tap_anim_speed),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.showReadingMode,
-                title = stringResource(MR.strings.pref_show_reading_mode),
-                subtitle = stringResource(MR.strings.pref_show_reading_mode_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.showNavigationOverlayOnStart,
-                title = stringResource(MR.strings.pref_show_navigation_mode),
-                subtitle = stringResource(MR.strings.pref_show_navigation_mode_summary),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.pageTransitions,
-                title = stringResource(MR.strings.pref_page_transitions),
-            ),
-            Preference.PreferenceItem.SwitchPreference(
-                preference = readerPref.loadAheadOnlyOverWifi,
-                title = stringResource(MR.strings.pref_load_ahead_only_over_wifi),
-                subtitle = stringResource(MR.strings.pref_load_ahead_only_over_wifi_summary),
-            ),
+            Preference.PreferenceItem.CustomPreference(title = stringResource(MR.strings.pref_viewer_type)) {
+                Box(modifier = Modifier.padding(16.dp)) {
+                    ReadingModeChooser(
+                        chosenMode = ReadingMode.fromPreference(defaultMode),
+                        automaticNote = MR.strings.kuro_mode_automatic_note,
+                        onChooseMode = { readerPref.defaultReadingMode.set(it.flagValue) },
+                    )
+                }
+            },
             getDisplayGroup(readerPreferences = readerPref),
-            getEInkGroup(readerPreferences = readerPref),
+            getNavigationGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
             getPagedGroup(readerPreferences = readerPref),
             getWebtoonGroup(readerPreferences = readerPref),
-            getNavigationGroup(readerPreferences = readerPref),
-            getActionsGroup(readerPreferences = readerPref),
-            getKuroAiTranslationGroup(translationPreferences = kuroTranslationPref),
+            getNavigatorGroup(readerPreferences = readerPref),
+            getOtherGroup(readerPreferences = readerPref, basePreferences = context.appGraph.basePreferences),
+            getEInkGroup(readerPreferences = readerPref),
         )
     }
 
@@ -109,12 +77,7 @@ data object SettingsReaderScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.readerTheme,
-                    entries = mapOf(
-                        1 to stringResource(MR.strings.black_background),
-                        2 to stringResource(MR.strings.gray_background),
-                        0 to stringResource(MR.strings.white_background),
-                        3 to stringResource(MR.strings.automatic_background),
-                    ),
+                    entries = readerBackgrounds(),
                     title = stringResource(MR.strings.pref_reader_theme),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
@@ -151,6 +114,7 @@ data object SettingsReaderScreen : SearchableSettings {
 
         return Preference.PreferenceGroup(
             title = "E-Ink",
+            isAdvanced = true,
             preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.flashOnPageChange,
@@ -235,26 +199,8 @@ data object SettingsReaderScreen : SearchableSettings {
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pager_viewer),
+            isAdvanced = true,
             preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = navModePref,
-                    entries = ReaderPreferences.TapZones
-                        .mapIndexed { index, it -> index to stringResource(it) }
-                        .toMap(),
-                    title = stringResource(MR.strings.pref_viewer_nav),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.pagerNavInverted,
-                    entries = listOf(
-                        ReaderPreferences.TappingInvertMode.NONE,
-                        ReaderPreferences.TappingInvertMode.HORIZONTAL,
-                        ReaderPreferences.TappingInvertMode.VERTICAL,
-                        ReaderPreferences.TappingInvertMode.BOTH,
-                    )
-                        .associateWith { stringResource(it.titleRes) },
-                    title = stringResource(MR.strings.pref_read_with_tapping_inverted),
-                    visible = navMode != 5,
-                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = imageScaleTypePref,
                     entries = ReaderPreferences.ImageScaleType
@@ -318,36 +264,16 @@ data object SettingsReaderScreen : SearchableSettings {
     private fun getWebtoonGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
         val numberFormat = remember { NumberFormat.getPercentInstance() }
 
-        val navModePref = readerPreferences.navigationModeWebtoon
         val dualPageSplitPref = readerPreferences.dualPageSplitWebtoon
         val rotateToFitPref = readerPreferences.dualPageRotateToFitWebtoon
 
-        val navMode by navModePref.collectAsState()
         val dualPageSplit by dualPageSplitPref.collectAsState()
         val rotateToFit by rotateToFitPref.collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.webtoon_viewer),
+            isAdvanced = true,
             preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = navModePref,
-                    entries = ReaderPreferences.TapZones
-                        .mapIndexed { index, it -> index to stringResource(it) }
-                        .toMap(),
-                    title = stringResource(MR.strings.pref_viewer_nav),
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.webtoonNavInverted,
-                    entries = listOf(
-                        ReaderPreferences.TappingInvertMode.NONE,
-                        ReaderPreferences.TappingInvertMode.HORIZONTAL,
-                        ReaderPreferences.TappingInvertMode.VERTICAL,
-                        ReaderPreferences.TappingInvertMode.BOTH,
-                    )
-                        .associateWith { stringResource(it.titleRes) },
-                    title = stringResource(MR.strings.pref_read_with_tapping_inverted),
-                    visible = navMode != 5,
-                ),
                 Preference.PreferenceItem.SliderPreference(
                     preference = readerPreferences.webtoonSidePadding,
                     valueRange = ReaderPreferences.let {
@@ -411,16 +337,48 @@ data object SettingsReaderScreen : SearchableSettings {
 
     @Composable
     private fun getNavigationGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        val readWithVolumeKeysPref = readerPreferences.readWithVolumeKeys
-        val readWithVolumeKeys by readWithVolumeKeysPref.collectAsState()
+        val readWithVolumeKeys by readerPreferences.readWithVolumeKeys.collectAsState()
+        val stripZones by readerPreferences.navigationModeWebtoon.collectAsState()
+        val pageZones by readerPreferences.navigationModePager.collectAsState()
 
-        val verticalNavigator by readerPreferences.verticalNavigator.collectAsState()
+        val tapZones = ReaderPreferences.TapZones
+            .mapIndexed { index, name -> index to stringResource(name) }
+            .toMap()
+        val invertModes = listOf(
+            ReaderPreferences.TappingInvertMode.NONE,
+            ReaderPreferences.TappingInvertMode.HORIZONTAL,
+            ReaderPreferences.TappingInvertMode.VERTICAL,
+            ReaderPreferences.TappingInvertMode.BOTH,
+        )
+            .associateWith { stringResource(it.titleRes) }
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_reader_navigation),
             preferenceItems = listOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.navigationModeWebtoon,
+                    entries = tapZones,
+                    title = stringResource(MR.strings.kuro_settings_tap_zones_strip),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.webtoonNavInverted,
+                    entries = invertModes,
+                    title = stringResource(MR.strings.kuro_settings_tap_zones_strip_inverted),
+                    visible = stripZones != ReaderPreferences.TapZones.lastIndex,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.navigationModePager,
+                    entries = tapZones,
+                    title = stringResource(MR.strings.kuro_settings_tap_zones_pages),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.pagerNavInverted,
+                    entries = invertModes,
+                    title = stringResource(MR.strings.kuro_settings_tap_zones_pages_inverted),
+                    visible = pageZones != ReaderPreferences.TapZones.lastIndex,
+                ),
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = readWithVolumeKeysPref,
+                    preference = readerPreferences.readWithVolumeKeys,
                     title = stringResource(MR.strings.pref_read_with_volume_keys),
                     subtitle = stringResource(MR.strings.pref_read_with_volume_keys_summary),
                 ),
@@ -429,11 +387,32 @@ data object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_read_with_volume_keys_inverted),
                     visible = readWithVolumeKeys,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.readWithLongTap,
+                    title = stringResource(MR.strings.pref_read_with_long_tap),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.loadAheadOnlyOverWifi,
+                    title = stringResource(MR.strings.pref_load_ahead_only_over_wifi),
+                    subtitle = stringResource(MR.strings.pref_load_ahead_only_over_wifi_summary),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getNavigatorGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        val verticalNavigator by readerPreferences.verticalNavigator.collectAsState()
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_vertical_navigator),
+            isAdvanced = true,
+            preferenceItems = listOf(
                 Preference.PreferenceItem.MultiSelectListPreference(
                     preference = readerPreferences.verticalNavigator,
                     entries = ReadingMode.entries.filter { it != ReadingMode.DEFAULT }
                         .associate { it to stringResource(it.stringRes) },
-                    title = stringResource(MR.strings.pref_vertical_navigator),
+                    title = stringResource(MR.strings.kuro_settings_vertical_navigator_modes),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.verticalNavigatorOnLeft,
@@ -452,173 +431,45 @@ data object SettingsReaderScreen : SearchableSettings {
     }
 
     @Composable
-    private fun getActionsGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+    private fun getOtherGroup(
+        readerPreferences: ReaderPreferences,
+        basePreferences: BasePreferences,
+    ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.pref_reader_actions),
+            title = stringResource(MR.strings.kuro_settings_reader_other),
+            isAdvanced = true,
             preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = readerPreferences.readWithLongTap,
-                    title = stringResource(MR.strings.pref_read_with_long_tap),
+                    preference = readerPreferences.pageTransitions,
+                    title = stringResource(MR.strings.pref_page_transitions),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.doubleTapAnimSpeed,
+                    entries = mapOf(
+                        1 to stringResource(MR.strings.double_tap_anim_speed_0),
+                        500 to stringResource(MR.strings.double_tap_anim_speed_normal),
+                        250 to stringResource(MR.strings.double_tap_anim_speed_fast),
+                    ),
+                    title = stringResource(MR.strings.pref_double_tap_anim_speed),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.showReadingMode,
+                    title = stringResource(MR.strings.pref_show_reading_mode),
+                    subtitle = stringResource(MR.strings.pref_show_reading_mode_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.showNavigationOverlayOnStart,
+                    title = stringResource(MR.strings.pref_show_navigation_mode),
+                    subtitle = stringResource(MR.strings.pref_show_navigation_mode_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.folderPerManga,
                     title = stringResource(MR.strings.pref_create_folder_per_manga),
                     subtitle = stringResource(MR.strings.pref_create_folder_per_manga_summary),
                 ),
-            ),
-        )
-    }
-
-    @Composable
-    private fun getKuroAiTranslationGroup(
-        translationPreferences: KuroTranslationPreferences,
-    ): Preference.PreferenceGroup {
-        val context = LocalContext.current
-        val translationManager = remember { context.appGraph.kuroTranslationManager }
-        val translationCache = remember { context.appGraph.kuroTranslationCache }
-        val usageStore = remember { context.appGraph.kuroTranslationUsageStore }
-        val translator = remember { context.appGraph.kuroMangaTranslator }
-
-        val enabled by translationPreferences.translationEnabled.collectAsState()
-        val provider by translationPreferences.provider.collectAsState()
-        val apiKey by translationPreferences.apiKey.collectAsState()
-        val baseUrl by translationPreferences.customBaseUrl.collectAsState()
-        val customModel by translationPreferences.customModel.collectAsState()
-        val costSaving by translationPreferences.costSavingMode.collectAsState()
-        val usage by usageStore.usage.collectAsState()
-        val history by translationManager.history.collectAsState()
-
-        val cacheStats = remember(history) { translationCache.stats() }
-        var showConfigSheet by rememberSaveable { mutableStateOf(false) }
-        var showResetUsageDialog by remember { mutableStateOf(false) }
-
-        if (showResetUsageDialog) {
-            AlertDialog(
-                onDismissRequest = { showResetUsageDialog = false },
-                title = { Text(stringResource(MR.strings.kuro_ai_usage_reset)) },
-                text = {
-                    Text(
-                        stringResource(
-                            MR.strings.kuro_ai_usage_tokens,
-                            KuroTranslationFormatters.formatTokens(usage.totalInputTokens),
-                            KuroTranslationFormatters.formatTokens(usage.totalOutputTokens),
-                            usage.skippedBlankPages,
-                        ),
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            usageStore.reset()
-                            showResetUsageDialog = false
-                            context.toast(MR.strings.kuro_ai_usage_reset_done)
-                        },
-                    ) {
-                        Text(stringResource(MR.strings.action_reset))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showResetUsageDialog = false }) {
-                        Text(stringResource(MR.strings.action_cancel))
-                    }
-                },
-            )
-        }
-
-        if (showConfigSheet) {
-            KuroTranslationConfigSheet(
-                initialProvider = provider,
-                initialApiKey = apiKey,
-                initialBaseUrl = baseUrl,
-                initialModel = customModel,
-                costSavingMode = costSaving,
-                onTestConnection = { prov, key, base ->
-                    translator.testConnection(prov, key, base)
-                },
-                onSave = { prov, key, base, model ->
-                    translationPreferences.provider.set(prov)
-                    translationPreferences.apiKey.set(key)
-                    translationPreferences.customBaseUrl.set(base.trim())
-                    translationPreferences.customModel.set(model)
-                },
-                onDismissRequest = { showConfigSheet = false },
-            )
-        }
-
-        val maskedKey = KuroTranslationCostEstimator.maskApiKey(apiKey)
-        val keyStatusText = when {
-            maskedKey.isNotEmpty() -> "${stringResource(provider.titleRes())} • $maskedKey"
-            !provider.requiresApiKey -> stringResource(MR.strings.kuro_ai_api_key_optional_set)
-            else -> stringResource(MR.strings.kuro_ai_api_key_not_set)
-        }
-
-        return Preference.PreferenceGroup(
-            title = stringResource(MR.strings.kuro_ai_pref_group),
-            preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = translationPreferences.translationEnabled,
-                    title = stringResource(MR.strings.kuro_ai_enable),
-                    subtitle = stringResource(MR.strings.kuro_ai_enable_summary),
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.kuro_ai_api_key_config),
-                    subtitle = keyStatusText,
-                    visible = enabled,
-                    onClick = { showConfigSheet = true },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.provider,
-                    entries = providerEntriesMap(),
-                    title = stringResource(MR.strings.kuro_ai_provider),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.sourceLanguage,
-                    entries = sourceLangEntriesMap(),
-                    title = stringResource(MR.strings.kuro_ai_source_lang),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = translationPreferences.targetLanguage,
-                    entries = targetLangEntriesMap(),
-                    title = stringResource(MR.strings.kuro_ai_target_lang),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = translationPreferences.showVocabBreakdown,
-                    title = stringResource(MR.strings.kuro_ai_show_vocab),
-                    subtitle = stringResource(MR.strings.kuro_ai_show_vocab_summary),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = translationPreferences.costSavingMode,
-                    title = stringResource(MR.strings.kuro_ai_cost_saving),
-                    subtitle = stringResource(MR.strings.kuro_ai_cost_saving_summary),
-                    visible = enabled,
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.kuro_ai_usage_title),
-                    subtitle = stringResource(
-                        MR.strings.kuro_ai_usage_summary,
-                        usage.totalRequests,
-                        usage.cacheHits,
-                        KuroTranslationFormatters.formatUsd(usage.estimatedCostUsd),
-                    ),
-                    visible = enabled,
-                    onClick = { showResetUsageDialog = true },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.kuro_ai_clear_cache),
-                    subtitle = stringResource(
-                        MR.strings.kuro_ai_cache_summary,
-                        cacheStats.first,
-                        KuroTranslationFormatters.formatBytes(cacheStats.second),
-                    ),
-                    visible = enabled,
-                    onClick = {
-                        translationManager.clearHistory()
-                        context.toast(MR.strings.kuro_ai_cache_cleared)
-                    },
+                    preference = basePreferences.highQualityRenderer,
+                    title = stringResource(MR.strings.pref_high_quality_renderer),
                 ),
             ),
         )

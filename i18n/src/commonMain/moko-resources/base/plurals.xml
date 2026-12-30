@@ -171,4 +171,12 @@
         <item quantity="one">%1$d day in a row</item>
         <item quantity="other">%1$d days in a row</item>
     </plurals>
+    <plurals name="kuro_settings_goal">
+        <item quantity="one">Goal: %1$d chapter a day</item>
+        <item quantity="other">Goal: %1$d chapters a day</item>
+    </plurals>
+    <plurals name="kuro_settings_sources_installed">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
 </resources>

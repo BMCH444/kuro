@@ -71,17 +71,6 @@ data object SettingsDownloadScreen : SearchableSettings {
                 preference = downloadPreferences.saveChaptersAsCBZ,
                 title = stringResource(MR.strings.save_chapter_as_cbz),
             ),
-            Preference.PreferenceItem.SliderPreference(
-                preference = downloadPreferences.parallelSourceLimit,
-                valueRange = 1..10,
-                title = stringResource(MR.strings.pref_download_concurrent_sources),
-            ),
-            Preference.PreferenceItem.SliderPreference(
-                preference = downloadPreferences.parallelPageLimit,
-                valueRange = 1..15,
-                title = stringResource(MR.strings.pref_download_concurrent_pages),
-                subtitle = stringResource(MR.strings.pref_download_concurrent_pages_summary),
-            ),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
                 categories = allCategories,
@@ -95,6 +84,23 @@ data object SettingsDownloadScreen : SearchableSettings {
                 downloadPreferences = downloadPreferences,
                 kuroSmartDownloadPreferences = kuroSmartDownloadPreferences,
                 smartDownloadManager = smartDownloadManager,
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.kuro_settings_download_speed),
+                isAdvanced = true,
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = downloadPreferences.parallelSourceLimit,
+                        valueRange = 1..10,
+                        title = stringResource(MR.strings.pref_download_concurrent_sources),
+                    ),
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = downloadPreferences.parallelPageLimit,
+                        valueRange = 1..15,
+                        title = stringResource(MR.strings.pref_download_concurrent_pages),
+                        subtitle = stringResource(MR.strings.pref_download_concurrent_pages_summary),
+                    ),
+                ),
             ),
         )
     }

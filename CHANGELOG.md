@@ -73,6 +73,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Show a thumbnail next to each chapter when the source provides one, which can be turned on per entry in the chapter settings' Display tab ([@AntsyLich](https://github.com/AntsyLich), [@Secozzi](https://github.com/Secozzi)) ([#4260](https://github.com/mihonapp/mihon/pull/4260))
 
 ### Changed
+- Settings are in three groups and show what is chosen under each name. The manhwa reader, the novel reader and translation have their own pages, and what is rarely needed is under Advanced options
 - Downloaded chapters have a download sign, so that they no longer look like read ones
 - A calmer manhwa reader: a glass bar at the bottom with chapters, light, reading mode and more, and one moon that fills up as you read
 - The page of a title gets you to its chapters faster: a short description, then chapters, similar titles and your own reading in tabs
@@ -108,6 +109,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Use Material3 ModalBottomSheet instead of a vendored one for phones in AdaptiveSheet ([@AntsyLich](https://github.com/AntsyLich))
 
 ### Improved
+- Correct the Arabic wording across the app and translate what was still in English
 - Find 29 more genres, such as reincarnation, vampires, cooking and villainess, on sources in more languages
 - Update extensions on their own when Kuro opens on Wi-Fi, and offer the rest in one card in Discover
 - Make source icons fill their place in Discover instead of looking small

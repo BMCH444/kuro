@@ -248,4 +248,20 @@
         <item quantity="many">%1$d يومًا متتاليًا</item>
         <item quantity="other">%1$d يوم متتالٍ</item>
     </plurals>
+    <plurals name="kuro_settings_goal">
+        <item quantity="zero">بلا هدف يومي</item>
+        <item quantity="one">هدفك فصل واحد يوميًا</item>
+        <item quantity="two">هدفك فصلان يوميًا</item>
+        <item quantity="few">هدفك %1$d فصول يوميًا</item>
+        <item quantity="many">هدفك %1$d فصلًا يوميًا</item>
+        <item quantity="other">هدفك %1$d فصل يوميًا</item>
+    </plurals>
+    <plurals name="kuro_settings_sources_installed">
+        <item quantity="zero">لا مصادر مثبتة</item>
+        <item quantity="one">مصدر واحد مثبت</item>
+        <item quantity="two">مصدران مثبتان</item>
+        <item quantity="few">%1$d مصادر مثبتة</item>
+        <item quantity="many">%1$d مصدرًا مثبتًا</item>
+        <item quantity="other">%1$d مصدر مثبت</item>
+    </plurals>
 </resources>

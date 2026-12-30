@@ -47,6 +47,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
         return listOf(
             getThemeGroup(uiPreferences = uiPreferences),
             getDisplayGroup(uiPreferences = uiPreferences),
+            getAdvancedGroup(uiPreferences = uiPreferences),
         )
     }
 
@@ -120,17 +121,7 @@ data object SettingsAppearanceScreen : SearchableSettings {
     private fun getDisplayGroup(
         uiPreferences: UiPreferences,
     ): Preference.PreferenceGroup {
-        val context = LocalContext.current
         val navigator = LocalNavigator.current
-        val locale = LocalLocale.current
-        val is24HourSystem = rememberIs24HourSystem()
-
-        val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).toJavaLocalDateTime() }
-
-        val dateFormat by uiPreferences.dateFormat.collectAsState()
-        val formattedDateNow = remember(dateFormat) {
-            UiPreferences.dateFormat(dateFormat, locale.platformLocale).format(now)
-        }
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
@@ -149,6 +140,27 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_app_language),
                     onClick = { navigator.push(AppLanguageRoute) },
                 ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getAdvancedGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val locale = LocalLocale.current
+        val is24HourSystem = rememberIs24HourSystem()
+
+        val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).toJavaLocalDateTime() }
+
+        val dateFormat by uiPreferences.dateFormat.collectAsState()
+        val formattedDateNow = remember(dateFormat) {
+            UiPreferences.dateFormat(dateFormat, locale.platformLocale).format(now)
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.kuro_settings_dates_and_screen),
+            isAdvanced = true,
+            preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = uiPreferences.tabletUiMode,
                     entries = TabletUiMode.entries

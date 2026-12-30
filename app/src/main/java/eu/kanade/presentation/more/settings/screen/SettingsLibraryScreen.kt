@@ -62,10 +62,10 @@ data object SettingsLibraryScreen : SearchableSettings {
         }
 
         return listOf(
-            getCategoriesGroup(allCategories, libraryPreferences),
-            getGlobalUpdateGroup(allCategories, libraryPreferences),
-            getBehaviorGroup(libraryPreferences),
             getKuroStatsGroup(),
+            getGlobalUpdateGroup(allCategories, libraryPreferences),
+            getCategoriesGroup(allCategories, libraryPreferences),
+            getBehaviorGroup(libraryPreferences),
             getKuroRecommendationsGroup(),
         )
     }
@@ -157,14 +157,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = autoUpdateIntervalPref,
-                    entries = mapOf(
-                        0 to stringResource(MR.strings.update_never),
-                        12 to stringResource(MR.strings.update_12hour),
-                        24 to stringResource(MR.strings.update_24hour),
-                        48 to stringResource(MR.strings.update_48hour),
-                        72 to stringResource(MR.strings.update_72hour),
-                        168 to stringResource(MR.strings.update_weekly),
-                    ),
+                    entries = libraryUpdateIntervals(),
                     title = stringResource(MR.strings.pref_library_update_interval),
                     onValueChanged = {
                         LibraryUpdateWorker.setupTask(context, it)
@@ -227,6 +220,7 @@ data object SettingsLibraryScreen : SearchableSettings {
     ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_behavior),
+            isAdvanced = true,
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = libraryPreferences.swipeToStartAction,
@@ -395,6 +389,7 @@ data object SettingsLibraryScreen : SearchableSettings {
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.kuro_rec_pref_group),
+            isAdvanced = true,
             preferenceItems = listOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = recPrefs.recommendationsEnabled,

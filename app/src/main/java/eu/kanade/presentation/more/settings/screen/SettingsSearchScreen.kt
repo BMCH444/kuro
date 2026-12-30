@@ -270,7 +270,7 @@ private fun search(index: List<SettingsData>, searchKey: String): List<SearchRes
                     }
                 }
         }
-        .take(10) // Just take top 10 result for quicker result
+        .take(50)
         .toList()
 }
 
@@ -297,6 +297,8 @@ private val settingScreens = listOf(
     SettingsAppearanceScreen,
     SettingsLibraryScreen,
     SettingsReaderScreen,
+    SettingsNovelReaderScreen,
+    SettingsTranslationScreen,
     SettingsDownloadScreen,
     SettingsTrackingScreen,
     SettingsBrowseScreen,
