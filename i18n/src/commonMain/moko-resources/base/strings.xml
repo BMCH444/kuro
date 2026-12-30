@@ -1177,7 +1177,7 @@
     <string name="kuro_search_sources_answered">%1$d of %2$d sources answered</string>
     <string name="kuro_discover_all_sources">All sources</string>
     <string name="kuro_discover_all_sources_hint">The first 8 in your order, mixed without repeats</string>
-    <string name="kuro_discover_most_popular">Most popular</string>
+    <string name="kuro_discover_most_popular">Popular</string>
     <string name="kuro_discover_filtered">Filtered</string>
     <string name="kuro_discover_order_sources">Order</string>
     <string name="kuro_discover_order_hint">The sources at the top come first in Discover and in search.</string>

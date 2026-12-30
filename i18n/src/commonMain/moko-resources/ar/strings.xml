@@ -471,7 +471,7 @@
     <string name="pref_high">عالية</string>
     <string name="pref_highest">أعلى</string>
     <string name="pref_hide_threshold">حساسية التمرير لإخفاء القائمة</string>
-    <string name="pref_dark_theme_pure_black">وضع داكن الأسود النقي</string>
+    <string name="pref_dark_theme_pure_black">أسود نقي في الوضع الداكن</string>
     <string name="theme_yotsuba">يوتسوبا</string>
     <string name="theme_yinyang">ين &amp; يانغ</string>
     <string name="theme_tako">تاكو</string>
@@ -933,7 +933,7 @@
     <string name="kuro_search_sources_answered">أجاب %1$d من %2$d من المصادر</string>
     <string name="kuro_discover_all_sources">كل المصادر</string>
     <string name="kuro_discover_all_sources_hint">أول 8 مصادر حسب ترتيبك، معًا ودون تكرار</string>
-    <string name="kuro_discover_most_popular">الأكثر شعبية</string>
+    <string name="kuro_discover_most_popular">الأشهر</string>
     <string name="kuro_discover_filtered">نتائج التصفية</string>
     <string name="kuro_discover_order_sources">الترتيب</string>
     <string name="kuro_discover_order_hint">المصادر في الأعلى تظهر أولًا في الاكتشاف والبحث.</string>

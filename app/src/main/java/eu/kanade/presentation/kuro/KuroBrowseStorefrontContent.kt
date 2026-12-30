@@ -280,7 +280,7 @@ private fun ControlPill(
         color = if (isActive) colors.primaryContainer else colors.surfaceContainerHigh,
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp),
+            modifier = Modifier.padding(start = 14.dp, top = 9.dp, end = 8.dp, bottom = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
