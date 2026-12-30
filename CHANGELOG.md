@@ -12,6 +12,7 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 ### Added
+- Search inside a chapter of a novel, see how long it still takes at your own pace, and go back to where you were after jumping
 - The last chapter tells you when the next one is likely to come out, and can notify you when it does
 - Find a chapter by its number without leaving the reader, and see a preview of the page while you drag the slider
 - The reader picks a long strip or pages by itself for each title. You can choose another way, for that title only or for all
@@ -20,8 +21,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - Eight themes for day and night: Kuro, Catppuccin, Tokyo Night, Kanagawa, Rosé Pine, Gruvbox, Everforest and Nord. The logo and the app icon follow the one you pick
 - Read novels in Kuro. They have their own sources, genres and search, and one switch in Discover and the library moves between comics and novels
 - Add novel sources with one tap, from hundreds of sites in many languages. They keep themselves up to date
-- A reader made for novels: scroll from chapter to chapter without a stop or turn pages, eight page colours, seven fonts, and it opens again at the very line you left
-- Long-press a sentence in a novel to make a quote card out of it, then share it or keep it in Moments
+- A reader made for novels: scroll from chapter to chapter without a stop or turn pages, nine page colours, seven fonts, and it opens again at the very line you left. Arabic and other languages each keep their own look
+- Long-press in a novel to select word by word, then copy, replace, search or make a quote card. Cards come in five styles, one of them with a picture of your own that you can blur, in the size of a story or a post
 - Replace a badly translated name, or take out a word, in every novel
 - Download novels to read them offline
 - Find the novel a comic is based on from the menu of its page, and the other way around

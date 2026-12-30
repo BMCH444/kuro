@@ -27,9 +27,13 @@ object NovelTextParser {
         collector.endBlock()
 
         val blocks = collector.blocks.flatMap(::splitWallOfText)
-        val first = blocks.firstOrNull()
-        val repeatsTitle = first is NovelBlock.Text && first.text.text.simplified() == chapterName.simplified()
-        return if (repeatsTitle) blocks.drop(1) else blocks
+        val title = NovelChapterTitle.of(chapterName)
+        val titles = listOfNotNull(chapterName, title.number, title.name)
+            .mapNotNullTo(HashSet()) { name -> name.simplified().takeIf { it.isNotEmpty() } }
+        val titleLines = blocks.take(MAX_TITLE_LINES).takeWhile { block ->
+            block is NovelBlock.Text && block.text.text.simplified() in titles
+        }
+        return blocks.drop(titleLines.size)
     }
 
     /** The images of a chapter, numbered as [NovelBlock.Image] numbers them. */
@@ -196,6 +200,7 @@ object NovelTextParser {
 
     private const val WALL_OF_TEXT = 1500
     private const val SPLIT_LENGTH = 350
+    private const val MAX_TITLE_LINES = 3
     private const val MAX_HEADING_LENGTH = 150
     private const val MAX_SCENE_BREAK_LENGTH = 40
     private const val NO_BREAK_SPACE = '\u00A0'

@@ -19,16 +19,11 @@ class NovelReaderPreferences(
     preferenceStore: PreferenceStore,
     json: Json,
 ) {
-    val theme: Preference<NovelTheme> = preferenceStore.getEnum("novel_reader_theme", NovelTheme.NIGHT)
-    val font: Preference<NovelFont> = preferenceStore.getEnum("novel_reader_font", NovelFont.NASKH)
-    val fontSize: Preference<Int> = preferenceStore.getInt("novel_reader_font_size", 19)
+    private val arabicLook = NovelLook(preferenceStore, keySuffix = "", defaultFont = NovelFont.NASKH)
+    private val otherLook = NovelLook(preferenceStore, keySuffix = "_ltr", defaultFont = NovelFont.LORA)
 
-    /** In percent of the font size, as is the paragraph spacing. */
-    val lineHeight: Preference<Int> = preferenceStore.getInt("novel_reader_line_height", 180)
-    val paragraphSpacing: Preference<Int> = preferenceStore.getInt("novel_reader_paragraph_spacing", 80)
-    val margin: Preference<Int> = preferenceStore.getInt("novel_reader_margin", 22)
-    val justify: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_justify", false)
-    val indent: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_indent", false)
+    /** Arabic wants another font and size than what is written from left to right. */
+    fun lookOf(isRtl: Boolean): NovelLook = if (isRtl) arabicLook else otherLook
 
     val paged: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_paged", false)
     val volumeKeys: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_volume_keys", true)
@@ -39,6 +34,9 @@ class NovelReaderPreferences(
 
     /** In percent. 0 leaves it to the phone. */
     val brightness: Preference<Int> = preferenceStore.getInt("novel_reader_brightness", 0)
+
+    /** Letters a minute, learned while reading. */
+    val pace: Preference<Int> = preferenceStore.getInt("novel_reader_pace", 1000)
 
     val replacements: Preference<List<NovelReplacement>> = preferenceStore.getObjectFromString(
         key = "novel_reader_replacements",
@@ -52,6 +50,31 @@ class NovelReaderPreferences(
             }
         },
     )
+
+    fun addReplacement(original: String, replacement: String) {
+        val rule = NovelReplacement(original.trim(), replacement.trim())
+        if (rule.original.isEmpty()) return
+        val others = replacements.get().filterNot { it.original.equals(rule.original, ignoreCase = true) }
+        replacements.set(others + rule)
+    }
+
+    fun removeReplacement(rule: NovelReplacement) {
+        replacements.set(replacements.get() - rule)
+    }
+}
+
+/** How the text of a novel looks. */
+class NovelLook(preferenceStore: PreferenceStore, keySuffix: String, defaultFont: NovelFont) {
+    val theme: Preference<NovelTheme> = preferenceStore.getEnum("novel_reader_theme$keySuffix", NovelTheme.APP)
+    val font: Preference<NovelFont> = preferenceStore.getEnum("novel_reader_font$keySuffix", defaultFont)
+    val fontSize: Preference<Int> = preferenceStore.getInt("novel_reader_font_size$keySuffix", 19)
+
+    /** In percent of the font size, as is the paragraph spacing. */
+    val lineHeight: Preference<Int> = preferenceStore.getInt("novel_reader_line_height$keySuffix", 180)
+    val paragraphSpacing: Preference<Int> = preferenceStore.getInt("novel_reader_paragraph_spacing$keySuffix", 80)
+    val margin: Preference<Int> = preferenceStore.getInt("novel_reader_margin$keySuffix", 22)
+    val justify: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_justify$keySuffix", false)
+    val indent: Preference<Boolean> = preferenceStore.getBoolean("novel_reader_indent$keySuffix", false)
 }
 
 /** Text the user wants changed wherever a novel says it. An empty [replacement] takes it out. */
@@ -65,6 +88,8 @@ enum class NovelTheme(
     val text: Color,
     val accent: Color,
 ) {
+    /** Those of the app's own theme. These stand in for it in samples. */
+    APP(MR.strings.kuro_novel_theme_app, Color(0xFF0E0A18), Color(0xFFD9D2E9), Color(0xFFB980FF)),
     NIGHT(MR.strings.kuro_novel_theme_night, Color(0xFF0E0A18), Color(0xFFD9D2E9), Color(0xFFB980FF)),
     BLACK(MR.strings.kuro_novel_theme_black, Color(0xFF000000), Color(0xFFBDBDBD), Color(0xFFA9A3B8)),
     DUSK(MR.strings.kuro_novel_theme_dusk, Color(0xFF23252B), Color(0xFFD3D4D9), Color(0xFF8FB4E8)),

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -27,30 +26,12 @@ import coil3.compose.SubcomposeAsyncImage
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.novel.NovelSourceMissingException
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.Moon
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import tachiyomi.presentation.core.i18n.stringResource
 
-internal val HeaderTopGap = 48.dp
-internal val HeaderMoonSize = 36.dp
-internal val HeaderTitleGap = 20.dp
-internal val HeaderBottomGap = 40.dp
+internal val HeaderTopGap = 24.dp
+internal val HeaderBottomGap = 28.dp
 internal val SceneBreakHeight = 40.dp
-
-/** Opens a chapter. The moon has waxed as far as the novel has been told. */
-@Composable
-internal fun NovelChapterHeader(storyShare: Float, modifier: Modifier = Modifier, title: @Composable () -> Unit) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(HeaderTopGap))
-        Moon(phase = { storyShare }, modifier = Modifier.size(HeaderMoonSize))
-        Spacer(Modifier.height(HeaderTitleGap))
-        title()
-        Spacer(Modifier.height(HeaderBottomGap))
-    }
-}
 
 @Composable
 internal fun NovelSceneBreak(modifier: Modifier = Modifier) {
@@ -126,29 +107,5 @@ internal fun NovelChapterFailed(
                 OutlinedButton(onClick = onOpenWeb) { Text(stringResource(MR.strings.action_open_in_web_view)) }
             }
         }
-    }
-}
-
-/** There is nothing after the last chapter yet. */
-@Composable
-internal fun NovelEnd(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(vertical = 72.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Moon(phase = { 1f }, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stringResource(MR.strings.kuro_novel_last_chapter),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(MR.strings.kuro_novel_last_chapter_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }

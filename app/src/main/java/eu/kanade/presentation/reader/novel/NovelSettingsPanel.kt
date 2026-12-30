@@ -2,7 +2,6 @@ package eu.kanade.presentation.reader.novel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,29 +13,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,12 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.novel.reader.NovelFont
+import eu.kanade.tachiyomi.novel.reader.NovelLook
 import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
 import eu.kanade.tachiyomi.novel.reader.NovelReplacement
 import eu.kanade.tachiyomi.novel.reader.NovelTheme
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Delete
+import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
+import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
 import mihon.icons.materialsymbols.rounded.Remove
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.i18n.MR
@@ -58,96 +59,130 @@ import tachiyomi.presentation.core.components.SwitchItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
-private val tabs =
-    listOf(MR.strings.kuro_novel_tab_text, MR.strings.kuro_novel_tab_reading, MR.strings.kuro_novel_tab_words)
-
-/** Every change shows right away on the page above it. */
+/** The look of the text in the novel's language. Every change shows right away on the page above it. */
 @Composable
-internal fun NovelSettingsPanel(
-    preferences: NovelReaderPreferences,
-    onAddReplacement: () -> Unit,
-    onRemoveReplacement: (NovelReplacement) -> Unit,
-) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+internal fun NovelLookPanel(preferences: NovelReaderPreferences, isNovelRtl: Boolean) {
+    var isArabic by remember { mutableStateOf(isNovelRtl) }
+    var showsMore by remember { mutableStateOf(false) }
+    val look = preferences.lookOf(isArabic)
     NovelPanel {
-        Column {
-            PrimaryTabRow(selectedTabIndex = selectedTab, containerColor = Color.Transparent) {
-                tabs.forEachIndexed { index, title ->
-                    Tab(
-                        selected = index == selectedTab,
-                        onClick = { selectedTab = index },
-                        text = { Text(stringResource(title)) },
-                    )
-                }
+        Column(modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            key(look) {
+                ThemeRow(look.theme)
+                FontSizeRow(look.fontSize)
             }
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(key(selectedTab) { rememberScrollState() })
-                    .padding(vertical = 12.dp),
+            BrightnessRow(preferences.brightness)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                when (selectedTab) {
-                    0 -> TextSettings(preferences)
-                    1 -> ReadingSettings(preferences)
-                    else -> WordSettings(preferences, onAddReplacement, onRemoveReplacement)
-                }
+                Text(
+                    text = stringResource(MR.strings.kuro_novel_look_for),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = isArabic,
+                    onClick = { isArabic = true },
+                    label = { Text(stringResource(MR.strings.kuro_novel_look_arabic)) },
+                )
+                FilterChip(
+                    selected = !isArabic,
+                    onClick = { isArabic = false },
+                    label = { Text(stringResource(MR.strings.kuro_novel_look_other)) },
+                )
             }
+            FilledTonalButton(
+                onClick = { showsMore = !showsMore },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(MR.strings.kuro_novel_look_more))
+                Icon(
+                    imageVector = if (showsMore) {
+                        MaterialSymbols.Rounded.KeyboardArrowUp
+                    } else {
+                        MaterialSymbols.Rounded.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                )
+            }
+            if (showsMore) key(look) { LookDetails(look) }
         }
     }
 }
 
 @Composable
-private fun TextSettings(preferences: NovelReaderPreferences) {
-    ThemeRow(preferences.theme)
-    FontSizeRow(preferences.fontSize)
-    FontRow(preferences.font)
-    PreferenceSlider(preferences.lineHeight, 120..260 step 10, MR.strings.kuro_novel_line_height, PERCENT)
-    PreferenceSlider(preferences.paragraphSpacing, 0..200 step 20, MR.strings.kuro_novel_paragraph_spacing, PERCENT)
-    PreferenceSlider(preferences.margin, 8..48 step 4, MR.strings.kuro_novel_margin)
-    SwitchItem(stringResource(MR.strings.kuro_novel_justify), preferences.justify)
-    SwitchItem(stringResource(MR.strings.kuro_novel_indent), preferences.indent)
+private fun LookDetails(look: NovelLook) {
+    FontRow(look.font)
+    PreferenceSlider(look.lineHeight, 120..260 step 10, MR.strings.kuro_novel_line_height, PERCENT)
+    PreferenceSlider(look.paragraphSpacing, 0..200 step 20, MR.strings.kuro_novel_paragraph_spacing, PERCENT)
+    PreferenceSlider(look.margin, 8..48 step 4, MR.strings.kuro_novel_margin)
+    SwitchItem(stringResource(MR.strings.kuro_novel_justify), look.justify)
+    SwitchItem(stringResource(MR.strings.kuro_novel_indent), look.indent)
 }
 
 @Composable
-private fun ReadingSettings(preferences: NovelReaderPreferences) {
-    val paged by preferences.paged.collectAsState()
-    Row(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilterChip(
-            selected = !paged,
-            onClick = { preferences.paged.set(false) },
-            label = { Text(stringResource(MR.strings.kuro_novel_mode_scroll)) },
-        )
-        FilterChip(
-            selected = paged,
-            onClick = { preferences.paged.set(true) },
-            label = { Text(stringResource(MR.strings.kuro_novel_mode_paged)) },
-        )
-    }
-    PreferenceSlider(preferences.autoScrollSpeed, 1..12, MR.strings.kuro_novel_auto_scroll_speed)
-    val brightness by preferences.brightness.collectAsState()
+private fun BrightnessRow(preference: Preference<Int>) {
+    val brightness by preference.collectAsState()
     SliderItem(
         value = brightness,
-        valueRange = 0..100 step 5,
+        valueRange = 0..100,
         label = stringResource(MR.strings.kuro_novel_brightness),
-        onChange = preferences.brightness::set,
-        steps = stepsOf(0..100 step 5),
+        onChange = preference::set,
+        steps = 0,
         valueString = if (brightness == 0) {
             stringResource(MR.strings.kuro_novel_brightness_auto)
         } else {
             stringResource(MR.strings.kuro_novel_percent, brightness)
         },
     )
-    if (!paged) SwitchItem(stringResource(MR.strings.kuro_novel_tap_edges), preferences.tapEdges)
-    SwitchItem(stringResource(MR.strings.kuro_novel_volume_keys), preferences.volumeKeys)
-    SwitchItem(stringResource(MR.strings.kuro_novel_keep_screen_on), preferences.keepScreenOn)
-    SwitchItem(stringResource(MR.strings.kuro_novel_show_status), preferences.showStatus)
 }
 
 @Composable
-private fun WordSettings(
+internal fun NovelReadingPanel(preferences: NovelReaderPreferences) {
+    val paged by preferences.paged.collectAsState()
+    NovelPanel {
+        Column(modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            Row(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = !paged,
+                    onClick = { preferences.paged.set(false) },
+                    label = { Text(stringResource(MR.strings.kuro_novel_mode_scroll)) },
+                )
+                FilterChip(
+                    selected = paged,
+                    onClick = { preferences.paged.set(true) },
+                    label = { Text(stringResource(MR.strings.kuro_novel_mode_paged)) },
+                )
+            }
+            PreferenceSlider(preferences.autoScrollSpeed, 1..12, MR.strings.kuro_novel_auto_scroll_speed)
+            if (!paged) SwitchItem(stringResource(MR.strings.kuro_novel_tap_edges), preferences.tapEdges)
+            SwitchItem(stringResource(MR.strings.kuro_novel_volume_keys), preferences.volumeKeys)
+            SwitchItem(stringResource(MR.strings.kuro_novel_keep_screen_on), preferences.keepScreenOn)
+            SwitchItem(stringResource(MR.strings.kuro_novel_show_status), preferences.showStatus)
+        }
+    }
+}
+
+@Composable
+internal fun NovelWordsPanel(
+    preferences: NovelReaderPreferences,
+    onAdd: () -> Unit,
+    onRemove: (NovelReplacement) -> Unit,
+) {
+    NovelPanel {
+        Column(modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            WordSettings(preferences, onAdd, onRemove)
+        }
+    }
+}
+
+@Composable
+internal fun WordSettings(
     preferences: NovelReaderPreferences,
     onAdd: () -> Unit,
     onRemove: (NovelReplacement) -> Unit,
@@ -187,9 +222,10 @@ private fun WordSettings(
 }
 
 @Composable
-private fun ThemeRow(preference: Preference<NovelTheme>) {
+internal fun ThemeRow(preference: Preference<NovelTheme>) {
     val selected by preference.collectAsState()
     LazyRow(
+        state = rememberLazyListState(initialFirstVisibleItemIndex = selected.ordinal),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -257,7 +293,7 @@ private fun FontRow(preference: Preference<NovelFont>) {
 }
 
 @Composable
-private fun FontSizeRow(preference: Preference<Int>) {
+internal fun FontSizeRow(preference: Preference<Int>) {
     val size by preference.collectAsState()
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),

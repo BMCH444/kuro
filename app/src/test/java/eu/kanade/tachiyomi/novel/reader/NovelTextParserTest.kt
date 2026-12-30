@@ -103,4 +103,11 @@ class NovelTextParserTest {
         NovelPosition.unpack(0) shouldBe NovelPosition(0, 0, 0f)
         (NovelPosition(100, 1 shl 20, 1f).pack() > 0) shouldBe true
     }
+
+    @Test
+    fun `the chapter's name is not repeated, whole or in lines`() {
+        texts("<p>الفصل 7: ليلة</p><p>نص</p>", "الفصل 7: ليلة") shouldBe listOf("نص")
+        texts("<h2>الفصل 7</h2><p>ليلة</p><p>نص</p>", "الفصل 7: ليلة") shouldBe listOf("نص")
+        texts("<p>ليلة طويلة</p>", "الفصل 7: ليلة") shouldBe listOf("ليلة طويلة")
+    }
 }

@@ -34,8 +34,8 @@ import eu.kanade.tachiyomi.novel.NovelChapterLoader
 import eu.kanade.tachiyomi.novel.NovelChapterText
 import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.novel.reader.NovelBlock
+import eu.kanade.tachiyomi.novel.reader.NovelPaceMeter
 import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
-import eu.kanade.tachiyomi.novel.reader.NovelReplacement
 import eu.kanade.tachiyomi.novel.reader.NovelTextParser
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -127,6 +127,7 @@ class NovelReaderViewModel(
     private val loadJobs = mutableMapOf<Long, Job>()
 
     private var readStart: Instant? = null
+    private val paceMeter = NovelPaceMeter()
 
     // Serializes the progress writes, which outlive the reader, so they are applied in order
     private val progressWrites = Mutex()
@@ -302,9 +303,20 @@ class NovelReaderViewModel(
         val chapterId = _state.value.currentChapterId
         val content = _state.value.loaded.find { it.chapter.id == chapterId }?.content as? ChapterContent.Loaded
             ?: return
-        val position = content.positionAt(content.blockAtPercent(percent), fraction = 0f)
+        jumpTo(content.positionAt(content.blockAtPercent(percent), fraction = 0f))
+    }
+
+    /** Goes to [position] in the current chapter. */
+    fun jumpTo(position: NovelPosition) {
         _state.update { it.copy(session = it.session + 1) }
-        onPositionChanged(chapterId, position)
+        paceMeter.reset()
+        onPositionChanged(_state.value.currentChapterId, position)
+    }
+
+    private fun learnPace(chapterId: Long, position: NovelPosition) {
+        val content = _state.value.loaded.find { it.chapter.id == chapterId }?.content as? ChapterContent.Loaded
+        val letters = (content ?: return).length * position.percent / 100
+        paceMeter.onRead(chapterId, letters, Clock.System.now(), preferences.pace.get())?.let(preferences.pace::set)
     }
 
     fun onPositionChanged(chapterId: Long, position: NovelPosition) {
@@ -312,6 +324,7 @@ class NovelReaderViewModel(
             saveHistory()
             restartReadTimer()
         }
+        learnPace(chapterId, position)
         setCurrentChapter(chapterId, position)
         val chapter = _state.value.currentChapter ?: return
         if (position.percent >= DOWNLOAD_AHEAD_PERCENT) downloadNextChapters(chapter)
@@ -415,6 +428,7 @@ class NovelReaderViewModel(
     }
 
     fun restartReadTimer() {
+        paceMeter.reset()
         readStart = Clock.System.now()
     }
 
@@ -447,6 +461,17 @@ class NovelReaderViewModel(
         }
     }
 
+    fun isDownloaded(chapter: Chapter): Boolean {
+        val manga = _state.value.manga ?: return false
+        return downloadManager.isChapterDownloaded(
+            chapter.name,
+            chapter.scanlator,
+            chapter.url,
+            manga.title,
+            manga.source,
+        )
+    }
+
     fun toggleBookmark() {
         val chapter = _state.value.currentChapter ?: return
         val isBookmarked = !chapter.bookmark
@@ -459,17 +484,6 @@ class NovelReaderViewModel(
     fun chapterUrl(chapter: Chapter? = _state.value.currentChapter): String? {
         val httpSource = source as? HttpSource ?: return null
         return chapter?.let { httpSource.getChapterUrl(it.toSChapter()) }
-    }
-
-    fun addReplacement(original: String, replacement: String) {
-        val rule = NovelReplacement(original.trim(), replacement.trim())
-        if (rule.original.isEmpty()) return
-        val others = preferences.replacements.get().filterNot { it.original.equals(rule.original, ignoreCase = true) }
-        preferences.replacements.set(others + rule)
-    }
-
-    fun removeReplacement(rule: NovelReplacement) {
-        preferences.replacements.set(preferences.replacements.get() - rule)
     }
 
     /** Writes the card where other apps can open it, or among the phone's pictures. */
@@ -557,7 +571,14 @@ class NovelReaderViewModel(
         }
     }
 
-    data class Quote(val text: String, val chapter: Chapter, val position: NovelPosition)
+    /** [before] and [after] are what the page says around [text]. */
+    data class Quote(
+        val text: String,
+        val before: String,
+        val after: String,
+        val chapter: Chapter,
+        val position: NovelPosition,
+    )
 
     @Immutable
     data class State(
@@ -597,7 +618,7 @@ class NovelReaderViewModel(
 }
 
 /** Above 0 when a text has more right to left letters than others. */
-private fun String.rightToLeftBalance(): Int = sumOf { char ->
+internal fun String.rightToLeftBalance(): Int = sumOf { char ->
     when (Character.getDirectionality(char)) {
         Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> 1
         Character.DIRECTIONALITY_LEFT_TO_RIGHT -> -1

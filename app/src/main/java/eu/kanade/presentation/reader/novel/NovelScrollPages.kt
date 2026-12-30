@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.reader.FinishedChapterBand
+import eu.kanade.presentation.reader.LastChapterPage
 import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.novel.reader.NovelBlock
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.ChapterContent
@@ -41,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import tachiyomi.presentation.core.i18n.stringResource
@@ -65,8 +68,8 @@ private sealed interface FlowItem {
         override val key = "${loaded.chapter.id}-waiting"
     }
 
-    data class End(val chapterId: Long, val isLast: Boolean) : FlowItem {
-        override val key = "$chapterId-end"
+    data class End(val chapter: Chapter, val isLast: Boolean) : FlowItem {
+        override val key = "${chapter.id}-end"
     }
 }
 
@@ -85,7 +88,7 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
                 when (val content = loaded.content) {
                     is ChapterContent.Loaded -> {
                         content.blocks.indices.mapTo(this) { FlowItem.Block(content, chapterId, it) }
-                        add(FlowItem.End(chapterId, isLast = state.nextOf(chapterId) == null))
+                        add(FlowItem.End(loaded.chapter, isLast = state.nextOf(chapterId) == null))
                     }
                     else -> add(FlowItem.Waiting(loaded))
                 }
@@ -96,6 +99,8 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
     val currentScope by rememberUpdatedState(scope)
     val currentItems by rememberUpdatedState(items)
     val topPadding = with(LocalDensity.current) { scope.contentPadding.calculateTopPadding().toPx() }
+    val edgePixels = with(LocalDensity.current) { SelectionEdge.toPx() }
+    val fastestPull = with(LocalDensity.current) { SelectionPull.toPx() }
     var settledSession by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(state.session) {
@@ -140,6 +145,17 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
 
     AutoScroll(listState, scope.isAutoScrolling, scope.autoScrollSpeed)
 
+    LaunchedEffect(listState, scope.selection.isDragging) {
+        while (scope.selection.isDragging) {
+            withFrameNanos {}
+            val pull = scope.selection.pull(edgePixels)
+            if (pull != 0f) {
+                listState.dispatchRawDelta(pull * fastestPull)
+                scope.selection.followFinger()
+            }
+        }
+    }
+
     val style = rememberNovelStyle(scope.preferences, scope.colors, state.isRtl())
     LazyColumn(
         state = listState,
@@ -159,14 +175,12 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
                         Text(stringResource(MR.strings.action_previous_chapter))
                     }
                 }
-                is FlowItem.Header -> NovelChapterHeader(scope.storyShare(item.loaded), itemModifier) {
-                    BasicText(
-                        text = item.loaded.chapter.name,
-                        style = style.chapterTitle,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                is FlowItem.Block -> NovelBlockItem(item, style, scope.selection, itemModifier)
+                is FlowItem.Header -> BasicText(
+                    text = style.titleOf(item.loaded.chapter),
+                    style = style.chapterTitle,
+                    modifier = itemModifier.padding(top = HeaderTopGap, bottom = HeaderBottomGap),
+                )
+                is FlowItem.Block -> NovelBlockItem(item, style, scope, itemModifier)
                 is FlowItem.Waiting -> when (val content = item.loaded.content) {
                     is ChapterContent.Failed -> NovelChapterFailed(
                         error = content.error,
@@ -181,14 +195,18 @@ fun NovelScrollPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
                         MoonLoadingIndicator()
                     }
                 }
-                is FlowItem.End -> if (item.isLast) NovelEnd(itemModifier) else NovelSceneBreak(itemModifier)
+                is FlowItem.End -> if (item.isLast) {
+                    LastChapterPage(item.chapter, itemModifier.padding(vertical = 48.dp))
+                } else {
+                    FinishedChapterBand(item.chapter, itemModifier.padding(vertical = 48.dp))
+                }
             }
         }
     }
 }
 
 private fun NovelPagesScope.report(visible: List<LazyListItemInfo>, items: List<FlowItem>) {
-    val finishedChapters = visible.mapNotNull { (items.getOrNull(it.index) as? FlowItem.End)?.chapterId }
+    val finishedChapters = visible.mapNotNull { (items.getOrNull(it.index) as? FlowItem.End)?.chapter?.id }
     finishedChapters.forEach { chapterId ->
         onChapterFinished(chapterId)
         if (chapterId == state.loaded.last().chapter.id) onNeedNext()
@@ -214,21 +232,20 @@ private fun NovelPagesScope.report(visible: List<LazyListItemInfo>, items: List<
 private fun NovelBlockItem(
     item: FlowItem.Block,
     style: NovelStyle,
-    selection: NovelSelectionState,
+    scope: NovelPagesScope,
     modifier: Modifier,
 ) {
     val blockModifier = modifier.padding(bottom = style.paragraphSpacing)
     when (val block = item.content.blocks[item.index]) {
         is NovelBlock.Text -> {
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            val selectedRange = selection.selection?.rangeIn(item.chapterId, item.index, block.text.length)
             BasicText(
                 text = block.text,
                 style = style.of(block.style),
                 onTextLayout = { layout = it },
                 modifier = blockModifier
-                    .highlight(selectedRange, style.colors.accent) { layout }
-                    .selectableText(selection, item.key, item.chapterId, item.index) { layout },
+                    .marked(scope.marksOf(item.chapterId, item.index, block.text.length)) { layout }
+                    .selectableText(scope.selection, item.key, item.chapterId, item.index) { layout },
             )
         }
         is NovelBlock.Image -> NovelImage(item.content.images[block.number], ContentScale.FillWidth, blockModifier)
@@ -260,6 +277,10 @@ private fun AutoScroll(listState: LazyListState, isOn: Boolean, speed: Int) {
 }
 
 internal val MaxLineWidth = 720.dp
+
+/** How near a finger that selects has to be to the top or the bottom for the page to move on. */
+internal val SelectionEdge = 96.dp
+private val SelectionPull = 9.dp
 
 private const val TURN_SHARE = 0.85f
 private const val AUTO_SCROLL_STEP = 7

@@ -104,7 +104,7 @@ fun KuroPictureCropDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismissRequest) {
-                    Text(text = stringResource(MR.strings.action_cancel))
+                    Text(text = stringResource(MR.strings.action_cancel), color = Color.White)
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Button(

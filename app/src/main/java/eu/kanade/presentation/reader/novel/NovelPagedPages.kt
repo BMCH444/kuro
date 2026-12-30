@@ -27,10 +27,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
@@ -40,7 +42,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.reader.LastChapterPage
 import eu.kanade.tachiyomi.novel.NovelPosition
 import eu.kanade.tachiyomi.novel.reader.NovelBlock
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.ChapterContent
@@ -52,6 +54,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.MoonLoadingIndicator
 import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** A piece of a page: the part of [layout] between [from] and [to], or something that isn't text. */
@@ -103,6 +107,7 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
     val style = rememberNovelStyle(scope.preferences, scope.colors, isRtl)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
+        val edgePixels = with(density) { SelectionEdge.toPx() }
         val layoutDirection = LocalLayoutDirection.current
         val textMeasurer = rememberTextMeasurer(cacheSize = 0)
         val setup = with(density) {
@@ -120,7 +125,7 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
                 val current = split[loaded.chapter.id]
                 if (current?.setup == setup && current.content === content) return@forEach
                 val pages = withContext(Dispatchers.Default) {
-                    splitIntoPages(loaded.chapter.name, content.blocks, setup, textMeasurer, density)
+                    splitIntoPages(style.titleOf(loaded.chapter), content.blocks, setup, textMeasurer, density)
                 }
                 split[loaded.chapter.id] = ChapterPages(setup, content, pages)
             }
@@ -178,6 +183,18 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
             }
         }
 
+        LaunchedEffect(pagerState, scope.selection.isDragging) {
+            while (scope.selection.isDragging) {
+                delay(TURN_HOLD)
+                val pull = scope.selection.pull(edgePixels)
+                val target = pagerState.currentPage + pull.sign.toInt()
+                if (pull != 0f && target in pages.indices) {
+                    pagerState.animateScrollToPage(target)
+                    scope.selection.followFinger()
+                }
+            }
+        }
+
         LaunchedEffect(pagerState, scope.isAutoScrolling, scope.autoScrollSpeed) {
             while (scope.isAutoScrolling) {
                 delay((SLOWEST_PAGE_SECONDS / scope.autoScrollSpeed).seconds)
@@ -204,7 +221,9 @@ fun NovelPagedPages(scope: NovelPagesScope, modifier: Modifier = Modifier) {
                 when (val page = pages.getOrNull(index)) {
                     is NovelPage.Text -> TextPage(page, scope, style, pageModifier)
                     is NovelPage.Waiting -> WaitingPage(page.loaded, scope, pageModifier)
-                    is NovelPage.End -> Box(pageModifier, contentAlignment = Alignment.Center) { NovelEnd() }
+                    is NovelPage.End -> Box(pageModifier, contentAlignment = Alignment.Center) {
+                        LastChapterPage(page.loaded.chapter)
+                    }
                     null -> Unit
                 }
             }
@@ -263,15 +282,10 @@ private fun TextPage(page: NovelPage.Text, scope: NovelPagesScope, style: NovelS
             val block = content.blocks.getOrNull(slice.blockIndex)
             when {
                 layout != null && slice.blockIndex == TITLE_INDEX -> {
-                    NovelChapterHeader(scope.storyShare(page.loaded), sliceModifier) {
-                        Canvas(
-                            Modifier.fillMaxWidth().height(with(density) { layout.size.height.toDp() }),
-                        ) { drawText(layout) }
-                    }
+                    Canvas(sliceModifier.padding(top = HeaderTopGap)) { drawText(layout) }
                 }
                 layout != null -> {
-                    val textLength = layout.layoutInput.text.length
-                    val selectedRange = scope.selection.selection?.rangeIn(chapterId, slice.blockIndex, textLength)
+                    val marks = scope.marksOf(chapterId, slice.blockIndex, layout.layoutInput.text.length)
                     Canvas(
                         modifier = sliceModifier.selectableText(
                             state = scope.selection,
@@ -283,8 +297,13 @@ private fun TextPage(page: NovelPage.Text, scope: NovelPagesScope, style: NovelS
                     ) {
                         clipRect {
                             translate(top = -slice.from) {
-                                drawHighlight(selectedRange, style.colors.accent, layout)
-                                drawText(layout)
+                                if (marks === NovelMarks.None) {
+                                    drawText(layout)
+                                } else {
+                                    inset(left = 0f, top = 0f, right = 0f, bottom = size.height - layout.size.height) {
+                                        drawMarked(marks, layout) { drawText(layout) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -299,7 +318,7 @@ private fun TextPage(page: NovelPage.Text, scope: NovelPagesScope, style: NovelS
 }
 
 private fun splitIntoPages(
-    title: String,
+    title: AnnotatedString,
     blocks: List<NovelBlock>,
     setup: PageSetup,
     textMeasurer: TextMeasurer,
@@ -320,7 +339,7 @@ private fun splitIntoPages(
     }
 
     val titleLayout = textMeasurer.measure(title, style.chapterTitle, constraints = constraints)
-    val headerGaps = with(density) { (HeaderTopGap + HeaderMoonSize + HeaderTitleGap + HeaderBottomGap).toPx() }
+    val headerGaps = with(density) { (HeaderTopGap + HeaderBottomGap).toPx() }
     slices += PageSlice(TITLE_INDEX, y = 0f, height = headerGaps + titleLayout.size.height, layout = titleLayout)
     y = headerGaps + titleLayout.size.height
 
@@ -370,3 +389,6 @@ private const val TITLE_INDEX = -1
 private const val ROUNDING = 0.002f
 
 private const val SLOWEST_PAGE_SECONDS = 120
+
+/** How long a finger that selects stays at the edge before the page turns. */
+private val TURN_HOLD = 700.milliseconds

@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.magnifier
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,24 +35,40 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.kuro.glassSource
+import eu.kanade.presentation.kuro.rememberGlassBackdrop
+import eu.kanade.presentation.reader.KuroReaderChaptersSheet
+import eu.kanade.presentation.reader.KuroReaderMoreSheet
+import eu.kanade.presentation.reader.ReaderTool
+import eu.kanade.presentation.reader.appbars.ReaderTopBar
 import eu.kanade.tachiyomi.novel.NovelPosition
+import eu.kanade.tachiyomi.novel.reader.NovelBlock
+import eu.kanade.tachiyomi.novel.reader.findInNovel
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.ChapterContent
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.Quote
 import eu.kanade.tachiyomi.ui.reader.novel.NovelReaderViewModel.State
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.automirroredrounded.ChromeReaderMode
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Moon
@@ -59,7 +81,10 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.seconds
 
-private enum class Panel { SETTINGS, CHAPTERS }
+/** What covers the lower half of the page, to change what is above it. */
+private enum class Panel { LOOK, READING, WORDS }
+
+private enum class Sheet { CHAPTERS, MORE }
 
 @Composable
 fun NovelReaderScreen(
@@ -71,7 +96,7 @@ fun NovelReaderScreen(
 ) {
     val preferences = actions.preferences
     val cover = state.manga?.asMangaCover()
-    val colors = rememberNovelColors(preferences, cover)
+    val colors = rememberNovelColors(preferences.lookOf(state.isRtl()), cover)
     LaunchedEffect(colors.background) { onBackgroundChanged(colors.background) }
     MaterialExpressiveTheme(colorScheme = remember(colors) { colors.toColorScheme() }) {
         Surface(color = colors.background, contentColor = colors.text, modifier = Modifier.fillMaxSize()) {
@@ -101,6 +126,8 @@ private fun NovelReader(
     val selection = remember { NovelSelectionState() }
     var isMenuVisible by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<Panel?>(null) }
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
+    var searchedFor by remember { mutableStateOf<String?>(null) }
     var isAutoScrolling by remember { mutableStateOf(false) }
     var quote by remember { mutableStateOf<Quote?>(null) }
     var replacedText by remember { mutableStateOf<String?>(null) }
@@ -108,15 +135,40 @@ private fun NovelReader(
     LaunchedEffect(isMenuVisible, panel) { onMenuVisibilityChanged(isMenuVisible || panel != null) }
     LaunchedEffect(state.session) { selection.clear() }
 
-    BackHandler(enabled = isMenuVisible || panel != null || selection.selection != null) {
+    BackHandler(enabled = isMenuVisible || panel != null || selection.selection != null || searchedFor != null) {
         selection.clear()
         panel = null
+        searchedFor = null
         isMenuVisible = false
     }
 
     val haptic = LocalHapticFeedback.current
     val currentContent = state.loaded.find { it.chapter.id == state.currentChapterId }?.content
+        as? ChapterContent.Loaded
     val isRtl = state.isRtl()
+    val backdrop = rememberGlassBackdrop()
+    val pace by preferences.pace.collectAsState()
+
+    fun minutesLeftAt(percent: Int): Int? = currentContent?.let {
+        ceil(it.length * (100 - percent) / 100f / pace).toInt()
+    }
+
+    val query = searchedFor.orEmpty()
+    val foundPlaces = remember(currentContent, query) {
+        currentContent?.placesOf(query, state.currentChapterId).orEmpty()
+    }
+    // The first place from where the reader is, as those before are more likely known
+    var foundIndex by remember(foundPlaces) {
+        val nextIndex = foundPlaces.indexOfFirst { it.start.blockIndex >= state.position.blockIndex }
+        mutableIntStateOf(nextIndex.coerceAtLeast(0))
+    }
+
+    fun showFound(index: Int) {
+        foundIndex = index.mod(foundPlaces.size)
+        val place = foundPlaces[foundIndex].start
+        val text = currentContent?.blocks?.getOrNull(place.blockIndex) as? NovelBlock.Text ?: return
+        actions.onJump(currentContent.positionAt(place.blockIndex, place.offset / text.text.length.toFloat()))
+    }
 
     fun onTap(share: Float) {
         val isOnEdge = share < EDGE_SHARE || share > 1f - EDGE_SHARE
@@ -136,7 +188,7 @@ private fun NovelReader(
     val cutout = WindowInsets.displayCutout.asPaddingValues()
     val statusHeight = if (showStatus) StatusHeight else 0.dp
     val contentPadding = PaddingValues(
-        top = cutout.calculateTopPadding() + PageGap,
+        top = cutout.calculateTopPadding() + PageGap + if (searchedFor != null) SearchBarSpace else 0.dp,
         bottom = statusHeight + PageGap,
     )
     val pages = NovelPagesScope(
@@ -144,9 +196,11 @@ private fun NovelReader(
         preferences = preferences,
         colors = colors,
         selection = selection,
+        search = NovelSearch(foundPlaces, foundIndex).takeIf { query.isNotBlank() },
         contentPadding = contentPadding,
         turns = turns,
-        isAutoScrolling = isAutoScrolling && panel == null && !isMenuVisible && selection.selection == null,
+        isAutoScrolling =
+        isAutoScrolling && panel == null && sheet == null && !isMenuVisible && selection.selection == null,
         autoScrollSpeed = autoScrollSpeed,
         onPositionChanged = actions.onPositionChanged,
         onChapterFinished = actions.onChapterFinished,
@@ -159,19 +213,23 @@ private fun NovelReader(
     Box(modifier = Modifier.fillMaxSize()) {
         val pagesModifier = Modifier
             .pointerInput(Unit) { detectTapGestures { currentOnTap(it.x / size.width) } }
-            .selectsSentences(selection) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-        if (paged) NovelPagedPages(pages, pagesModifier) else NovelScrollPages(pages, pagesModifier)
+            .selectsText(selection) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+        val hasGlass = isMenuVisible || searchedFor != null
+        Box(modifier = if (hasGlass) Modifier.glassSource(backdrop) else Modifier) {
+            if (paged) NovelPagedPages(pages, pagesModifier) else NovelScrollPages(pages, pagesModifier)
 
-        if (showStatus) {
-            StatusLine(
-                position = state.position,
-                content = currentContent as? ChapterContent.Loaded,
-                isAutoScrolling = isAutoScrolling,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .background(colors.background),
-            )
+            if (showStatus) {
+                StatusLine(
+                    position = state.position,
+                    minutesLeft = minutesLeftAt(state.position.percent),
+                    isAutoScrolling = isAutoScrolling,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .background(colors.background),
+                )
+            }
         }
+        NovelSelectionHandles(selection, Modifier.matchParentSize().selectionMagnifier(selection))
 
         AnimatedVisibility(
             visible = isMenuVisible && panel == null,
@@ -179,7 +237,31 @@ private fun NovelReader(
             exit = slideOutVertically { -it } + fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            NovelTopBar(state = state, actions = actions)
+            ReaderTopBar(
+                mangaTitle = state.manga?.title,
+                chapterTitle = state.currentChapter?.name,
+                navigateUp = actions.onClose,
+                bookmarked = state.currentChapter?.bookmark == true,
+                onToggleBookmarked = actions.onToggleBookmark,
+                onOpenInWebView = { actions.onOpenWeb(state.currentChapterId) },
+                onOpenInBrowser = null,
+                onShare = null,
+                backdrop = backdrop,
+                onClickTitle = actions.onOpenEntry,
+                modifier = Modifier.topBarPlace(),
+            )
+        }
+        searchedFor?.let { typed ->
+            NovelSearchBar(
+                query = typed,
+                onQueryChange = { searchedFor = it },
+                search = pages.search,
+                onMove = { showFound(foundIndex + it) },
+                onClose = { searchedFor = null },
+                backdrop = backdrop,
+                modifier = Modifier.align(Alignment.TopCenter).topBarPlace(),
+            )
+            LaunchedEffect(foundPlaces) { if (foundPlaces.isNotEmpty()) showFound(foundIndex) }
         }
         AnimatedVisibility(
             visible = isMenuVisible && panel == null,
@@ -190,19 +272,21 @@ private fun NovelReader(
             NovelBottomBar(
                 state = state,
                 isRtl = isRtl,
-                isAutoScrolling = isAutoScrolling,
+                minutesLeftAt = ::minutesLeftAt,
+                backdrop = backdrop,
                 actions = actions,
-                onShowChapters = { panel = Panel.CHAPTERS },
-                onShowSettings = { panel = Panel.SETTINGS },
-                onToggleAutoScroll = {
-                    isAutoScrolling = !isAutoScrolling
+                onShowChapters = { sheet = Sheet.CHAPTERS },
+                onShowLook = { panel = Panel.LOOK },
+                onSearch = {
                     isMenuVisible = false
+                    searchedFor = ""
                 },
+                onShowMore = { sheet = Sheet.MORE },
             )
         }
 
         // Keeps its content while it slides away
-        var shownPanel by remember { mutableStateOf(Panel.SETTINGS) }
+        var shownPanel by remember { mutableStateOf(Panel.LOOK) }
         panel?.let { shownPanel = it }
         AnimatedVisibility(
             visible = panel != null,
@@ -211,18 +295,12 @@ private fun NovelReader(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             when (shownPanel) {
-                Panel.SETTINGS -> NovelSettingsPanel(
+                Panel.LOOK -> NovelLookPanel(preferences, isRtl)
+                Panel.READING -> NovelReadingPanel(preferences)
+                Panel.WORDS -> NovelWordsPanel(
                     preferences = preferences,
-                    onAddReplacement = { replacedText = "" },
-                    onRemoveReplacement = actions.onRemoveReplacement,
-                )
-                Panel.CHAPTERS -> NovelChaptersPanel(
-                    state = state,
-                    onOpenChapter = {
-                        panel = null
-                        isMenuVisible = false
-                        actions.onOpenChapter(it)
-                    },
+                    onAdd = { replacedText = "" },
+                    onRemove = actions.onRemoveReplacement,
                 )
             }
         }
@@ -230,9 +308,9 @@ private fun NovelReader(
         val selected = selection.selection
         AnimatedVisibility(
             visible = selected != null && !selection.isDragging,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = statusHeight + 20.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.matchParentSize(),
         ) {
             fun selectedText(): String? = selected?.let { pages.contentOf(it.chapterId)?.blocks?.let(it::textFrom) }
 
@@ -242,7 +320,13 @@ private fun NovelReader(
                     val chapter = state.loaded.find { it.chapter.id == selected?.chapterId }?.chapter
                     val content = selected?.let { pages.contentOf(it.chapterId) }
                     if (text != null && chapter != null && content != null) {
-                        quote = Quote(text, chapter, content.positionAt(selected.start.blockIndex, 0f))
+                        quote = Quote(
+                            text = text,
+                            before = selected.textBefore(content.blocks),
+                            after = selected.textAfter(content.blocks),
+                            chapter = chapter,
+                            position = content.positionAt(selected.start.blockIndex, 0f),
+                        )
                     }
                 },
                 onCopy = {
@@ -254,10 +338,45 @@ private fun NovelReader(
                     selection.clear()
                 },
                 onReplace = { replacedText = selectedText() },
+                modifier = Modifier.besideSelection(selection, contentPadding),
             )
         }
     }
 
+    when (sheet) {
+        Sheet.CHAPTERS -> KuroReaderChaptersSheet(
+            chapters = state.chapters,
+            currentChapterId = state.currentChapterId,
+            currentPercent = state.position.percent,
+            isDownloaded = actions.isDownloaded,
+            onOpenChapter = {
+                sheet = null
+                isMenuVisible = false
+                actions.onOpenChapter(it)
+            },
+            onDismissRequest = { sheet = null },
+        )
+        Sheet.MORE -> NovelMoreSheet(
+            isAutoScrolling = isAutoScrolling,
+            onToggleAutoScroll = {
+                sheet = null
+                isAutoScrolling = !isAutoScrolling
+                isMenuVisible = false
+            },
+            isPaged = paged,
+            onTogglePaged = { preferences.paged.set(!paged) },
+            onShowWords = {
+                sheet = null
+                panel = Panel.WORDS
+            },
+            onShowSettings = {
+                sheet = null
+                panel = Panel.READING
+            },
+            onDismissRequest = { sheet = null },
+        )
+        null -> Unit
+    }
     quote?.let {
         NovelQuoteSheet(
             quote = it,
@@ -282,11 +401,78 @@ private fun NovelReader(
     }
 }
 
+@Composable
+private fun NovelMoreSheet(
+    isAutoScrolling: Boolean,
+    onToggleAutoScroll: () -> Unit,
+    isPaged: Boolean,
+    onTogglePaged: () -> Unit,
+    onShowWords: () -> Unit,
+    onShowSettings: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    KuroReaderMoreSheet(
+        tools = listOf(
+            ReaderTool(
+                label = stringResource(MR.strings.kuro_novel_auto_scroll),
+                icon = rememberVectorPainter(MaterialSymbols.RoundedFilled.PlayArrow),
+                isActive = isAutoScrolling,
+                onClick = onToggleAutoScroll,
+            ),
+            ReaderTool(
+                label = stringResource(MR.strings.kuro_novel_turn_pages),
+                icon = rememberVectorPainter(MaterialSymbols.AutoMirroredRounded.ChromeReaderMode),
+                isActive = isPaged,
+                onClick = onTogglePaged,
+            ),
+            ReaderTool(
+                label = stringResource(MR.strings.kuro_novel_words),
+                icon = rememberVectorPainter(MaterialSymbols.Rounded.Edit),
+                onClick = onShowWords,
+            ),
+        ),
+        settingsLabel = stringResource(MR.strings.kuro_novel_reader_settings),
+        onClickSettings = onShowSettings,
+        onDismissRequest = onDismissRequest,
+    )
+}
+
+private fun ChapterContent.Loaded.placesOf(query: String, chapterId: Long): List<NovelSelection> {
+    return blocks.flatMapIndexed { blockIndex, block ->
+        val text = (block as? NovelBlock.Text)?.text?.text ?: return@flatMapIndexed emptyList()
+        findInNovel(text, query).map { range ->
+            NovelSelection(
+                chapterId = chapterId,
+                start = TextPoint(blockIndex, range.first),
+                end = TextPoint(blockIndex, range.last + 1),
+            )
+        }
+    }
+}
+
+/** Shows what is under the finger that pulls an end of the selection, which it hides. */
+@Composable
+private fun Modifier.selectionMagnifier(selection: NovelSelectionState): Modifier = magnifier(
+    sourceCenter = { selection.finger?.takeIf { selection.isDragging } ?: Offset.Unspecified },
+    zoom = 1.4f,
+    size = DpSize(150.dp, 52.dp),
+    cornerRadius = 26.dp,
+)
+
+@Composable
+private fun Modifier.topBarPlace(): Modifier = this
+    .windowInsetsPadding(
+        WindowInsets.statusBars
+            .union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+    )
+    .padding(horizontal = 12.dp, vertical = 8.dp)
+
 /** The hour, how much of the chapter is read and how long the rest takes. The moon is full at its end. */
 @Composable
 private fun StatusLine(
     position: NovelPosition,
-    content: ChapterContent.Loaded?,
+    minutesLeft: Int?,
     isAutoScrolling: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -324,14 +510,11 @@ private fun StatusLine(
             Moon(phase = { share }, modifier = Modifier.size(12.dp))
             Text(text = stringResource(MR.strings.kuro_novel_percent, position.percent), style = style, color = color)
         }
-        val minutesLeft = content?.let {
-            ceil(it.length * (100 - position.percent) / 100f / LETTERS_PER_MINUTE).toInt()
-        }
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             when {
                 isAutoScrolling -> Text(stringResource(MR.strings.kuro_novel_auto_scroll), style = style, color = color)
                 minutesLeft != null -> Text(
-                    text = stringResource(MR.strings.kuro_novel_minutes_left, minutesLeft),
+                    text = minutesText(minutesLeft),
                     style = style,
                     color = color,
                 )
@@ -341,7 +524,7 @@ private fun StatusLine(
 }
 
 private const val EDGE_SHARE = 0.28f
-private const val LETTERS_PER_MINUTE = 1000f
 private val StatusHeight = 32.dp
+private val SearchBarSpace = 64.dp
 private val PageGap = 16.dp
 private val CLOCK_INTERVAL = 10.seconds

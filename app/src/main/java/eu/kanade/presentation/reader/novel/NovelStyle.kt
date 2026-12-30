@@ -1,6 +1,7 @@
 package eu.kanade.presentation.reader.novel
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -14,8 +15,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -26,15 +31,19 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.domain.kuro.KuroCoverColorExtractor
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.novel.reader.NovelBlock
+import eu.kanade.tachiyomi.novel.reader.NovelChapterTitle
 import eu.kanade.tachiyomi.novel.reader.NovelFont
+import eu.kanade.tachiyomi.novel.reader.NovelLook
 import eu.kanade.tachiyomi.novel.reader.NovelReaderPreferences
 import eu.kanade.tachiyomi.novel.reader.NovelTheme
+import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.presentation.core.util.collectAsState
 
@@ -87,6 +96,19 @@ data class NovelStyle(
     val paragraphSpacing: Dp,
     val margin: Dp,
 ) {
+    /** Its number in small above its name, when it has both. */
+    fun titleOf(chapter: Chapter): AnnotatedString {
+        val title = NovelChapterTitle.of(chapter.name)
+        return buildAnnotatedString {
+            title.number?.let { number ->
+                withStyle(ParagraphStyle(lineHeight = body.fontSize * HEADING_LINE_HEIGHT)) {
+                    withStyle(SpanStyle(color = colors.accent, fontSize = body.fontSize * 0.8f)) { append(number) }
+                }
+            }
+            append(title.name)
+        }
+    }
+
     fun of(style: NovelBlock.TextStyle): TextStyle = when (style) {
         NovelBlock.TextStyle.PARAGRAPH -> body
         NovelBlock.TextStyle.HEADING -> heading
@@ -95,8 +117,12 @@ data class NovelStyle(
 }
 
 @Composable
-fun rememberNovelColors(preferences: NovelReaderPreferences, cover: MangaCover?): NovelColors {
-    val theme by preferences.theme.collectAsState()
+fun rememberNovelColors(look: NovelLook, cover: MangaCover?): NovelColors {
+    val theme by look.theme.collectAsState()
+    if (theme == NovelTheme.APP) {
+        val app = MaterialTheme.colorScheme
+        return remember(app) { NovelColors(app.background, app.onBackground, app.primary) }
+    }
     if (theme != NovelTheme.COVER || cover == null) {
         return remember(theme) { NovelColors(theme.background, theme.text, theme.accent) }
     }
@@ -118,13 +144,14 @@ fun rememberNovelColors(preferences: NovelReaderPreferences, cover: MangaCover?)
 
 @Composable
 fun rememberNovelStyle(preferences: NovelReaderPreferences, colors: NovelColors, isRtl: Boolean): NovelStyle {
-    val font by preferences.font.collectAsState()
-    val fontSize by preferences.fontSize.collectAsState()
-    val lineHeight by preferences.lineHeight.collectAsState()
-    val paragraphSpacing by preferences.paragraphSpacing.collectAsState()
-    val margin by preferences.margin.collectAsState()
-    val justify by preferences.justify.collectAsState()
-    val indent by preferences.indent.collectAsState()
+    val look = preferences.lookOf(isRtl)
+    val font by look.font.collectAsState()
+    val fontSize by look.fontSize.collectAsState()
+    val lineHeight by look.lineHeight.collectAsState()
+    val paragraphSpacing by look.paragraphSpacing.collectAsState()
+    val margin by look.margin.collectAsState()
+    val justify by look.justify.collectAsState()
+    val indent by look.indent.collectAsState()
 
     return remember(colors, isRtl, font, fontSize, lineHeight, paragraphSpacing, margin, justify, indent) {
         val base = TextStyle(
@@ -155,10 +182,9 @@ fun rememberNovelStyle(preferences: NovelReaderPreferences, colors: NovelColors,
                 fontStyle = if (isRtl) FontStyle.Normal else FontStyle.Italic,
             ),
             chapterTitle = base.copy(
-                fontSize = (fontSize * 1.55f).sp,
-                lineHeight = (fontSize * 1.55f * HEADING_LINE_HEIGHT).sp,
+                fontSize = (fontSize * 1.45f).sp,
+                lineHeight = (fontSize * 1.45f * HEADING_LINE_HEIGHT).sp,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
             ),
             paragraphSpacing = (fontSize * paragraphSpacing / 100f).dp,
             margin = margin.dp,
